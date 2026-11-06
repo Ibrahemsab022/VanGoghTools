@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     04:52 PM, Friday, November 6, 2026
+ * Last Update:     05:09 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { parseXml, XmlParseError } from '../../src/xml/parse.js';
+import { lineColumnOf, parseXml, XmlParseError } from '../../src/xml/parse.js';
 import type { XmlElement } from '../../src/xml/types.js';
 
 
@@ -159,6 +159,17 @@ describe('parseXml - valid input', () =>
 	it('handles ">" inside a quoted attribute value', () =>
 	{
 		expect(parseXml('<A t="a>b"/>').root.attributes).toEqual([{ name: 't', value: 'a>b' }]);
+	});
+
+
+	it('records where each element starts, so later checks can point at the right line', () =>
+	{
+		const src = '<A>\n  <B/>\n</A>';
+		const doc = parseXml(src);
+
+		expect(doc.root.offset).toBe(0);
+		expect(firstChildElement(doc.root).offset).toBe(6);
+		expect(lineColumnOf(src, 6)).toEqual({ line: 2, column: 3 });
 	});
 });
 

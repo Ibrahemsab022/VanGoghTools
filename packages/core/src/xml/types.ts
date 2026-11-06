@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     04:52 PM, Friday, November 6, 2026
+ * Last Update:     05:09 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -33,6 +33,9 @@ export interface XmlElement
 
 	/*null means the element was self-closing ('<VALUE/>')*/
 	rawClose: string | null;
+
+	/*where the '<' of the start tag sits in the source string, for error messages (see lineColumnOf)*/
+	offset: number;
 }
 
 

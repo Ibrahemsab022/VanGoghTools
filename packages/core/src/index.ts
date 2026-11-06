@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     04:56 PM, Friday, November 6, 2026
+ * Last Update:     05:14 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -19,6 +19,17 @@ export const TARGET_AUTOSAR_RELEASE = 'R22-11';
 
 /******************* XML (lossless, byte-identical round trip) *******************/
 
-export { parseXml, XmlParseError } from './xml/parse.js';
+export { lineColumnOf, parseXml, XmlParseError } from './xml/parse.js';
 export { childElements, findChild, serializeXml, setText, textOf } from './xml/serialize.js';
 export type { XmlAttribute, XmlCData, XmlComment, XmlDocument, XmlElement, XmlNode, XmlProcessingInstruction, XmlText } from './xml/types.js';
+
+
+/******************* AUTOSAR model (read-only views + reference checks) *******************/
+
+export { AUTOSAR_NAMESPACE, loadModel } from './model/load.js';
+export { checkReferences } from './model/references.js';
+export { readEcucModuleValues, readImplementationDataTypes, readSenderReceiverInterfaces, readSwComponentTypes } from './model/views.js';
+export type {
+	ArModel, DataElement, EcucContainerValue, EcucModuleValues, EcucParameterValue, EcucReferenceValue,
+	ImplementationDataType, ModelEntry, ModelFile, ModelIssue, PortPrototype, SenderReceiverInterface, SwComponentType,
+} from './model/types.js';

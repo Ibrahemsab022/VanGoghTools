@@ -1,0 +1,150 @@
+/***************************************************************************************************
+ * @file:           types.ts
+ * @brief:          Types of the AUTOSAR model: loaded files, the path index, issues and the typed views
+ * @author:         Ibrahim Saber
+ * @version:        1.0
+ * @date:           06-11-2026
+ * Last Update:     05:11 PM, Friday, November 6, 2026
+ ****************************************************************************************************/
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/******************* Includes *******************/
+
+import type { XmlDocument, XmlElement } from '../xml/types.js';
+
+
+/******************* Model *******************/
+
+/** One loaded .arxml file */
+export interface ModelFile
+{
+	name: string;
+	text: string;
+	doc: XmlDocument;
+}
+
+
+/** One identifiable element (it has a SHORT-NAME) and where it lives */
+export interface ModelEntry
+{
+	path: string;
+	element: XmlElement;
+	file: ModelFile;
+}
+
+
+/** All loaded files plus the index from absolute short-name path to element(s) */
+export interface ArModel
+{
+	files: ModelFile[];
+
+	/*a list per path because a package split over files shows up once per file [TPS_GST_00417]*/
+	byPath: Map<string, ModelEntry[]>;
+}
+
+
+/** A problem found while loading or checking, with everything an editor needs to jump to it */
+export interface ModelIssue
+{
+	severity: 'error' | 'warning';
+	file: string;
+	line: number;
+	column: number;
+	message: string;
+}
+
+
+/******************* Software components *******************/
+
+export interface PortPrototype
+{
+	shortName: string;
+	path: string;
+	direction: 'provided' | 'required' | 'providedRequired';
+
+	/*the interface path as written, undefined if the port has no interface ref*/
+	interfacePath: string | undefined;
+	element: XmlElement;
+}
+
+
+export interface SwComponentType
+{
+	shortName: string;
+	path: string;
+
+	/*the XML tag, e.g. APPLICATION-SW-COMPONENT-TYPE*/
+	kind: string;
+	ports: PortPrototype[];
+	element: XmlElement;
+}
+
+
+/******************* Interfaces and data types *******************/
+
+export interface DataElement
+{
+	shortName: string;
+	path: string;
+	typePath: string | undefined;
+	element: XmlElement;
+}
+
+
+export interface SenderReceiverInterface
+{
+	shortName: string;
+	path: string;
+	dataElements: DataElement[];
+	element: XmlElement;
+}
+
+
+export interface ImplementationDataType
+{
+	shortName: string;
+	path: string;
+	category: string | undefined;
+	element: XmlElement;
+}
+
+
+/******************* ECU configuration values *******************/
+
+export interface EcucParameterValue
+{
+	definitionPath: string | undefined;
+	kind: 'numerical' | 'textual';
+	value: string | undefined;
+	element: XmlElement;
+}
+
+
+export interface EcucReferenceValue
+{
+	definitionPath: string | undefined;
+	valuePath: string | undefined;
+	element: XmlElement;
+}
+
+
+export interface EcucContainerValue
+{
+	shortName: string;
+	path: string;
+	definitionPath: string | undefined;
+	parameters: EcucParameterValue[];
+	references: EcucReferenceValue[];
+	subContainers: EcucContainerValue[];
+	element: XmlElement;
+}
+
+
+export interface EcucModuleValues
+{
+	shortName: string;
+	path: string;
+	definitionPath: string | undefined;
+	containers: EcucContainerValue[];
+	element: XmlElement;
+}

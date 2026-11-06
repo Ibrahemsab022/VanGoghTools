@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     04:52 PM, Friday, November 6, 2026
+ * Last Update:     05:11 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -36,12 +36,16 @@ export class XmlParseError extends Error
 	readonly line: number;
 	readonly column: number;
 
+	/*the explanation without the 'Line x, col y:' prefix, for callers that print the location themselves*/
+	readonly reason: string;
+
 	constructor(line: number, column: number, reason: string)
 	{
 		super(`Line ${line}, col ${column}: ${reason}`);
 		this.name = 'XmlParseError';
 		this.line = line;
 		this.column = column;
+		this.reason = reason;
 	}
 }
 
@@ -61,6 +65,32 @@ export class XmlParseError extends Error
 export function parseXml(src: string): XmlDocument
 {
 	return new Parser(src).parseDocument();
+}
+
+
+/**
+ * 	Description:                This Function is used to turn a string offset into a 1-based line and column
+ * 	Parameters:                 - src: the file content
+ * 								- offset: a position in src, e.g. XmlElement.offset
+ * 	Returns:                    - { line, column }
+ * 	Preconditions:              - offset is inside src (or at its end)
+ * 	Side effects:               No side effects
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ */
+export function lineColumnOf(src: string, offset: number): { line: number; column: number }
+{
+	let line = 1;
+	let lineStart = 0;
+
+	/*count the newlines before offset, only used when reporting problems so it can afford a scan*/
+	for (let i = src.indexOf('\n'); (i !== -1) && (i < offset); i = src.indexOf('\n', i + 1))
+	{
+		line++;
+		lineStart = i + 1;
+	}
+
+	return { line, column: offset - lineStart + 1 };
 }
 
 
@@ -411,7 +441,7 @@ class Parser
 
 		this.pos = i;
 
-		const element: XmlElement = { kind: 'element', name, attributes, children: [], rawOpen: src.slice(offset, i), rawClose: null };
+		const element: XmlElement = { kind: 'element', name, attributes, children: [], rawOpen: src.slice(offset, i), rawClose: null, offset };
 		return { element, selfClosing, offset };
 	}
 
@@ -698,18 +728,11 @@ class Parser
 	}
 
 
-	/*turns a string offset into line/column and throws, only runs on the error path so it can be slow*/
+	/*turns a string offset into line/column and throws*/
 	private fail(offset: number, reason: string): never
 	{
-		let line = 1;
-		let lineStart = 0;
+		const { line, column } = lineColumnOf(this.src, offset);
 
-		for (let i = this.src.indexOf('\n'); (i !== -1) && (i < offset); i = this.src.indexOf('\n', i + 1))
-		{
-			line++;
-			lineStart = i + 1;
-		}
-
-		throw new XmlParseError(line, offset - lineStart + 1, reason);
+		throw new XmlParseError(line, column, reason);
 	}
 }
