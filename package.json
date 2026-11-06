@@ -1,0 +1,28 @@
+{
+	"name": "vangoghtools",
+	"private": true,
+	"type": "module",
+	"license": "Apache-2.0",
+	"workspaces": [
+		"packages/core",
+		"packages/cli"
+	],
+	"scripts": {
+		"build": "tsc -b",
+		"lint": "eslint .",
+		"test": "vitest run",
+		"check:headers": "node scripts/check-headers.mjs",
+		"verify": "npm run build && npm run lint && npm run check:headers && npm test"
+	},
+	"engines": {
+		"node": ">=24"
+	},
+	"devDependencies": {
+		"@stylistic/eslint-plugin": "^5.10.0",
+		"@types/node": "^26.6.6",
+		"eslint": "^10.14.0",
+		"typescript": "^6.0.3",
+		"typescript-eslint": "^8.72.1",
+		"vitest": "^5.1.0"
+	}
+}

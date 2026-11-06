@@ -1,0 +1,17 @@
+{
+	"name": "@vangoghtools/cli",
+	"version": "0.0.1",
+	"description": "VanGoghTools command-line interface",
+	"license": "Apache-2.0",
+	"private": true,
+	"type": "module",
+	"bin": {
+		"vgt": "./dist/main.js"
+	},
+	"files": [
+		"dist"
+	],
+	"dependencies": {
+		"@vangoghtools/core": "0.0.1"
+	}
+}
