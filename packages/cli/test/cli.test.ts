@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:35 PM, Friday, November 6, 2026
+ * Last Update:     08:10 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -22,7 +22,12 @@ import type { CliIo } from '../src/cli.js';
 /*a fake environment: only the listed fixtures exist, and fetching the schema fails unless a fake is given*/
 function filesFrom(names: readonly string[], fetchSchema?: CliIo['fetchSchema']): CliIo
 {
-	const texts = new Map(names.map((name) => [name, readFileSync(new URL(`../../core/test/fixtures/${name}`, import.meta.url), 'utf8')]));
+	/*fixtures by name, or the running example with an "examples/" prefix*/
+	const texts = new Map(names.map((name) =>
+	{
+		const url = name.startsWith('examples/') ? new URL(`../../../${name}`, import.meta.url) : new URL(`../../core/test/fixtures/${name}`, import.meta.url);
+		return [name, readFileSync(url, 'utf8')];
+	}));
 
 	return {
 		readFile: (path) =>
@@ -271,5 +276,33 @@ describe('vgt check --schema - exact DEST check', () =>
 		io.loadSubtypes = () => { throw new Error('must not be called'); };
 
 		expect((await run(['check', 'broken-refs.arxml'], io)).output.split('\n').at(-1)).toBe('3 errors, 2 warnings in 1 file.');
+	});
+});
+
+
+describe('vgt check - internal behavior', () =>
+{
+	const EXAMPLE = ['DataTypes', 'Interfaces', 'SpeedSensor', 'Dashboard'].map((name) => `examples/vehicle-speed/${name}.arxml`);
+
+
+	it('passes the vehicle-speed example', async () =>
+	{
+		expect(await run(['check', ...EXAMPLE], filesFrom(EXAMPLE))).toEqual({ exitCode: 0, output: 'OK: 4 files checked, no problems found.' });
+	});
+
+
+	it('reports a broken behavior rule at the right line', async () =>
+	{
+		const io = filesFrom(EXAMPLE);
+		const readExample = io.readFile;
+		const broken = readExample('examples/vehicle-speed/SpeedSensor.arxml').replace('<PERIOD>0.01</PERIOD>', '<PERIOD>0</PERIOD>');
+		io.readFile = (path) => path.endsWith('SpeedSensor.arxml') ? broken : readExample(path);
+
+		const result = await run(['check', ...EXAMPLE], io);
+		const line = broken.split('\n').findIndex((text) => text.includes('<PERIOD>0</PERIOD>')) + 1;
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain(`examples/vehicle-speed/SpeedSensor.arxml:${line}:19: error: timing event "Ev_10ms" has period "0"`);
+		expect(result.output.split('\n').at(-1)).toBe('1 error, 0 warnings in 4 files.');
 	});
 });

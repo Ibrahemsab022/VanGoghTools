@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     05:11 PM, Friday, November 6, 2026
+ * Last Update:     08:07 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -76,6 +76,70 @@ export interface SwComponentType
 	/*the XML tag, e.g. APPLICATION-SW-COMPONENT-TYPE*/
 	kind: string;
 	ports: PortPrototype[];
+	element: XmlElement;
+}
+
+
+/******************* Internal behavior *******************/
+
+/** One VARIABLE-ACCESS: which port and which data element a runnable touches (paths as written) */
+export interface VariableAccess
+{
+	shortName: string;
+	portPath: string | undefined;
+	dataElementPath: string | undefined;
+	element: XmlElement;
+}
+
+
+export interface RunnableEntity
+{
+	shortName: string;
+	path: string;
+
+	/*the C function name the RTE calls [constr_1936]*/
+	symbol: string | undefined;
+	minimumStartInterval: number | undefined;
+	canBeInvokedConcurrently: boolean | undefined;
+	dataReadAccesses: VariableAccess[];
+	dataWriteAccesses: VariableAccess[];
+	dataSendPoints: VariableAccess[];
+	dataReceivePointsByArgument: VariableAccess[];
+	dataReceivePointsByValue: VariableAccess[];
+	element: XmlElement;
+}
+
+
+/** What starts a runnable, init/timing/data-received are modeled, everything else is listed as 'other' */
+export interface RteEvent
+{
+	shortName: string;
+	path: string;
+	kind: 'init' | 'timing' | 'dataReceived' | 'other';
+
+	/*the XML tag, e.g. TIMING-EVENT or OPERATION-INVOKED-EVENT*/
+	tag: string;
+	startOnEventPath: string | undefined;
+
+	/*timing events only, in seconds*/
+	periodSeconds: number | undefined;
+
+	/*data-received events only, from DATA-IREF*/
+	portPath: string | undefined;
+	dataElementPath: string | undefined;
+	element: XmlElement;
+}
+
+
+export interface SwcInternalBehavior
+{
+	shortName: string;
+	path: string;
+
+	/*the SWC type that owns this behavior*/
+	swcPath: string;
+	runnables: RunnableEntity[];
+	events: RteEvent[];
 	element: XmlElement;
 }
 

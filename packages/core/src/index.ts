@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:35 PM, Friday, November 6, 2026
+ * Last Update:     08:10 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -27,11 +27,13 @@ export type { XmlAttribute, XmlCData, XmlComment, XmlDocument, XmlElement, XmlNo
 /******************* AUTOSAR model (read-only views + reference checks) *******************/
 
 export { AUTOSAR_NAMESPACE, loadModel } from './model/load.js';
+export { checkBehaviors, readInternalBehaviors } from './model/behavior.js';
 export { checkReferences } from './model/references.js';
 export { readEcucModuleValues, readImplementationDataTypes, readSenderReceiverInterfaces, readSwComponentTypes } from './model/views.js';
 export type {
 	ArModel, DataElement, EcucContainerValue, EcucModuleValues, EcucParameterValue, EcucReferenceValue,
-	ImplementationDataType, ModelEntry, ModelFile, ModelIssue, PortPrototype, SenderReceiverInterface, SwComponentType,
+	ImplementationDataType, ModelEntry, ModelFile, ModelIssue, PortPrototype, RteEvent, RunnableEntity, SenderReceiverInterface,
+	SwcInternalBehavior, SwComponentType, VariableAccess,
 } from './model/types.js';
 
 

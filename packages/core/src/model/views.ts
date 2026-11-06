@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     05:16 PM, Friday, November 6, 2026
+ * Last Update:     08:09 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -162,20 +162,20 @@ function entriesOf(model: ArModel, matches: (tag: string) => boolean): ModelEntr
 
 
 /*child elements of an optional wrapper like PORTS or CONTAINERS, a missing wrapper just means none*/
-function childrenOf(wrapper: XmlElement | undefined): XmlElement[]
+export function childrenOf(wrapper: XmlElement | undefined): XmlElement[]
 {
 	return (wrapper === undefined) ? [] : childElements(wrapper);
 }
 
 
-function shortNameOf(element: XmlElement): string
+export function shortNameOf(element: XmlElement): string
 {
 	return childText(element, 'SHORT-NAME') ?? '';
 }
 
 
 /*trimmed text of a direct child, undefined if there's no such child*/
-function childText(element: XmlElement, name: string): string | undefined
+export function childText(element: XmlElement, name: string): string | undefined
 {
 	const child = findChild(element, name);
 

@@ -4,12 +4,13 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:48 PM, Friday, November 6, 2026
+ * Last Update:     08:10 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
+import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -50,6 +51,15 @@ describe.skipIf(xsdPath === undefined)('validateAgainstSchema - real R22-11 sche
 	it('accepts every model fixture (broken-refs is only semantically broken)', async () =>
 	{
 		expect(await validateAgainstSchema(MODEL_FIXTURES.map(fixture), SCHEMA)).toEqual([]);
+	});
+
+
+	it('accepts the vehicle-speed example (behavior included)', async () =>
+	{
+		const example = ['DataTypes', 'Interfaces', 'SpeedSensor', 'Dashboard'].map((name) =>
+			({ name, text: readFileSync(new URL(`../../../../examples/vehicle-speed/${name}.arxml`, import.meta.url), 'utf8') }));
+
+		expect(await validateAgainstSchema(example, SCHEMA)).toEqual([]);
 	});
 
 
