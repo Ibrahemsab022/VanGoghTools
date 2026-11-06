@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     05:11 PM, Friday, November 6, 2026
+ * Last Update:     07:22 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -26,6 +26,12 @@ const CHAR_LF = 0x0A;
 const CHAR_CR = 0x0D;
 const CHAR_SPACE = 0x20;
 const CHAR_BOM = 0xFEFF;
+
+/*shared by every element without attributes, frozen so it can't be pushed to by mistake*/
+const NO_ATTRIBUTES = Object.freeze([]) as unknown as XmlAttribute[];
+
+/*strings up to this length get deduplicated while parsing (tag names, short tags, indentation)*/
+const MAX_INTERNED_LENGTH = 64;
 
 
 /******************* Error *******************/
@@ -127,6 +133,12 @@ class Parser
 {
 	private readonly src: string;
 	private pos = 0;
+
+	/*ARXML repeats the same short strings a lot ('<SHORT-NAME>', indentation, tag names), keep one copy of each*/
+	private readonly strings = new Map<string, string>();
+
+	/*same idea for whole whitespace text nodes, frozen so nobody can change one shared copy by accident*/
+	private readonly spaces = new Map<string, XmlText>();
 
 	constructor(src: string)
 	{
@@ -238,7 +250,8 @@ class Parser
 				}
 
 				const raw = src.slice(start, end);
-				nodes.push({ kind: 'text', raw, value: normalizeNewlines(raw) });
+				const text = this.intern(raw);
+				nodes.push({ kind: 'text', raw: text, value: normalizeNewlines(text) });
 				this.pos = end;
 			}
 		}
@@ -329,6 +342,9 @@ class Parser
 			if (src.startsWith('</', lt))
 			{
 				top.element.rawClose = this.parseEndTag(top.element);
+
+				/*push() over-allocates, an exact-size copy saves a lot across hundreds of thousands of elements*/
+				top.element.children = top.element.children.slice();
 				open.pop();
 			}
 
@@ -397,10 +413,10 @@ class Parser
 			i++;
 		}
 
-		const name = src.slice(offset + 1, i);
+		const name = this.intern(src.slice(offset + 1, i));
 		this.checkName(name, offset + 1);
 
-		const attributes: XmlAttribute[] = [];
+		let attributes: XmlAttribute[] = NO_ATTRIBUTES;
 		let selfClosing = false;
 
 		for (;;)
@@ -435,13 +451,14 @@ class Parser
 				this.fail(i, `attributes of <${name}> must be separated by whitespace (XML 1.0 §3.1).`);
 			}
 
-			attributes.push(this.parseAttribute(name, attributes, i, offset));
+			/*most elements have no attributes, they all share NO_ATTRIBUTES until one shows up*/
+			attributes = [...attributes, this.parseAttribute(name, attributes, i, offset)];
 			i = this.pos;
 		}
 
 		this.pos = i;
 
-		const element: XmlElement = { kind: 'element', name, attributes, children: [], rawOpen: src.slice(offset, i), rawClose: null, offset };
+		const element: XmlElement = { kind: 'element', name, attributes, children: [], rawOpen: this.intern(src.slice(offset, i)), rawClose: null, offset };
 		return { element, selfClosing, offset };
 	}
 
@@ -552,7 +569,7 @@ class Parser
 
 		this.pos = gt + 1;
 
-		return src.slice(start, gt + 1);
+		return this.intern(src.slice(start, gt + 1));
 	}
 
 
@@ -620,7 +637,21 @@ class Parser
 	/*character data between tags*/
 	private makeText(start: number, end: number): XmlText
 	{
-		const raw = this.src.slice(start, end);
+		const raw = this.intern(this.src.slice(start, end));
+
+		/*indentation is the most common text in ARXML, it never needs decoding and is shared*/
+		if (/^[ \t\n]*$/.test(raw))
+		{
+			let shared = this.spaces.get(raw);
+
+			if (shared === undefined)
+			{
+				shared = Object.freeze<XmlText>({ kind: 'text', raw, value: raw });
+				this.spaces.set(raw, shared);
+			}
+
+			return shared;
+		}
 
 		return { kind: 'text', raw, value: this.decode(raw, start, 'text') };
 	}
@@ -725,6 +756,26 @@ class Parser
 		}
 
 		this.fail(offset, 'unexpected markup "<!". Only comments <!-- --> and CDATA sections <![CDATA[ ]]> start with "<!" here (XML 1.0 §2.5, §2.7).');
+	}
+
+
+	/*one shared copy per distinct short string, long strings are rarely repeated so they're left alone*/
+	private intern(text: string): string
+	{
+		if (text.length > MAX_INTERNED_LENGTH)
+		{
+			return text;
+		}
+
+		const known = this.strings.get(text);
+
+		if (known !== undefined)
+		{
+			return known;
+		}
+
+		this.strings.set(text, text);
+		return text;
 	}
 
 

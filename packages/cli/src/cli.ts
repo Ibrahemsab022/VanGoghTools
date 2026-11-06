@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:14 PM, Friday, November 6, 2026
+ * Last Update:     07:22 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -166,16 +166,14 @@ async function check(paths: readonly string[], io: CliIo, withSchema: boolean): 
 		}
 	}
 
-	const { model, issues } = loadModel(inputs);
-	const allIssues: ModelIssue[] = [...issues, ...checkReferences(model)];
+	/*schema first, then our model: xmllint's memory is released before the tree is built, so the two never add up*/
+	let schemaIssues: ModelIssue[] = [];
 
-	/*only files that loaded cleanly go to the schema, a broken file was already reported above*/
 	if (xsdPath !== undefined)
 	{
 		try
 		{
-			const files = model.files.map((file) => ({ name: file.name, text: file.text }));
-			allIssues.push(...await io.validateSchema(files, { xsdPath, preload: [join(dirname(xsdPath), 'xml.xsd')] }));
+			schemaIssues = await io.validateSchema(inputs, { xsdPath, preload: [join(dirname(xsdPath), 'xml.xsd')] });
 		}
 
 		catch (error)
@@ -184,6 +182,12 @@ async function check(paths: readonly string[], io: CliIo, withSchema: boolean): 
 			errors++;
 		}
 	}
+
+	const { issues: allIssues, cleanFiles } = checkModel(inputs);
+
+	/*a file our parser rejected was already reported, xmllint's view of the same broken XML would just repeat it*/
+	const clean = new Set(cleanFiles);
+	allIssues.push(...schemaIssues.filter((issue) => clean.has(issue.file)));
 
 	/*file order as given on the command line, then top to bottom inside each file*/
 	const order = new Map(paths.map((path, index) => [path, index]));
@@ -206,6 +210,15 @@ async function check(paths: readonly string[], io: CliIo, withSchema: boolean): 
 	lines.push(`${errors} error${(errors === 1) ? '' : 's'}, ${warnings} warning${(warnings === 1) ? '' : 's'} in ${files}.`);
 
 	return { exitCode: (errors > 0) ? 1 : 0, output: lines.join('\n') };
+}
+
+
+/*loads the model and checks references, returns the issues and which files loaded cleanly*/
+function checkModel(inputs: readonly { name: string; text: string }[]): { issues: ModelIssue[]; cleanFiles: string[] }
+{
+	const { model, issues } = loadModel(inputs);
+
+	return { issues: [...issues, ...checkReferences(model)], cleanFiles: model.files.map((file) => file.name) };
 }
 
 

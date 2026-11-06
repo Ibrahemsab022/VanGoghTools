@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:13 PM, Friday, November 6, 2026
+ * Last Update:     07:21 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -221,22 +221,20 @@ describe('vgt check --schema', () =>
 	});
 
 
-	it('doesn\'t send a file with XML errors to the schema validator', async () =>
+	it('doesn\'t report a file with XML errors twice (once by us, once by the schema)', async () =>
 	{
-		let validated: string[] = [];
 		const io = filesFrom(['swc-sender-receiver.arxml']);
 		const readFixture = io.readFile;
 		io.readFile = (path) => (path === 'broken.arxml') ? '<AUTOSAR xmlns="http://autosar.org/schema/r4.0">' : readFixture(path);
 		io.findSchema = (dir) => `${dir}/AUTOSAR_00051.xsd`;
-		io.validateSchema = (files) =>
-		{
-			validated = files.map((file) => file.name);
-			return Promise.resolve([]);
-		};
+
+		/*the fake schema complains about every file it gets*/
+		io.validateSchema = (files) => Promise.resolve(files.map((file) => ({ severity: 'error' as const, file: file.name, line: 1, column: 1, message: 'fake schema problem' })));
 
 		const result = await run(['check', '--schema', 'broken.arxml', 'swc-sender-receiver.arxml'], io);
+		const lines = result.output.split('\n');
 
-		expect(validated).toEqual(['swc-sender-receiver.arxml']);
-		expect(result.output).toContain('broken.arxml:1:1: error:');
+		expect(lines.filter((line) => line.startsWith('broken.arxml:'))).toEqual([expect.not.stringContaining('fake schema problem')]);
+		expect(lines).toContain('swc-sender-receiver.arxml:1:1: error: fake schema problem');
 	});
 });

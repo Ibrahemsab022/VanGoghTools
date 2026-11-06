@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     05:09 PM, Friday, November 6, 2026
+ * Last Update:     07:21 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -170,6 +170,23 @@ describe('parseXml - valid input', () =>
 		expect(doc.root.offset).toBe(0);
 		expect(firstChildElement(doc.root).offset).toBe(6);
 		expect(lineColumnOf(src, 6)).toEqual({ line: 2, column: 3 });
+	});
+
+
+	it('shares identical indentation nodes and empty attribute lists, frozen so they can\'t be changed by mistake', () =>
+	{
+		const doc = parseXml('<A>\n  <B/>\n  <C/>\n</A>');
+		const [first, , second] = doc.root.children;
+		const b = firstChildElement(doc.root);
+
+		/*same object for the same whitespace, saves a lot of memory on big ARXML files*/
+		expect(first).toBe(second);
+		expect(Object.isFrozen(first)).toBe(true);
+		expect(() => { (first as { raw: string }).raw = 'x'; }).toThrow(TypeError);
+		expect(() => { b.attributes.push({ name: 'x', value: '1' }); }).toThrow(TypeError);
+
+		/*elements that do have attributes get their own list*/
+		expect(Object.isFrozen(parseXml('<A x="1"/>').root.attributes)).toBe(false);
 	});
 });
 
