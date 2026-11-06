@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:01 PM, Friday, November 6, 2026
+ * Last Update:     07:14 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -39,3 +39,5 @@ export type {
 
 export { fetchSchema, findSchema, R22_11_SCHEMA, schemaCacheDir } from './schema/fetch.js';
 export type { FetchSchemaOptions, SchemaSource } from './schema/fetch.js';
+export { validateAgainstSchema } from './schema/validate.js';
+export type { SchemaFiles } from './schema/validate.js';

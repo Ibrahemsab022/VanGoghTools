@@ -4,14 +4,16 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:02 PM, Friday, November 6, 2026
+ * Last Update:     07:14 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
+import { dirname, join } from 'node:path';
+
 import { checkReferences, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
-import type { fetchSchema, ModelIssue } from '@vangoghtools/core';
+import type { fetchSchema, ModelIssue, validateAgainstSchema } from '@vangoghtools/core';
 
 
 /******************* Types *******************/
@@ -32,12 +34,16 @@ export interface CliIo
 	/*where the schema is cached, see schemaCacheDir()*/
 	schemaDir: string;
 	fetchSchema: typeof fetchSchema;
+
+	/*path of the verified cached XSD, undefined if it isn't there (see findSchema())*/
+	findSchema: (dir: string) => string | undefined;
+	validateSchema: typeof validateAgainstSchema;
 }
 
 
 /******************* Constants *******************/
 
-const USAGE = 'Usage: vgt --version\n       vgt check <file.arxml>...\n       vgt schema fetch [--from <downloaded.zip>]';
+const USAGE = 'Usage: vgt --version\n       vgt check [--schema] <file.arxml>...\n       vgt schema fetch [--from <downloaded.zip>]';
 
 
 /******************* Functions *******************/
@@ -59,9 +65,15 @@ export async function run(args: readonly string[], io: CliIo): Promise<CliResult
 		return { exitCode: 0, output: `VanGoghTools ${VERSION} (AUTOSAR Classic ${TARGET_AUTOSAR_RELEASE})` };
 	}
 
-	if ((args[0] === 'check') && (args.length > 1))
+	if (args[0] === 'check')
 	{
-		return check(args.slice(1), io.readFile);
+		const withSchema = args[1] === '--schema';
+		const paths = args.slice(withSchema ? 2 : 1);
+
+		if (paths.length > 0)
+		{
+			return check(paths, io, withSchema);
+		}
 	}
 
 	/*vgt schema fetch, optionally --from <zip>, nothing else*/
@@ -117,16 +129,24 @@ async function schemaFetch(io: CliIo, fromZip: string | undefined): Promise<CliR
 /**************************************************************************************************************
  * 	Description:                This Function is used to load ARXML files together and report every problem
  * 	Parameters:                 - paths: the files to check, loaded as one model so cross-file references resolve
- * 								- readFile: reads a file as UTF-8 text
- * 	Returns:                    - CliResult: one "file:line:col: severity: message" line per issue plus a summary,
- * 								  exit code 1 if there's at least one error (warnings alone pass)
+ * 								- io: file reading and schema access
+ * 								- withSchema: also validate against the cached R22-11 XSD
+ * 	Returns:                    - Promise of CliResult: one "file:line:col: severity: message" line per issue, sorted
+ * 								  per file by position, plus a summary. Exit code 1 if there's at least one error
  * 	Preconditions:              - paths is not empty
- * 	Side effects:               Only what readFile does
+ * 	Side effects:               Only what io does
  * 	Post Conditions:            None
- * 	Synch/Asynch:               Synch.
+ * 	Synch/Asynch:               Asynch.
  *************************************************************************************************************/
-function check(paths: readonly string[], readFile: (path: string) => string): CliResult
+async function check(paths: readonly string[], io: CliIo, withSchema: boolean): Promise<CliResult>
 {
+	const xsdPath = withSchema ? io.findSchema(io.schemaDir) : undefined;
+
+	if (withSchema && (xsdPath === undefined))
+	{
+		return { exitCode: 1, output: 'error: the R22-11 schema isn\'t cached yet. Run "vgt schema fetch" first (once, about 9 MB from autosar.org).' };
+	}
+
 	const inputs: { name: string; text: string }[] = [];
 	const lines: string[] = [];
 	let errors = 0;
@@ -136,18 +156,38 @@ function check(paths: readonly string[], readFile: (path: string) => string): Cl
 	{
 		try
 		{
-			inputs.push({ name: path, text: readFile(path) });
+			inputs.push({ name: path, text: io.readFile(path) });
 		}
 
 		catch (error)
 		{
-			lines.push(`${path}: error: can't read the file (${error instanceof Error ? error.message : String(error)})`);
+			lines.push(`${path}: error: can't read the file (${messageOf(error)})`);
 			errors++;
 		}
 	}
 
 	const { model, issues } = loadModel(inputs);
 	const allIssues: ModelIssue[] = [...issues, ...checkReferences(model)];
+
+	/*only files that loaded cleanly go to the schema, a broken file was already reported above*/
+	if (xsdPath !== undefined)
+	{
+		try
+		{
+			const files = model.files.map((file) => ({ name: file.name, text: file.text }));
+			allIssues.push(...await io.validateSchema(files, { xsdPath, preload: [join(dirname(xsdPath), 'xml.xsd')] }));
+		}
+
+		catch (error)
+		{
+			lines.push(`error: ${messageOf(error)}`);
+			errors++;
+		}
+	}
+
+	/*file order as given on the command line, then top to bottom inside each file*/
+	const order = new Map(paths.map((path, index) => [path, index]));
+	allIssues.sort((a, b) => ((order.get(a.file) ?? -1) - (order.get(b.file) ?? -1)) || (a.line - b.line) || (a.column - b.column));
 
 	for (const issue of allIssues)
 	{
@@ -166,4 +206,11 @@ function check(paths: readonly string[], readFile: (path: string) => string): Cl
 	lines.push(`${errors} error${(errors === 1) ? '' : 's'}, ${warnings} warning${(warnings === 1) ? '' : 's'} in ${files}.`);
 
 	return { exitCode: (errors > 0) ? 1 : 0, output: lines.join('\n') };
+}
+
+
+/*the text of whatever was thrown*/
+function messageOf(error: unknown): string
+{
+	return (error instanceof Error) ? error.message : String(error);
 }

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:03 PM, Friday, November 6, 2026
+ * Last Update:     07:13 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -38,6 +38,10 @@ function filesFrom(names: readonly string[], fetchSchema?: CliIo['fetchSchema'])
 		},
 		schemaDir: '/cache/schema/R22-11',
 		fetchSchema: fetchSchema ?? (() => Promise.reject(new Error('no network in tests'))),
+
+		/*no schema cached unless a test says otherwise*/
+		findSchema: () => undefined,
+		validateSchema: () => Promise.reject(new Error('schema validation not expected in this test')),
 	};
 }
 
@@ -168,5 +172,71 @@ describe('vgt schema fetch', () =>
 	{
 		expect((await run(['schema', 'fetch', '--bogus'], filesFrom([]))).output).toContain('Usage: vgt');
 		expect((await run(['schema', 'fetch', '--from'], filesFrom([]))).exitCode).toBe(1);
+	});
+});
+
+
+describe('vgt check --schema', () =>
+{
+	it('asks for "vgt schema fetch" when the schema isn\'t cached', async () =>
+	{
+		const result = await run(['check', '--schema', 'swc-sender-receiver.arxml'], filesFrom(['swc-sender-receiver.arxml']));
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain('vgt schema fetch');
+	});
+
+
+	it('merges schema issues with the other checks, sorted by line', async () =>
+	{
+		const io = filesFrom(['broken-refs.arxml']);
+		io.findSchema = (dir) => `${dir}/AUTOSAR_00051.xsd`;
+		io.validateSchema = (files) => Promise.resolve([{ severity: 'error', file: files[0]?.name ?? '', line: 30, column: 7, message: 'fake schema problem' }]);
+
+		const result = await run(['check', '--schema', 'broken-refs.arxml'], io);
+		const lines = result.output.split('\n');
+
+		expect(result.exitCode).toBe(1);
+		expect(lines.map((line) => /^broken-refs\.arxml:(\d+):/.exec(line)?.[1]).filter((n) => n !== undefined).map(Number)).toEqual([23, 27, 30, 31, 45, 47]);
+		expect(lines.at(-1)).toBe('4 errors, 2 warnings in 1 file.');
+	});
+
+
+	it('passes the cached schema and its xml.xsd import to the validator', async () =>
+	{
+		let seen: { xsdPath: string; preload: readonly string[] } | undefined;
+		const io = filesFrom(['swc-sender-receiver.arxml']);
+		io.findSchema = (dir) => `${dir}/AUTOSAR_00051.xsd`;
+		io.validateSchema = (_files, schema) =>
+		{
+			seen = schema;
+			return Promise.resolve([]);
+		};
+
+		const result = await run(['check', '--schema', 'swc-sender-receiver.arxml'], io);
+
+		expect(result).toEqual({ exitCode: 0, output: 'OK: 1 file checked, no problems found.' });
+		expect(seen?.xsdPath).toBe('/cache/schema/R22-11/AUTOSAR_00051.xsd');
+		expect(seen?.preload.map((path) => path.replace(/\\/g, '/'))).toEqual(['/cache/schema/R22-11/xml.xsd']);
+	});
+
+
+	it('doesn\'t send a file with XML errors to the schema validator', async () =>
+	{
+		let validated: string[] = [];
+		const io = filesFrom(['swc-sender-receiver.arxml']);
+		const readFixture = io.readFile;
+		io.readFile = (path) => (path === 'broken.arxml') ? '<AUTOSAR xmlns="http://autosar.org/schema/r4.0">' : readFixture(path);
+		io.findSchema = (dir) => `${dir}/AUTOSAR_00051.xsd`;
+		io.validateSchema = (files) =>
+		{
+			validated = files.map((file) => file.name);
+			return Promise.resolve([]);
+		};
+
+		const result = await run(['check', '--schema', 'broken.arxml', 'swc-sender-receiver.arxml'], io);
+
+		expect(validated).toEqual(['swc-sender-receiver.arxml']);
+		expect(result.output).toContain('broken.arxml:1:1: error:');
 	});
 });

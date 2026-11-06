@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Hand-written test schema by Ibrahim Saber. NOT AUTOSAR's schema: just enough structure in the
+     r4.0 namespace to test how schema errors are turned into issues. -->
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:AR="http://autosar.org/schema/r4.0"
+  targetNamespace="http://autosar.org/schema/r4.0" elementFormDefault="qualified">
+  <xsd:import namespace="http://www.w3.org/XML/1998/namespace" schemaLocation="mini-xml.xsd"/>
+
+  <xsd:simpleType name="IDENTIFIER">
+    <xsd:restriction base="xsd:string">
+      <xsd:pattern value="[a-zA-Z][a-zA-Z0-9_]*"/>
+    </xsd:restriction>
+  </xsd:simpleType>
+
+  <xsd:element name="AUTOSAR">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="AR-PACKAGES" minOccurs="0">
+          <xsd:complexType>
+            <xsd:sequence>
+              <xsd:element name="AR-PACKAGE" minOccurs="0" maxOccurs="unbounded">
+                <xsd:complexType>
+                  <xsd:sequence>
+                    <xsd:element name="SHORT-NAME" type="AR:IDENTIFIER"/>
+                    <xsd:element name="ELEMENTS" minOccurs="0">
+                      <xsd:complexType>
+                        <xsd:choice minOccurs="0" maxOccurs="unbounded">
+                          <xsd:element name="T01" type="xsd:string"/>
+                          <xsd:element name="T02" type="xsd:string"/>
+                          <xsd:element name="T03" type="xsd:string"/>
+                          <xsd:element name="T04" type="xsd:string"/>
+                          <xsd:element name="T05" type="xsd:string"/>
+                          <xsd:element name="T06" type="xsd:string"/>
+                          <xsd:element name="T07" type="xsd:string"/>
+                          <xsd:element name="T08" type="xsd:string"/>
+                          <xsd:element name="T09" type="xsd:string"/>
+                          <xsd:element name="T10" type="xsd:string"/>
+                          <xsd:element name="T11" type="xsd:string"/>
+                          <xsd:element name="T12" type="xsd:string"/>
+                        </xsd:choice>
+                      </xsd:complexType>
+                    </xsd:element>
+                  </xsd:sequence>
+                </xsd:complexType>
+              </xsd:element>
+            </xsd:sequence>
+          </xsd:complexType>
+        </xsd:element>
+      </xsd:sequence>
+      <xsd:attribute ref="xml:lang"/>
+    </xsd:complexType>
+  </xsd:element>
+</xsd:schema>
