@@ -1,0 +1,32 @@
+# Contributing to VanGoghTools
+
+Thanks for helping make AUTOSAR tooling accessible to students and researchers.
+
+## License
+VanGoghTools is licensed under the [Apache License 2.0](LICENSE). By contributing, you agree that your contributions are licensed under the same terms.
+
+## Clean-room policy (mandatory)
+- Do **not** contribute anything derived from Vector, Elektrobit, ETAS or other commercial tools or stacks: source code, generated code, documentation, UI designs, file formats or product names.
+- If you have access to such material through your employer or university, don't use it as a reference for your contribution. Use the AUTOSAR specifications only.
+- By opening a pull request you confirm that your contribution is your own work and complies with this policy.
+
+## Spec adherence
+- Cite the AUTOSAR requirement ID (e.g. `[SWS_Com_00123]`) for every rule, generator output or API you implement, in both the code and the test.
+- Target release: AUTOSAR Classic **R22-11**.
+- Don't describe the project as "AUTOSAR compliant" or "certified".
+
+## How we work
+- **Think first:** state your assumptions in the PR description; open an issue if something is unclear.
+- **Keep it simple:** write the minimum code that solves the problem, with no speculative features.
+- **Keep changes surgical:** every changed line should relate to the PR's purpose. No drive-by refactors.
+- **Make it verifiable:** each PR states its success criteria and includes tests that prove them.
+
+## Technical requirements
+- The core library must not depend on Electron or VS Code. Every GUI feature must also be available from the CLI.
+- Generated C code must be deterministic, MISRA C:2012-oriented and free of dynamic memory.
+- Generators need golden-file tests.
+- Strict TypeScript; lint and CI must pass on Windows and Linux.
+- Error messages should explain *why* and reference the relevant spec section.
+
+## Coding style
+All source files follow the maintainer's style: a standard file header with `@author`, section banners, a function doc block (Description / Parameters / Returns / Preconditions / Side effects / Post Conditions / Synch/Asynch / Reentrancy), short human comments, Allman braces and tabs (spaces in Python). In C, AUTOSAR names are used for public APIs, and `Copy_`/`Local_` prefixes for parameters and locals.
