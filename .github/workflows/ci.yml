@@ -1,4 +1,4 @@
-# Build, lint, header check and tests on Linux and Windows.
+# Build, lint, header check and tests on Linux and Windows, including the real R22-11 schema tests.
 # SPDX-License-Identifier: Apache-2.0
 name: CI
 
@@ -21,4 +21,36 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+
+      # where vgt keeps the AUTOSAR schema (the files are AUTOSAR's and never committed);
+      # set here because the runner context isn't available in job-level env
+      - name: Point vgt at the runner's cache folder
+        shell: bash
+        run: echo "VGT_CACHE_DIR=$RUNNER_TEMP/vgt-cache" >> "$GITHUB_ENV"
+
+      # the key holds the start of the pinned zip hash, so it only changes when we pin another schema
+      - name: Restore AUTOSAR schema cache
+        id: schema-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/vgt-cache
+          key: autosar-schema-R22-11-24641076
+
+      - run: npm run build
+
+      # only on a cache miss; autosar.org can be briefly unreachable, so retry before giving up
+      - name: Fetch AUTOSAR schema
+        if: steps.schema-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            node packages/cli/dist/main.js schema fetch && exit 0
+            echo "schema fetch attempt $attempt failed, retrying in 20 s"
+            sleep 20
+          done
+          exit 1
+
       - run: npm run verify
+        env:
+          # the real-schema tests must run here, a skip counts as a failure
+          VGT_REQUIRE_SCHEMA: '1'

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:35 PM, Friday, November 6, 2026
+ * Last Update:     07:48 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -27,6 +27,12 @@ import { fixture, where } from '../model/helpers.js';
 /*we can't ship AUTOSAR's schema, so this only runs after "vgt schema fetch" (or with VGT_CACHE_DIR pointing at one)*/
 const dir = schemaCacheDir(process.env, process.platform, homedir());
 const xsdPath = findSchema(dir);
+
+/*CI sets VGT_REQUIRE_SCHEMA=1: there a missing schema is a failure, never a quiet skip*/
+if ((xsdPath === undefined) && (process.env['VGT_REQUIRE_SCHEMA'] === '1'))
+{
+	throw new Error(`VGT_REQUIRE_SCHEMA=1 but there's no verified R22-11 schema in ${dir}. The CI "schema fetch" step must run before the tests.`);
+}
 
 if (xsdPath === undefined)
 {
