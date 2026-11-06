@@ -4,14 +4,14 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     05:15 PM, Friday, November 6, 2026
+ * Last Update:     07:02 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { checkReferences, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
-import type { ModelIssue } from '@vangoghtools/core';
+import type { fetchSchema, ModelIssue } from '@vangoghtools/core';
 
 
 /******************* Types *******************/
@@ -23,9 +23,21 @@ export interface CliResult
 }
 
 
+/** Everything vgt needs from the outside world, passed in so tests use fakes instead of disk and network */
+export interface CliIo
+{
+	/*reads a file as UTF-8 text, throws if it can't*/
+	readFile: (path: string) => string;
+
+	/*where the schema is cached, see schemaCacheDir()*/
+	schemaDir: string;
+	fetchSchema: typeof fetchSchema;
+}
+
+
 /******************* Constants *******************/
 
-const USAGE = 'Usage: vgt --version\n       vgt check <file.arxml>...';
+const USAGE = 'Usage: vgt --version\n       vgt check <file.arxml>...\n       vgt schema fetch [--from <downloaded.zip>]';
 
 
 /******************* Functions *******************/
@@ -33,14 +45,14 @@ const USAGE = 'Usage: vgt --version\n       vgt check <file.arxml>...';
 /**************************************************************************************************************
  * 	Description:                This Function is used to run vgt with the given command-line arguments
  * 	Parameters:                 - args: the arguments after the program name (process.argv.slice(2))
- * 								- readFile: reads a file as UTF-8 text, throws if it can't (passed in so tests need no disk)
- * 	Returns:                    - CliResult: the exit code and the text to print
+ * 								- io: file reading and schema fetching (fakes in tests)
+ * 	Returns:                    - Promise of CliResult: the exit code and the text to print
  * 	Preconditions:              - None
- * 	Side effects:               Only what readFile does, the caller does the printing
+ * 	Side effects:               Only what io does, the caller does the printing
  * 	Post Conditions:            None
- * 	Synch/Asynch:               Synch.
+ * 	Synch/Asynch:               Asynch.
  *************************************************************************************************************/
-export function run(args: readonly string[], readFile: (path: string) => string): CliResult
+export async function run(args: readonly string[], io: CliIo): Promise<CliResult>
 {
 	if ((args.length === 1) && (args[0] === '--version'))
 	{
@@ -49,10 +61,56 @@ export function run(args: readonly string[], readFile: (path: string) => string)
 
 	if ((args[0] === 'check') && (args.length > 1))
 	{
-		return check(args.slice(1), readFile);
+		return check(args.slice(1), io.readFile);
+	}
+
+	/*vgt schema fetch, optionally --from <zip>, nothing else*/
+	if ((args[0] === 'schema') && (args[1] === 'fetch'))
+	{
+		if (args.length === 2)
+		{
+			return schemaFetch(io, undefined);
+		}
+
+		if ((args.length === 4) && (args[2] === '--from'))
+		{
+			return schemaFetch(io, args[3]);
+		}
 	}
 
 	return { exitCode: 1, output: USAGE };
+}
+
+
+/**************************************************************************************************************
+ * 	Description:                This Function is used to fetch, verify and cache the official schema
+ * 	Parameters:                 - io: where to cache and how to fetch
+ * 								- fromZip: a zip the user downloaded by hand, or undefined to download
+ * 	Returns:                    - Promise of CliResult: where the files are, or why it failed (exit code 1)
+ * 	Preconditions:              - None
+ * 	Side effects:               Network access and writing the cache, through io.fetchSchema
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Asynch.
+ *************************************************************************************************************/
+async function schemaFetch(io: CliIo, fromZip: string | undefined): Promise<CliResult>
+{
+	try
+	{
+		const result = await io.fetchSchema((fromZip === undefined) ? { dir: io.schemaDir } : { dir: io.schemaDir, fromZip });
+		const how = (fromZip === undefined) ? 'downloaded' : `imported from ${fromZip}`;
+		const what = result.alreadyCached ? 'Schema already cached and verified' : `Schema ${how} and verified`;
+
+		/*these files are AUTOSAR's, make that clear every time*/
+		return {
+			exitCode: 0,
+			output: `${what}: ${result.xsdPath}\nThese files belong to AUTOSAR and aren't part of VanGoghTools, their terms are in ${result.dir}/_disclaimer.txt`,
+		};
+	}
+
+	catch (error)
+	{
+		return { exitCode: 1, output: `error: ${(error instanceof Error) ? error.message : String(error)}` };
+	}
 }
 
 

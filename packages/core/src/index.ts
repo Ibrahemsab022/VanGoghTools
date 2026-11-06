@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     05:14 PM, Friday, November 6, 2026
+ * Last Update:     07:01 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -33,3 +33,9 @@ export type {
 	ArModel, DataElement, EcucContainerValue, EcucModuleValues, EcucParameterValue, EcucReferenceValue,
 	ImplementationDataType, ModelEntry, ModelFile, ModelIssue, PortPrototype, SenderReceiverInterface, SwComponentType,
 } from './model/types.js';
+
+
+/******************* Schema (download on demand, never shipped) *******************/
+
+export { fetchSchema, findSchema, R22_11_SCHEMA, schemaCacheDir } from './schema/fetch.js';
+export type { FetchSchemaOptions, SchemaSource } from './schema/fetch.js';

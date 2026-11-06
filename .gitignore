@@ -3,6 +3,7 @@ CLAUDE.md
 CLAUDE.local.md
 .claude/
 progress.md
+roadmap.md
 
 # Build output and dependencies
 node_modules/
