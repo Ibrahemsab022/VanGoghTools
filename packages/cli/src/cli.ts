@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:22 PM, Friday, November 6, 2026
+ * Last Update:     07:35 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -38,6 +38,9 @@ export interface CliIo
 	/*path of the verified cached XSD, undefined if it isn't there (see findSchema())*/
 	findSchema: (dir: string) => string | undefined;
 	validateSchema: typeof validateAgainstSchema;
+
+	/*which classes count as which, read from the cached schema, makes the DEST check exact*/
+	loadSubtypes: (xsdPath: string) => ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 
@@ -183,7 +186,23 @@ async function check(paths: readonly string[], io: CliIo, withSchema: boolean): 
 		}
 	}
 
-	const { issues: allIssues, cleanFiles } = checkModel(inputs);
+	let subtypes: ReadonlyMap<string, ReadonlySet<string>> | undefined;
+
+	if (xsdPath !== undefined)
+	{
+		try
+		{
+			subtypes = io.loadSubtypes(xsdPath);
+		}
+
+		catch (error)
+		{
+			lines.push(`error: ${messageOf(error)}`);
+			errors++;
+		}
+	}
+
+	const { issues: allIssues, cleanFiles } = checkModel(inputs, subtypes);
 
 	/*a file our parser rejected was already reported, xmllint's view of the same broken XML would just repeat it*/
 	const clean = new Set(cleanFiles);
@@ -214,11 +233,11 @@ async function check(paths: readonly string[], io: CliIo, withSchema: boolean): 
 
 
 /*loads the model and checks references, returns the issues and which files loaded cleanly*/
-function checkModel(inputs: readonly { name: string; text: string }[]): { issues: ModelIssue[]; cleanFiles: string[] }
+function checkModel(inputs: readonly { name: string; text: string }[], subtypes: ReadonlyMap<string, ReadonlySet<string>> | undefined): { issues: ModelIssue[]; cleanFiles: string[] }
 {
 	const { model, issues } = loadModel(inputs);
 
-	return { issues: [...issues, ...checkReferences(model)], cleanFiles: model.files.map((file) => file.name) };
+	return { issues: [...issues, ...checkReferences(model, subtypes)], cleanFiles: model.files.map((file) => file.name) };
 }
 
 

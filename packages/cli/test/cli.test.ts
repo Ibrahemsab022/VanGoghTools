@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:21 PM, Friday, November 6, 2026
+ * Last Update:     07:35 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -42,6 +42,9 @@ function filesFrom(names: readonly string[], fetchSchema?: CliIo['fetchSchema'])
 		/*no schema cached unless a test says otherwise*/
 		findSchema: () => undefined,
 		validateSchema: () => Promise.reject(new Error('schema validation not expected in this test')),
+
+		/*an empty table means "no subtype info", references fall back to the plain warning*/
+		loadSubtypes: () => new Map(),
 	};
 }
 
@@ -236,5 +239,37 @@ describe('vgt check --schema', () =>
 
 		expect(lines.filter((line) => line.startsWith('broken.arxml:'))).toEqual([expect.not.stringContaining('fake schema problem')]);
 		expect(lines).toContain('swc-sender-receiver.arxml:1:1: error: fake schema problem');
+	});
+});
+
+
+describe('vgt check --schema - exact DEST check', () =>
+{
+	it('loads the subtype table from the cached schema and turns a wrong DEST into an error', async () =>
+	{
+		let loadedFrom: string | undefined;
+		const io = filesFrom(['broken-refs.arxml']);
+		io.findSchema = (dir) => `${dir}/AUTOSAR_00051.xsd`;
+		io.validateSchema = () => Promise.resolve([]);
+		io.loadSubtypes = (xsdPath) =>
+		{
+			loadedFrom = xsdPath;
+			return new Map([['CLIENT-SERVER-INTERFACE', new Set(['CLIENT-SERVER-INTERFACE'])]]);
+		};
+
+		const result = await run(['check', '--schema', 'broken-refs.arxml'], io);
+
+		expect(loadedFrom).toBe('/cache/schema/R22-11/AUTOSAR_00051.xsd');
+		expect(result.output).toContain('Did you mean DEST="SENDER-RECEIVER-INTERFACE"?');
+		expect(result.output.split('\n').at(-1)).toBe('4 errors, 1 warning in 1 file.');
+	});
+
+
+	it('doesn\'t touch the schema without --schema', async () =>
+	{
+		const io = filesFrom(['broken-refs.arxml']);
+		io.loadSubtypes = () => { throw new Error('must not be called'); };
+
+		expect((await run(['check', 'broken-refs.arxml'], io)).output.split('\n').at(-1)).toBe('3 errors, 2 warnings in 1 file.');
 	});
 });

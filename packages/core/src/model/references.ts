@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     05:15 PM, Friday, November 6, 2026
+ * Last Update:     07:34 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -21,13 +21,14 @@ import type { ArModel, ModelFile, ModelIssue } from './types.js';
 /**
  * 	Description:                This Function is used to check every reference in the loaded files
  * 	Parameters:                 - model: a model from loadModel()
+ * 								- subtypes: optional table from the schema (loadSubtypes()), makes the DEST check exact
  * 	Returns:                    - ModelIssue[]: dangling, wrong-case, relative and wrong-DEST references
  * 	Preconditions:              - None
  * 	Side effects:               No side effects
  * 	Post Conditions:            None
  * 	Synch/Asynch:               Synch.
  */
-export function checkReferences(model: ArModel): ModelIssue[]
+export function checkReferences(model: ArModel, subtypes?: ReadonlyMap<string, ReadonlySet<string>>): ModelIssue[]
 {
 	const issues: ModelIssue[] = [];
 
@@ -46,7 +47,7 @@ export function checkReferences(model: ArModel): ModelIssue[]
 
 		for (let element = pending.pop(); element !== undefined; element = pending.pop())
 		{
-			checkOne(element, file, model, pathByLower, fileIssues);
+			checkOne(element, file, { model, pathByLower, subtypes }, fileIssues);
 			pending.push(...childElements(element));
 		}
 
@@ -61,12 +62,21 @@ export function checkReferences(model: ArModel): ModelIssue[]
 
 /******************* Helpers *******************/
 
+/*what checkOne needs to look things up, bundled so the signature stays short*/
+interface Lookup
+{
+	model: ArModel;
+	pathByLower: ReadonlyMap<string, string>;
+	subtypes: ReadonlyMap<string, ReadonlySet<string>> | undefined;
+}
+
+
+
 /**
  * 	Description:                This Function is used to check a single element, if it's a reference
  * 	Parameters:                 - element: any element of the file
  * 								- file: the file it's in
- * 								- model: for looking up targets
- * 								- pathByLower: lower-cased path to real path, for the case hint
+ * 								- lookup: the model (targets), lower-cased paths (case hint), the optional subtype table
  * 								- issues: where problems go
  * 	Returns:                    - void
  * 	Preconditions:              - None
@@ -74,7 +84,7 @@ export function checkReferences(model: ArModel): ModelIssue[]
  * 	Post Conditions:            None
  * 	Synch/Asynch:               Synch.
  */
-function checkOne(element: XmlElement, file: ModelFile, model: ArModel, pathByLower: ReadonlyMap<string, string>, issues: ModelIssue[]): void
+function checkOne(element: XmlElement, file: ModelFile, lookup: Lookup, issues: ModelIssue[]): void
 {
 	const dest = element.attributes.find((attribute) => attribute.name === 'DEST')?.value;
 
@@ -94,6 +104,7 @@ function checkOne(element: XmlElement, file: ModelFile, model: ArModel, pathByLo
 		return;
 	}
 
+	const { model, pathByLower, subtypes } = lookup;
 	const target = model.byPath.get(path)?.[0];
 
 	if (target === undefined)
@@ -113,9 +124,21 @@ function checkOne(element: XmlElement, file: ModelFile, model: ArModel, pathByLo
 		return;
 	}
 
-	/*[TPS_GST_00173] DEST is the target's type, or an abstract base of it, we can only check the exact case without the schema*/
-	if (target.element.name !== dest)
+	/*[TPS_GST_00173] DEST is the target's type or one of its base classes, the schema's lists say which classes count as DEST*/
+	const tag = target.element.name;
+	const allowed = subtypes?.get(dest);
+
+	if (allowed !== undefined)
 	{
-		issues.push(issueAt(file, element, 'warning', `DEST="${dest}" but "${path}" is a <${target.element.name}>. That's only valid if ${dest} is an abstract base class of ${target.element.name} [TPS_GST_00173]. The exact check needs the AUTOSAR schema, which isn't loaded yet.`));
+		if (!allowed.has(tag))
+		{
+			issues.push(issueAt(file, element, 'error', `DEST="${dest}" but "${path}" is a <${tag}>, which isn't a ${dest}. DEST must be the target's type or one of its base classes [TPS_GST_00173]. Did you mean DEST="${tag}"?`));
+		}
+	}
+
+	/*no schema (or a free-text DEST it has no list for), so only the exact case can be told apart*/
+	else if (tag !== dest)
+	{
+		issues.push(issueAt(file, element, 'warning', `DEST="${dest}" but "${path}" is a <${tag}>. That's only valid if ${dest} is an abstract base class of ${tag} [TPS_GST_00173]. Run "vgt check --schema" for the exact check.`));
 	}
 }

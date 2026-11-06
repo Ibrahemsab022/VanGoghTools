@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:11 PM, Friday, November 6, 2026
+ * Last Update:     07:35 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -14,7 +14,10 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { loadModel } from '../../src/model/load.js';
+import { checkReferences } from '../../src/model/references.js';
 import { findSchema, schemaCacheDir } from '../../src/schema/fetch.js';
+import { loadSubtypes } from '../../src/schema/subtypes.js';
 import { validateAgainstSchema } from '../../src/schema/validate.js';
 import { fixture, where } from '../model/helpers.js';
 
@@ -62,3 +65,34 @@ describe.skipIf(xsdPath === undefined)('validateAgainstSchema - real R22-11 sche
 		expect(issues).toEqual([expect.objectContaining({ ...where(file.text, '<ECUC-NUMERICAL-PARAM-VALUE>') })]);
 	});
 }, 60_000);
+
+
+describe.skipIf(xsdPath === undefined)('exact DEST check - real R22-11 schema', () =>
+{
+	const subtypes = (xsdPath === undefined) ? new Map<string, Set<string>>() : loadSubtypes(xsdPath);
+
+
+	it('knows that S/R and C/S interfaces are both port interfaces, but not each other', () =>
+	{
+		expect(subtypes.get('PORT-INTERFACE')?.has('SENDER-RECEIVER-INTERFACE')).toBe(true);
+		expect(subtypes.get('PORT-INTERFACE')?.has('CLIENT-SERVER-INTERFACE')).toBe(true);
+		expect(subtypes.get('CLIENT-SERVER-INTERFACE')?.has('SENDER-RECEIVER-INTERFACE')).toBe(false);
+	});
+
+
+	it('turns the wrong DEST in broken-refs into an error, and the valid fixtures stay clean', () =>
+	{
+		const broken = fixture('broken-refs.arxml');
+		const issues = checkReferences(loadModel([broken]).model, subtypes);
+
+		expect(issues.find((issue) => issue.message.includes('DEST="CLIENT-SERVER-INTERFACE"')))
+			.toMatchObject({ severity: 'error', ...where(broken.text, '<PROVIDED-INTERFACE-TREF DEST="CLIENT-SERVER-INTERFACE">') });
+
+		for (const name of ['swc-sender-receiver.arxml', 'ecuc-can.arxml'])
+		{
+			expect(checkReferences(loadModel([fixture(name)]).model, subtypes)).toEqual([]);
+		}
+
+		expect(checkReferences(loadModel([fixture('split-a.arxml'), fixture('split-b.arxml')]).model, subtypes)).toEqual([]);
+	});
+});

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:22 PM, Friday, November 6, 2026
+ * Last Update:     07:34 PM, Friday, November 6, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -102,7 +102,7 @@ export async function validateAgainstSchema(files: readonly { name: string; text
 /******************* Helpers *******************/
 
 /*reads a schema file, a missing one most likely means the cache was cleaned*/
-function readSchemaFile(path: string): string
+export function readSchemaFile(path: string): string
 {
 	try
 	{
