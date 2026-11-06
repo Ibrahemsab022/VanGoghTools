@@ -2,6 +2,7 @@
 CLAUDE.md
 CLAUDE.local.md
 .claude/
+progress.md
 
 # Build output and dependencies
 node_modules/

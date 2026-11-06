@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Hand-written test fixture: every formatting quirk the round trip must survive. -->
+<?vgt-hint keep me?>
+
+<AUTOSAR xmlns='http://autosar.org/schema/r4.0'
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"   
+        xsi:schemaLocation = "http://autosar.org/schema/r4.0 AUTOSAR_00051.xsd" >
+  <AR-PACKAGES>
+	<AR-PACKAGE><SHORT-NAME>Zoo</SHORT-NAME>   
+      <DESC><L-2 L="EN">Speed &amp; distance &lt;km&gt; &#169; &#x20AC; &apos;q&quot;</L-2></DESC>
+      <INTRODUCTION><P><L-1 L="EN"><![CDATA[raw <xml> & stuff ]] here]]></L-1></P></INTRODUCTION>
+      <!-- a comment between elements -->
+      <ELEMENTS>
+        <ECUC-NUMERICAL-PARAM-VALUE>
+          <VALUE/>
+          <VALUE />
+          <VALUE></VALUE>
+          <VALUE>  spaced  </VALUE>
+        </ECUC-NUMERICAL-PARAM-VALUE >
+      </ELEMENTS>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>
+<!-- trailing comment after the root -->
