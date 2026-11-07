@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     02:17 PM, Saturday, November 7, 2026
+ * Last Update:     07:29 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -150,7 +150,7 @@ export function readEcucModuleValues(model: ArModel): EcucModuleValues[]
 /******************* Helpers *******************/
 
 /*first entry of each indexed path whose tag matches, Map order is discovery order*/
-function entriesOf(model: ArModel, matches: (tag: string) => boolean): ModelEntry[]
+export function entriesOf(model: ArModel, matches: (tag: string) => boolean): ModelEntry[]
 {
 	const found: ModelEntry[] = [];
 

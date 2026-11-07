@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     02:17 PM, Saturday, November 7, 2026
+ * Last Update:     07:29 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -15,6 +15,7 @@ import { checkBehaviors, readInternalBehaviors } from '../model/behavior.js';
 import { checkCompositions } from '../model/composition.js';
 import { issueAt, loadModel } from '../model/load.js';
 import { checkReferences } from '../model/references.js';
+import { checkSystem } from '../model/system.js';
 import type { ArModel, ImplementationDataType, ModelFile, ModelIssue, RteEvent, RunnableEntity, SwComponentType, VariableAccess } from '../model/types.js';
 import { readImplementationDataTypes, readSenderReceiverInterfaces, readSwComponentTypes } from '../model/views.js';
 import { dataHandleTypeHeader, fileHeader, platformTypesHeader, rteHeader, stdTypesHeader } from './templates.js';
@@ -86,7 +87,7 @@ export function generateContract(inputs: readonly { name: string; text: string }
 	const { model, issues: loadIssues } = loadModel(inputs);
 
 	/*headers of a broken model would only move the problem into the C compiler*/
-	const errors = [...loadIssues, ...checkReferences(model), ...checkBehaviors(model), ...checkCompositions(model)].filter((issue) => issue.severity === 'error');
+	const errors = [...loadIssues, ...checkReferences(model), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model)].filter((issue) => issue.severity === 'error');
 
 	if (errors.length > 0)
 	{

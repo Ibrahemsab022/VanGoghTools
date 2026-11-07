@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     02:17 PM, Saturday, November 7, 2026
+ * Last Update:     07:29 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -16,6 +16,7 @@ import { childElements, findChild, serializeXml } from '../xml/serialize.js';
 import type { XmlDocument, XmlElement } from '../xml/types.js';
 import { checkBehaviors, readInternalBehaviors } from './behavior.js';
 import { checkCompositions, readCompositions } from './composition.js';
+import { checkSystem } from './system.js';
 import { AUTOSAR_NAMESPACE, loadModel } from './load.js';
 import { checkReferences } from './references.js';
 import type { ArModel, ModelFile, ModelIssue, PortPrototype, SwComponentType } from './types.js';
@@ -165,7 +166,7 @@ function errorsOf(inputs: readonly { name: string; text: string }[], subtypes: R
 {
 	const { model, issues } = loadModel(inputs);
 
-	return [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model)].filter((issue) => issue.severity === 'error');
+	return [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model)].filter((issue) => issue.severity === 'error');
 }
 
 

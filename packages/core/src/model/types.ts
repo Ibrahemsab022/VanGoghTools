@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     02:17 PM, Saturday, November 7, 2026
+ * Last Update:     07:29 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -123,6 +123,121 @@ export interface Composition
 	path: string;
 	components: ComponentPrototype[];
 	connectors: AssemblyConnector[];
+	element: XmlElement;
+}
+
+
+/******************* System description (TPS_SystemTemplate) *******************/
+
+/** A SYSTEM: the root composition and the communication elements it uses */
+export interface SystemDescription
+{
+	shortName: string;
+	path: string;
+	category: string | undefined;
+
+	/*SOFTWARE-COMPOSITION-TREF of each ROOT-SW-COMPOSITION-PROTOTYPE, as written*/
+	rootCompositionPaths: string[];
+	fibexElementPaths: string[];
+	element: XmlElement;
+}
+
+
+/** A FRAME-PORT, I-PDU-PORT or I-SIGNAL-PORT of an ECU's connector */
+export interface CommPort
+{
+	shortName: string;
+	path: string;
+	kind: 'frame' | 'pdu' | 'signal';
+	direction: 'IN' | 'OUT' | undefined;
+	connectorPath: string;
+	ecuPath: string;
+	element: XmlElement;
+}
+
+
+export interface EcuInstance
+{
+	shortName: string;
+	path: string;
+	connectors: { shortName: string; path: string; controllerPath: string | undefined; element: XmlElement }[];
+	ports: CommPort[];
+	element: XmlElement;
+}
+
+
+/** A frame, PDU or signal triggering on a channel */
+export interface Triggering
+{
+	shortName: string;
+	path: string;
+
+	/*FRAME-REF, I-PDU-REF or I-SIGNAL-REF*/
+	targetPath: string | undefined;
+
+	/*the PDU triggerings of a frame triggering, the signal triggerings of a PDU triggering*/
+	refs: string[];
+	portPaths: string[];
+
+	/*CAN frame triggerings only*/
+	identifier: number | undefined;
+	addressingMode: string | undefined;
+	canFd: boolean;
+	element: XmlElement;
+}
+
+
+export interface CanChannel
+{
+	shortName: string;
+	path: string;
+	connectorPaths: string[];
+	frameTriggerings: Triggering[];
+	pduTriggerings: Triggering[];
+	signalTriggerings: Triggering[];
+	element: XmlElement;
+}
+
+
+export interface CanCluster
+{
+	shortName: string;
+	path: string;
+	baudrate: number | undefined;
+	channels: CanChannel[];
+	element: XmlElement;
+}
+
+
+export interface CanFrame
+{
+	shortName: string;
+	path: string;
+	length: number | undefined;
+	pdus: { pduPath: string | undefined; startPosition: number | undefined; element: XmlElement }[];
+	element: XmlElement;
+}
+
+
+/** An I-SIGNAL-I-PDU with where each signal sits (startPosition in bits) */
+export interface ISignalIPdu
+{
+	shortName: string;
+	path: string;
+	length: number | undefined;
+	signals: { signalPath: string | undefined; startPosition: number | undefined; byteOrder: string | undefined; element: XmlElement }[];
+	element: XmlElement;
+}
+
+
+export interface ISignal
+{
+	shortName: string;
+	path: string;
+
+	/*in bits*/
+	length: number | undefined;
+	systemSignalPath: string | undefined;
 	element: XmlElement;
 }
 
