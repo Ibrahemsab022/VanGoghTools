@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     02:17 PM, Saturday, November 7, 2026
+ * Last Update:     07:33 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -21,7 +21,7 @@ import { where } from '../model/helpers.js';
 /******************* Helpers *******************/
 
 const EXAMPLE_URL = new URL('../../../../examples/vehicle-speed/', import.meta.url);
-const NAMES = ['DataTypes.arxml', 'Interfaces.arxml', 'SpeedSensor.arxml', 'Dashboard.arxml', 'Composition.arxml'];
+const NAMES = ['DataTypes.arxml', 'Interfaces.arxml', 'SpeedSensor.arxml', 'Dashboard.arxml', 'Composition.arxml', 'Network.arxml'];
 const EXAMPLE = NAMES.map((name) => ({ name, text: readFileSync(new URL(name, EXAMPLE_URL), 'utf8') }));
 
 /*the example with one file changed by a text replacement*/

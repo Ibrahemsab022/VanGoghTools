@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:29 PM, Saturday, November 7, 2026
+ * Last Update:     07:33 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -31,7 +31,7 @@ export type { XmlAttribute, XmlCData, XmlComment, XmlDocument, XmlElement, XmlNo
 export { AUTOSAR_NAMESPACE, loadModel } from './model/load.js';
 export { checkBehaviors, readInternalBehaviors } from './model/behavior.js';
 export { checkCompositions, readCompositions } from './model/composition.js';
-export { checkSystem, readCanClusters, readCanFrames, readEcuInstances, readISignalIPdus, readISignals, readSystems } from './model/system.js';
+export { checkSystem, parseInteger, readCanClusters, readCanFrames, readEcuInstances, readISignalIPdus, readISignals, readSystems } from './model/system.js';
 export { checkReferences } from './model/references.js';
 export { author } from './model/author.js';
 export type { AccessRole, AuthorAction, AuthorContext, AuthorResult, EventTrigger, PortData } from './model/author.js';

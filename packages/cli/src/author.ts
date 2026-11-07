@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           author.ts
- * @brief:          The authoring commands (datatype/interface/swc/composition new, port/runnable/event/component/connector add)
+ * @brief:          The authoring commands (model, composition and network: ... new / ... add): parse, run, write
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     02:17 PM, Saturday, November 7, 2026
+ * Last Update:     07:33 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { basename, dirname, join } from 'node:path';
 
-import { author } from '@vangoghtools/core';
+import { author, parseInteger } from '@vangoghtools/core';
 import type { AccessRole, AuthorAction, EventTrigger, PortData } from '@vangoghtools/core';
 
 import type { CliIo, CliResult } from './cli.js';
@@ -213,6 +213,91 @@ const COMMANDS: Readonly<Record<string, Command>> = {
 			};
 		},
 	},
+
+	'system new': {
+		usage: 'vgt system new <file.arxml> </Package/Name> --root </Path/To/Composition>',
+		positional: 2,
+		flags: { '--root': true },
+		build: ([, path = ''], flags) =>
+		{
+			const root = single(flags, '--root');
+			return (root === undefined) ? undefined : { kind: 'system', path, rootPath: root };
+		},
+	},
+
+	'ecu new': {
+		usage: 'vgt ecu new <file.arxml> </Package/Name>',
+		positional: 2,
+		flags: {},
+		build: ([, path = '']) => ({ kind: 'ecu', path }),
+	},
+
+	'can new': {
+		usage: 'vgt can new <file.arxml> </Package/Name> --baudrate <bit/s> --ecus </Path/To/Ecu>[,...]',
+		positional: 2,
+		flags: { '--baudrate': true, '--ecus': true },
+		build: ([, path = ''], flags) =>
+		{
+			const baudrate = positive(single(flags, '--baudrate'));
+			const ecus = list(single(flags, '--ecus'));
+			return ((baudrate === undefined) || (ecus === undefined)) ? undefined : { kind: 'can', path, baudrate, ecuPaths: ecus };
+		},
+	},
+
+	'signal new': {
+		usage: 'vgt signal new <file.arxml> </Package/Name> --length <bits>',
+		positional: 2,
+		flags: { '--length': true },
+		build: ([, path = ''], flags) =>
+		{
+			const length = positive(single(flags, '--length'));
+			return (length === undefined) ? undefined : { kind: 'signal', path, length };
+		},
+	},
+
+	'pdu new': {
+		usage: 'vgt pdu new <file.arxml> </Package/Name> --length <bytes> [--signal </Path/To/Signal>@<startBit> ...]',
+		positional: 2,
+		flags: { '--length': true, '--signal': true },
+		build: ([, path = ''], flags) =>
+		{
+			const length = positive(single(flags, '--length'));
+			const signals = (flags.get('--signal') ?? []).map((value) =>
+			{
+				const match = /^(\/[^@]+)@(.+)$/.exec(value);
+				const startBit = parseInteger(match?.[2]);
+				return ((match === null) || (startBit === undefined) || (startBit < 0)) ? undefined : { path: match[1] ?? '', startBit };
+			});
+
+			if ((length === undefined) || signals.some((signal) => signal === undefined))
+			{
+				return undefined;
+			}
+
+			return { kind: 'pdu', path, length, signals: signals.filter((signal) => signal !== undefined) };
+		},
+	},
+
+	'frame new': {
+		usage: 'vgt frame new <file.arxml> </Package/Name> --can </Path/To/Cluster> --id <identifier> --pdu </Path/To/Pdu> --sender </Path/To/Ecu> --receivers </Path/To/Ecu>[,...]',
+		positional: 2,
+		flags: { '--can': true, '--id': true, '--pdu': true, '--sender': true, '--receivers': true },
+		build: ([, path = ''], flags) =>
+		{
+			const canPath = single(flags, '--can');
+			const id = parseInteger(single(flags, '--id'));
+			const pduPath = single(flags, '--pdu');
+			const senderPath = single(flags, '--sender');
+			const receiverPaths = list(single(flags, '--receivers'));
+
+			if ((canPath === undefined) || (id === undefined) || (id < 0) || (pduPath === undefined) || (senderPath === undefined) || (receiverPaths === undefined))
+			{
+				return undefined;
+			}
+
+			return { kind: 'frame', path, canPath, id, pduPath, senderPath, receiverPaths };
+		},
+	},
 };
 
 
@@ -272,7 +357,11 @@ export function runAuthor(args: readonly string[], io: CliIo): CliResult | undef
 		}
 
 		io.writeFile(target, result.text);
-		return { exitCode: 0, output: `Added ${result.added.tag} ${result.added.path} to ${target}` };
+
+		/*a network command writes a lot more than its one element, show all of it so the structure stays visible*/
+		const also = result.written.filter((item) => item.path !== result.added.path).map((item) => `  also ${item.tag} ${item.path}`);
+
+		return { exitCode: 0, output: [`Added ${result.added.tag} ${result.added.path} to ${target}`, ...also].join('\n') };
 	}
 
 	catch (error)
@@ -314,6 +403,30 @@ function parseArgs(args: readonly string[], command: Command): { positional: str
 	}
 
 	return { positional, flags };
+}
+
+
+/*the one value of a flag given exactly once, else undefined*/
+function single(flags: ReadonlyMap<string, string[]>, flag: string): string | undefined
+{
+	const values = flags.get(flag) ?? [];
+	return (values.length === 1) ? values[0] : undefined;
+}
+
+
+/*an integer > 0 (decimal or 0x hex), else undefined*/
+function positive(value: string | undefined): number | undefined
+{
+	const number = parseInteger(value);
+	return ((number === undefined) || (number <= 0)) ? undefined : number;
+}
+
+
+/*"a,b,c" -> ['a', 'b', 'c'], undefined if empty or with an empty item*/
+function list(value: string | undefined): string[] | undefined
+{
+	const items = (value === undefined) ? [] : value.split(',');
+	return ((items.length === 0) || items.some((item) => item === '')) ? undefined : items;
 }
 
 

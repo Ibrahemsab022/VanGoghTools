@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     02:17 PM, Saturday, November 7, 2026
+ * Last Update:     07:33 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -40,7 +40,7 @@ if (xsdPath === undefined)
 }
 
 const EXAMPLE_URL = new URL('../../../examples/vehicle-speed/', import.meta.url);
-const NAMES = ['DataTypes.arxml', 'Interfaces.arxml', 'SpeedSensor.arxml', 'Dashboard.arxml', 'Composition.arxml'];
+const NAMES = ['DataTypes.arxml', 'Interfaces.arxml', 'SpeedSensor.arxml', 'Dashboard.arxml', 'Composition.arxml', 'Network.arxml'];
 
 /*the vgt lines of commands.txt as argument lists, comments and blank lines skipped*/
 const COMMANDS = readFileSync(new URL('commands.txt', EXAMPLE_URL), 'utf8').split('\n')

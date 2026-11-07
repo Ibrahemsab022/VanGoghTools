@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     02:17 PM, Saturday, November 7, 2026
+ * Last Update:     07:33 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -341,6 +341,13 @@ describe('vgt authoring commands (argument handling, no schema needed)', () =>
 		[['component', 'add', 'C.arxml', '/C/Top', 'S'], 'vgt component add <file.arxml> </Path/To/Composition> <Name> --type </Path/To/Swc>'],
 		[['connector', 'add', 'C.arxml', '/C/Top', 'X', '--provider', 'S/Out'], 'vgt connector add'],
 		[['connector', 'add', 'C.arxml', '/C/Top', 'X', '--provider', 'S', '--requester', 'D/In'], 'vgt connector add'],
+		[['system', 'new', 'N.arxml', '/S/Car'], 'vgt system new <file.arxml> </Package/Name> --root </Path/To/Composition>'],
+		[['ecu', 'new', 'N.arxml'], 'vgt ecu new <file.arxml> </Package/Name>'],
+		[['can', 'new', 'N.arxml', '/N/Bus', '--baudrate', '0', '--ecus', '/E/A'], 'vgt can new'],
+		[['can', 'new', 'N.arxml', '/N/Bus', '--baudrate', '500000', '--ecus', '/E/A,'], 'vgt can new'],
+		[['signal', 'new', 'N.arxml', '/N/S', '--length', 'x'], 'vgt signal new <file.arxml> </Package/Name> --length <bits>'],
+		[['pdu', 'new', 'N.arxml', '/N/P', '--length', '2', '--signal', '/N/S'], 'vgt pdu new'],
+		[['frame', 'new', 'N.arxml', '/N/F', '--can', '/N/Bus', '--id', '0x100', '--pdu', '/N/P', '--sender', '/E/A'], 'vgt frame new'],
 	];
 
 
@@ -358,7 +365,7 @@ describe('vgt authoring commands (argument handling, no schema needed)', () =>
 	{
 		const { output } = await run(['--bogus'], NO_FILES);
 
-		for (const command of ['datatype new', 'interface new', 'swc new', 'port add', 'runnable add', 'event add', 'composition new', 'component add', 'connector add'])
+		for (const command of ['datatype new', 'interface new', 'swc new', 'port add', 'runnable add', 'event add', 'composition new', 'component add', 'connector add', 'system new', 'ecu new', 'can new', 'signal new', 'pdu new', 'frame new'])
 		{
 			expect(output).toContain(`vgt ${command} <file.arxml>`);
 		}

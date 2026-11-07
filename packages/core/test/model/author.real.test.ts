@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     02:17 PM, Saturday, November 7, 2026
+ * Last Update:     07:33 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -426,5 +426,62 @@ describe.skipIf(xsdPath === undefined)('author - real R22-11 schema, on the vehi
 		const self = run('Composition.arxml', { kind: 'component', compositionPath: '/Compositions/VehicleSpeed', name: 'Me', typePath: '/Compositions/VehicleSpeed' }, file);
 
 		expect(self.issues).toEqual([expect.objectContaining({ message: expect.stringContaining('[constr_1035]') })]);
+	});
+
+
+	it('builds the CAN network step by step, the frame wiring triggerings and ports on both ECUs [TPS_SYST_01142, TPS_SYST_02106]', () =>
+	{
+		const composition = { name: 'Composition.arxml', text: readFileSync(new URL('../../../../examples/vehicle-speed/Composition.arxml', import.meta.url), 'utf8') };
+		const steps: AuthorAction[] = [
+			{ kind: 'system', path: '/System/Car', rootPath: '/Compositions/VehicleSpeed' },
+			{ kind: 'ecu', path: '/Ecus/A' },
+			{ kind: 'ecu', path: '/Ecus/B' },
+			{ kind: 'can', path: '/Net/Bus', baudrate: 500000, ecuPaths: ['/Ecus/A', '/Ecus/B'] },
+			{ kind: 'signal', path: '/Net/Speed', length: 16 },
+			{ kind: 'pdu', path: '/Net/Pdu', length: 2, signals: [{ path: '/Net/Speed', startBit: 0 }] },
+			{ kind: 'frame', path: '/Net/Frame', canPath: '/Net/Bus', id: 0x100, pduPath: '/Net/Pdu', senderPath: '/Ecus/A', receiverPaths: ['/Ecus/B'] },
+		];
+		let text = '';
+		let last: ReturnType<typeof author> | undefined;
+
+		for (const step of steps)
+		{
+			last = run('Net.arxml', step, [composition, ...((text === '') ? [] : [{ name: 'Net.arxml', text }])]);
+			expect(last.issues, step.kind).toEqual([]);
+			text = last.text;
+		}
+
+		expect(last?.written.map((item) => `${item.tag} ${item.path}`)).toEqual(expect.arrayContaining([
+			'FRAME-PORT /Ecus/A/Bus/Frame_Out',
+			'I-SIGNAL-PORT /Ecus/B/Bus/Speed_In',
+			'CAN-FRAME-TRIGGERING /Net/Bus/Bus_Channel/Frame',
+			'PDU-TRIGGERING /Net/Bus/Bus_Channel/Pdu',
+		]));
+		expect(text.match(/<FIBEX-ELEMENT-REF /g)).toHaveLength(6);
+
+		/*the wrong ways: a PDU too big for classic CAN, a sender that isn't on the bus, a root that isn't a composition*/
+		const files = [composition, { name: 'Net.arxml', text }];
+		const big = run('Net.arxml', { kind: 'pdu', path: '/Net/Big', length: 9, signals: [] }, files);
+		const bigFrame = run('Net.arxml', { kind: 'frame', path: '/Net/BigFrame', canPath: '/Net/Bus', id: 0x101, pduPath: '/Net/Big', senderPath: '/Ecus/A', receiverPaths: ['/Ecus/B'] },
+			[composition, { name: 'Net.arxml', text: big.text }]);
+
+		expect(bigFrame.issues.map((issue) => issue.message)).toEqual(expect.arrayContaining([expect.stringContaining('[constr_5235]'), expect.stringContaining('[constr_3037, constr_3516]')]));
+		expect(() => run('Net.arxml', { kind: 'frame', path: '/Net/F2', canPath: '/Net/Bus', id: 1, pduPath: '/Net/Pdu', senderPath: '/Ecus/A', receiverPaths: ['/Ecus/C'] }, files))
+			.toThrow('ECU "/Ecus/C" isn\'t connected to "/Net/Bus"');
+		expect(() => run('Net.arxml', { kind: 'system', path: '/System/Other', rootPath: '/Swcs/SpeedSensor' }, files))
+			.toThrow('but the root of a system must be a COMPOSITION-SW-COMPONENT-TYPE');
+	});
+
+
+	it('keeps the system description in one file [constr_3028]', () =>
+	{
+		const composition = { name: 'Composition.arxml', text: readFileSync(new URL('../../../../examples/vehicle-speed/Composition.arxml', import.meta.url), 'utf8') };
+		const system = run('Sys.arxml', { kind: 'system', path: '/System/Car', rootPath: '/Compositions/VehicleSpeed' }, [composition]);
+		const ecu = run('Ecu.arxml', { kind: 'ecu', path: '/Ecus/A' }, [composition]);
+
+		expect(() => run('Ecu.arxml', { kind: 'ecu', path: '/Ecus/B' }, [composition, { name: 'Sys.arxml', text: system.text }]))
+			.toThrow('the SYSTEM "/System/Car" is in another file');
+		expect(() => run('Sys.arxml', { kind: 'can', path: '/Net/Bus', baudrate: 500000, ecuPaths: ['/Ecus/A'] }, [composition, { name: 'Sys.arxml', text: system.text }, { name: 'Ecu.arxml', text: ecu.text }]))
+			.toThrow('"/Ecus/A" is in Ecu.arxml, not in Sys.arxml');
 	});
 }, 60_000);

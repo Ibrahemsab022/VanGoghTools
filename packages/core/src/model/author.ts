@@ -4,19 +4,19 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     07:29 PM, Saturday, November 7, 2026
+ * Last Update:     07:33 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
-import type { SchemaIndex } from '../schema/order.js';
+import { ancestorsOf, type SchemaIndex } from '../schema/order.js';
 import { insertElement, type ElementSpec } from '../xml/edit.js';
 import { childElements, findChild, serializeXml } from '../xml/serialize.js';
 import type { XmlDocument, XmlElement } from '../xml/types.js';
 import { checkBehaviors, readInternalBehaviors } from './behavior.js';
 import { checkCompositions, readCompositions } from './composition.js';
-import { checkSystem } from './system.js';
+import { checkSystem, readCanClusters, readEcuInstances, readISignalIPdus, readSystems } from './system.js';
 import { AUTOSAR_NAMESPACE, loadModel } from './load.js';
 import { checkReferences } from './references.js';
 import type { ArModel, ModelFile, ModelIssue, PortPrototype, SwComponentType } from './types.js';
@@ -56,7 +56,13 @@ export type AuthorAction =
 	| { kind: 'event'; swcPath: string; name: string; trigger: EventTrigger; starts: string }
 	| { kind: 'composition'; path: string }
 	| { kind: 'component'; compositionPath: string; name: string; typePath: string }
-	| { kind: 'connector'; compositionPath: string; name: string; provider: ComponentPort; requester: ComponentPort };
+	| { kind: 'connector'; compositionPath: string; name: string; provider: ComponentPort; requester: ComponentPort }
+	| { kind: 'system'; path: string; rootPath: string }
+	| { kind: 'ecu'; path: string }
+	| { kind: 'can'; path: string; baudrate: number; ecuPaths: readonly string[] }
+	| { kind: 'signal'; path: string; length: number }
+	| { kind: 'pdu'; path: string; length: number; signals: readonly { path: string; startBit: number }[] }
+	| { kind: 'frame'; path: string; canPath: string; id: number; pduPath: string; senderPath: string; receiverPaths: readonly string[] };
 
 /** Component + port inside a composition, as a student writes it: --provider Sensor/SpeedOut */
 export interface ComponentPort
@@ -75,6 +81,9 @@ export interface AuthorResult
 {
 	text: string;
 	added: { tag: string; path: string };
+
+	/*every identifiable element written, the added one first (a frame also writes triggerings and ports)*/
+	written: { tag: string; path: string }[];
 
 	/*errors the edit introduces (ones already there before don't count), empty = safe to write*/
 	issues: ModelIssue[];
@@ -137,7 +146,8 @@ export function author(context: AuthorContext, action: AuthorAction): AuthorResu
 		throw new Error(`${context.target} can't be edited because it doesn't load. Run "vgt check ${context.target}" and fix it first.`);
 	}
 
-	const added = apply(new Builder(model, file, context), action);
+	const builder = new Builder(model, file, context);
+	const added = apply(builder, action);
 	const text = serializeXml(file.doc);
 	const after = errorsOf(inputs.map((input) => ((input.name === context.target) ? { name: input.name, text } : input)), context.subtypes);
 
@@ -155,7 +165,7 @@ export function author(context: AuthorContext, action: AuthorAction): AuthorResu
 		return index === -1;
 	});
 
-	return { text, added, issues };
+	return { text, added, written: builder.written, issues };
 }
 
 
@@ -341,11 +351,235 @@ function apply(builder: Builder, action: AuthorAction): { tag: string; path: str
 			return { tag: 'ASSEMBLY-SW-CONNECTOR', path: `${composition.path}/${action.name}` };
 		}
 
+		case 'system':
+		{
+			/*[TPS_SYST_01017] the root prototype designates the top-level composition; every communication
+			  element that already exists is referenced right away [constr_3028]*/
+			const root = { name: 'ROOT-SW-COMPOSITION-PROTOTYPE', children: [
+				{ name: 'SHORT-NAME', text: `${lastName(action.path)}_Root` },
+				builder.ref('SOFTWARE-COMPOSITION-TREF', action.rootPath, 'COMPOSITION-SW-COMPONENT-TYPE', 'the root of a system', 'TPS_SYST_01017, TPS_GST_00173'),
+			] };
+			const fibex = builder.fibexElementsSoFar().map((element) => fibexRef(element.tag, element.path));
+
+			return builder.packageElement(action.path, 'SYSTEM', [
+				{ name: 'CATEGORY', text: 'SYSTEM_DESCRIPTION' },
+				...((fibex.length === 0) ? [] : [{ name: 'FIBEX-ELEMENTS', children: fibex }]),
+				{ name: 'ROOT-SOFTWARE-COMPOSITIONS', children: [root] },
+			]);
+		}
+
+		case 'ecu':
+		{
+			/*[TPS_SYST_01005] an ECU of the system, its CAN connection comes with "vgt can new"*/
+			return builder.fibex(builder.packageElement(action.path, 'ECU-INSTANCE', []));
+		}
+
+		case 'can':
+		{
+			const name = lastName(action.path);
+			const connectors: ElementSpec[] = [];
+
+			/*[TPS_SYST_01009] per ECU a controller and the connector that attaches it to this cluster*/
+			for (const ecuPath of action.ecuPaths)
+			{
+				const ecu = builder.own(ecuPath, 'ECU-INSTANCE', 'an ECU on the CAN cluster');
+
+				builder.insertInto(ecu, 'COMM-CONTROLLERS', { name: 'CAN-COMMUNICATION-CONTROLLER', children: [{ name: 'SHORT-NAME', text: `${name}_Ctrl` }] });
+				builder.insertInto(ecu, 'CONNECTORS', {
+					name: 'CAN-COMMUNICATION-CONNECTOR',
+					children: [
+						{ name: 'SHORT-NAME', text: name },
+						{ name: 'COMM-CONTROLLER-REF', attributes: { DEST: 'CAN-COMMUNICATION-CONTROLLER' }, text: `${ecuPath}/${name}_Ctrl` },
+					],
+				});
+				connectors.push({
+					name: 'COMMUNICATION-CONNECTOR-REF-CONDITIONAL',
+					children: [{ name: 'COMMUNICATION-CONNECTOR-REF', attributes: { DEST: 'CAN-COMMUNICATION-CONNECTOR' }, text: `${ecuPath}/${name}` }],
+				});
+			}
+
+			const channel = { name: 'CAN-PHYSICAL-CHANNEL', children: [{ name: 'SHORT-NAME', text: `${name}_Channel` }, { name: 'COMM-CONNECTORS', children: connectors }] };
+
+			return builder.fibex(builder.packageElement(action.path, 'CAN-CLUSTER', [{
+				name: 'CAN-CLUSTER-VARIANTS',
+				children: [{ name: 'CAN-CLUSTER-CONDITIONAL', children: [{ name: 'BAUDRATE', text: String(action.baudrate) }, { name: 'PHYSICAL-CHANNELS', children: [channel] }] }],
+			}]));
+		}
+
+		case 'signal':
+		{
+			/*[TPS_SYST_01032] the system signal stands for the data independent of any bus, the ISignal is its
+			  appearance on the network, LENGTH in bits*/
+			const systemSignal = `${action.path}_System`;
+			builder.packageElement(systemSignal, 'SYSTEM-SIGNAL', []);
+
+			return builder.fibex(builder.packageElement(action.path, 'I-SIGNAL', [
+				{ name: 'LENGTH', text: String(action.length) },
+				{ name: 'SYSTEM-SIGNAL-REF', attributes: { DEST: 'SYSTEM-SIGNAL' }, text: systemSignal },
+			]));
+		}
+
+		case 'pdu':
+		{
+			/*LENGTH in bytes, each signal at its start bit, little endian (checked by constr_3009/3010 afterwards)*/
+			const mappings = action.signals.map((item) => ({
+				name: 'I-SIGNAL-TO-I-PDU-MAPPING',
+				children: [
+					{ name: 'SHORT-NAME', text: lastName(item.path) },
+					builder.ref('I-SIGNAL-REF', item.path, 'I-SIGNAL', 'a signal mapped into a PDU', 'TPS_GST_00173'),
+					{ name: 'PACKING-BYTE-ORDER', text: 'MOST-SIGNIFICANT-BYTE-LAST' },
+					{ name: 'START-POSITION', text: String(item.startBit) },
+				],
+			}));
+
+			return builder.fibex(builder.packageElement(action.path, 'I-SIGNAL-I-PDU', [
+				{ name: 'LENGTH', text: String(action.length) },
+				...((mappings.length === 0) ? [] : [{ name: 'I-SIGNAL-TO-PDU-MAPPINGS', children: mappings }]),
+			]));
+		}
+
+		case 'frame':
+		{
+			return frame(builder, action);
+		}
+
 		default:
 		{
 			return action;
 		}
 	}
+}
+
+
+/**
+ * 	Description:                This Function is used to add a CAN frame and everything that sends it on the bus
+ * 	Parameters:                 - builder: lookups and insertion
+ * 								- action: the frame command's values
+ * 	Returns:                    - the CAN-FRAME's tag and path
+ * 	Preconditions:              - None
+ * 	Side effects:               Writes the frame, three kinds of triggerings on the channel and ports on every ECU
+ * 	Post Conditions:            The chain is complete [constr_3243, constr_3250], the ports point OUT on the sender
+ * 								and IN on the receivers [TPS_SYST_01142, TPS_SYST_02106]
+ * 	Synch/Asynch:               Synch.
+ * 	Throws:                     Error when the cluster, PDU or an ECU doesn't fit
+ */
+function frame(builder: Builder, action: Extract<AuthorAction, { kind: 'frame' }>): { tag: string; path: string }
+{
+	const name = lastName(action.path);
+	const pdu = readISignalIPdus(builder.model).find((item) => item.path === action.pduPath);
+	const cluster = readCanClusters(builder.model).find((item) => item.path === action.canPath);
+	const channel = cluster?.channels[0];
+
+	if (pdu === undefined)
+	{
+		throw new Error(`"${action.pduPath}" isn't an I-SIGNAL-I-PDU of this folder. Create it with "vgt pdu new" first.`);
+	}
+
+	if ((cluster === undefined) || (channel === undefined))
+	{
+		throw new Error(`"${action.canPath}" isn't a CAN cluster with a channel in this folder. Create it with "vgt can new" first.`);
+	}
+
+	builder.own(cluster.path, 'CAN-CLUSTER', 'the CAN cluster of a frame');
+
+	const pduName = lastName(pdu.path);
+	const signals = pdu.signals.map((item) => item.signalPath).filter((path) => path !== undefined);
+	const ecus = [{ path: action.senderPath, direction: 'OUT' }, ...action.receiverPaths.map((path) => ({ path, direction: 'IN' }))];
+	const ports = { frame: [] as string[], pdu: [] as string[], signal: new Map<string, string[]>() };
+
+	/*one port per triggering per ECU [TPS_SYST_01059], on the ECU's connector of this channel [constr_3252-3254]*/
+	for (const { path, direction } of ecus)
+	{
+		const connector = readEcuInstances(builder.model).find((ecu) => ecu.path === path)?.connectors.find((item) => channel.connectorPaths.includes(item.path));
+
+		if (connector === undefined)
+		{
+			throw new Error(`ECU "${path}" isn't connected to "${cluster.path}". Add it to the cluster with "vgt can new ... --ecus" first.`);
+		}
+
+		builder.own(path, 'ECU-INSTANCE', 'an ECU sending or receiving a frame');
+
+		const suffix = (direction === 'OUT') ? 'Out' : 'In';
+		const port = (tag: string, portName: string): ElementSpec => ({ name: tag, children: [{ name: 'SHORT-NAME', text: portName }, { name: 'COMMUNICATION-DIRECTION', text: direction }] });
+
+		builder.insertInto(connector.element, 'ECU-COMM-PORT-INSTANCES', port('FRAME-PORT', `${name}_${suffix}`));
+		builder.insertInto(connector.element, 'ECU-COMM-PORT-INSTANCES', port('I-PDU-PORT', `${pduName}_${suffix}`));
+		ports.frame.push(`${connector.path}/${name}_${suffix}`);
+		ports.pdu.push(`${connector.path}/${pduName}_${suffix}`);
+
+		for (const signal of signals)
+		{
+			builder.insertInto(connector.element, 'ECU-COMM-PORT-INSTANCES', port('I-SIGNAL-PORT', `${lastName(signal)}_${suffix}`));
+			ports.signal.set(signal, [...(ports.signal.get(signal) ?? []), `${connector.path}/${lastName(signal)}_${suffix}`]);
+		}
+	}
+
+	const refs = (wrapper: string, tag: string, dest: string, paths: readonly string[]): ElementSpec =>
+		({ name: wrapper, children: paths.map((path) => ({ name: tag, attributes: { DEST: dest }, text: path })) });
+	const conditional = (wrapper: string, holder: string, tag: string, dest: string, paths: readonly string[]): ElementSpec =>
+		({ name: wrapper, children: paths.map((path) => ({ name: holder, children: [{ name: tag, attributes: { DEST: dest }, text: path }] })) });
+
+	for (const signal of signals)
+	{
+		builder.insertInto(channel.element, 'I-SIGNAL-TRIGGERINGS', {
+			name: 'I-SIGNAL-TRIGGERING',
+			children: [
+				{ name: 'SHORT-NAME', text: lastName(signal) },
+				refs('I-SIGNAL-PORT-REFS', 'I-SIGNAL-PORT-REF', 'I-SIGNAL-PORT', ports.signal.get(signal) ?? []),
+				{ name: 'I-SIGNAL-REF', attributes: { DEST: 'I-SIGNAL' }, text: signal },
+			],
+		});
+	}
+
+	builder.insertInto(channel.element, 'PDU-TRIGGERINGS', {
+		name: 'PDU-TRIGGERING',
+		children: [
+			{ name: 'SHORT-NAME', text: pduName },
+			refs('I-PDU-PORT-REFS', 'I-PDU-PORT-REF', 'I-PDU-PORT', ports.pdu),
+			{ name: 'I-PDU-REF', attributes: { DEST: 'I-SIGNAL-I-PDU' }, text: pdu.path },
+			...((signals.length === 0) ? [] : [conditional('I-SIGNAL-TRIGGERINGS', 'I-SIGNAL-TRIGGERING-REF-CONDITIONAL', 'I-SIGNAL-TRIGGERING-REF', 'I-SIGNAL-TRIGGERING', signals.map((signal) => `${channel.path}/${lastName(signal)}`))]),
+		],
+	});
+
+	builder.insertInto(channel.element, 'FRAME-TRIGGERINGS', {
+		name: 'CAN-FRAME-TRIGGERING',
+		children: [
+			{ name: 'SHORT-NAME', text: name },
+			refs('FRAME-PORT-REFS', 'FRAME-PORT-REF', 'FRAME-PORT', ports.frame),
+			{ name: 'FRAME-REF', attributes: { DEST: 'CAN-FRAME' }, text: action.path },
+			conditional('PDU-TRIGGERINGS', 'PDU-TRIGGERING-REF-CONDITIONAL', 'PDU-TRIGGERING-REF', 'PDU-TRIGGERING', [`${channel.path}/${pduName}`]),
+			{ name: 'CAN-ADDRESSING-MODE', text: 'STANDARD' },
+			{ name: 'IDENTIFIER', text: String(action.id) },
+		],
+	});
+
+	/*the frame is as long as its one PDU, which starts at bit 0*/
+	return builder.fibex(builder.packageElement(action.path, 'CAN-FRAME', [
+		{ name: 'FRAME-LENGTH', text: String(pdu.length ?? 0) },
+		{ name: 'PDU-TO-FRAME-MAPPINGS', children: [{
+			name: 'PDU-TO-FRAME-MAPPING',
+			children: [
+				{ name: 'SHORT-NAME', text: pduName },
+				{ name: 'PACKING-BYTE-ORDER', text: 'MOST-SIGNIFICANT-BYTE-LAST' },
+				{ name: 'PDU-REF', attributes: { DEST: 'I-SIGNAL-I-PDU' }, text: pdu.path },
+				{ name: 'START-POSITION', text: '0' },
+			],
+		}] },
+	]));
+}
+
+
+/*a FIBEX-ELEMENT-REF-CONDITIONAL for the SYSTEM [constr_3028]*/
+function fibexRef(tag: string, path: string): ElementSpec
+{
+	return { name: 'FIBEX-ELEMENT-REF-CONDITIONAL', children: [{ name: 'FIBEX-ELEMENT-REF', attributes: { DEST: tag }, text: path }] };
+}
+
+
+/*the short name at the end of a path*/
+function lastName(path: string): string
+{
+	return path.slice(path.lastIndexOf('/') + 1);
 }
 
 
@@ -410,6 +644,9 @@ class Builder
 	readonly model: ArModel;
 	private readonly file: ModelFile;
 	private readonly context: AuthorContext;
+
+	/*every identifiable element this builder wrote, for the command's output*/
+	readonly written: { tag: string; path: string }[] = [];
 
 	constructor(model: ArModel, file: ModelFile, context: AuthorContext)
 	{
@@ -620,7 +857,73 @@ class Builder
 	{
 		const doc: XmlDocument = this.file.doc;
 		const wrapper = findChild(parent, wrapperName) ?? insertElement(doc, parent, { name: wrapperName }, this.context.schema);
+		const element = insertElement(doc, wrapper, spec, this.context.schema);
 
-		return insertElement(doc, wrapper, spec, this.context.schema);
+		/*the parent's short-name path, then every identifiable element of the new subtree*/
+		const base = ancestorsOf(doc, parent).map((ancestor) => shortNameOf(ancestor)).filter((name) => name !== '').map((name) => `/${name}`).join('');
+		const record = (node: XmlElement, path: string): void =>
+		{
+			const name = shortNameOf(node);
+			const own = (name === '') ? path : `${path}/${name}`;
+
+			if (name !== '')
+			{
+				this.written.push({ tag: node.name, path: own });
+			}
+
+			childElements(node).forEach((child) => record(child, own));
+		};
+
+		record(element, base);
+		return element;
+	}
+
+
+	/*an element of a given tag that has to live in the target file, because the command adds to it*/
+	own(path: string, tag: string, what: string): XmlElement
+	{
+		const entry = this.model.byPath.get(path)?.[0];
+
+		if ((entry === undefined) || (entry.element.name !== tag))
+		{
+			throw new Error(`"${path}" isn't ${article(tag)} ${tag} in any .arxml file of this folder, but ${what} must be one.`);
+		}
+
+		if (entry.file !== this.file)
+		{
+			throw new Error(`"${path}" is in ${entry.file.name}, not in ${this.file.name}. Keep the system description in one file and give that one.`);
+		}
+
+		return entry.element;
+	}
+
+
+	/*[constr_3028] a new communication element goes into the FIBEX-ELEMENTS of the SYSTEM in this file*/
+	fibex(added: { tag: string; path: string }): { tag: string; path: string }
+	{
+		const systems = readSystems(this.model);
+		const here = systems.find((system) => this.model.byPath.get(system.path)?.[0]?.file === this.file);
+
+		if (here !== undefined)
+		{
+			this.insertInto(here.element, 'FIBEX-ELEMENTS', fibexRef(added.tag, added.path));
+		}
+
+		else if (systems[0] !== undefined)
+		{
+			throw new Error(`the SYSTEM "${systems[0].path}" is in another file, but every communication element has to be listed in its FIBEX-ELEMENTS [constr_3028]. Keep the system description in one file and give that one.`);
+		}
+
+		return added;
+	}
+
+
+	/*the communication elements of the folder, for a new SYSTEM's FIBEX-ELEMENTS*/
+	fibexElementsSoFar(): { tag: string; path: string }[]
+	{
+		const tags = new Set(['ECU-INSTANCE', 'CAN-CLUSTER', 'CAN-FRAME', 'I-SIGNAL-I-PDU', 'I-SIGNAL']);
+
+		return [...this.model.byPath.values()].map((list) => list[0]).filter((entry) => (entry !== undefined) && tags.has(entry.element.name))
+			.map((entry) => ({ tag: entry?.element.name ?? '', path: entry?.path ?? '' }));
 	}
 }
