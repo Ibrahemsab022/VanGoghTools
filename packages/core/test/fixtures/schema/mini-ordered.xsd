@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Hand-written test schema by Ibrahim Saber. NOT AUTOSAR's schema: it copies the real schema's
+     structure (groups in inheritance order, wrapper choices, typed leaves, a group inside a group, a
+     choice inside a sequence, and the tag LIST reused with two different types) to test child order. -->
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:AR="http://autosar.org/schema/r4.0"
+  targetNamespace="http://autosar.org/schema/r4.0" elementFormDefault="qualified">
+
+  <xsd:complexType name="IDENTIFIER">
+    <xsd:simpleContent>
+      <xsd:extension base="xsd:string"/>
+    </xsd:simpleContent>
+  </xsd:complexType>
+
+  <xsd:group name="REFERRABLE">
+    <xsd:sequence>
+      <xsd:element name="SHORT-NAME" type="AR:IDENTIFIER"/>
+    </xsd:sequence>
+  </xsd:group>
+
+  <xsd:group name="BASE">
+    <xsd:sequence>
+      <xsd:element name="A" type="xsd:string" minOccurs="0"/>
+      <xsd:element name="B" type="xsd:string" minOccurs="0"/>
+    </xsd:sequence>
+  </xsd:group>
+
+  <xsd:group name="EXTRA">
+    <xsd:sequence>
+      <xsd:element name="E" type="xsd:string" minOccurs="0"/>
+      <xsd:element name="F" type="xsd:string" minOccurs="0"/>
+    </xsd:sequence>
+  </xsd:group>
+
+  <xsd:group name="THING">
+    <xsd:sequence>
+      <xsd:element name="C" type="xsd:string" minOccurs="0"/>
+      <xsd:element name="LIST" minOccurs="0">
+        <xsd:complexType>
+          <xsd:choice minOccurs="0" maxOccurs="unbounded">
+            <xsd:element name="ITEM" type="AR:ITEM"/>
+          </xsd:choice>
+        </xsd:complexType>
+      </xsd:element>
+      <xsd:element name="D" type="xsd:string" minOccurs="0"/>
+      <xsd:element name="ITEM-REF" minOccurs="0">
+        <xsd:complexType>
+          <xsd:simpleContent>
+            <xsd:extension base="xsd:string">
+              <xsd:attribute name="DEST" type="xsd:string" use="required"/>
+            </xsd:extension>
+          </xsd:simpleContent>
+        </xsd:complexType>
+      </xsd:element>
+      <xsd:group ref="AR:EXTRA"/>
+      <xsd:choice minOccurs="0">
+        <xsd:element name="X" type="xsd:string"/>
+        <xsd:element name="Y" type="xsd:string"/>
+      </xsd:choice>
+    </xsd:sequence>
+  </xsd:group>
+
+  <xsd:group name="ITEM">
+    <xsd:sequence>
+      <xsd:element name="VALUE" type="xsd:string" minOccurs="0"/>
+    </xsd:sequence>
+  </xsd:group>
+
+  <xsd:group name="GADGET">
+    <xsd:sequence>
+      <xsd:element name="LIST" minOccurs="0">
+        <xsd:complexType>
+          <xsd:choice minOccurs="0" maxOccurs="unbounded">
+            <xsd:element name="PART" type="AR:PART"/>
+          </xsd:choice>
+        </xsd:complexType>
+      </xsd:element>
+    </xsd:sequence>
+  </xsd:group>
+
+  <xsd:complexType name="THING">
+    <xsd:sequence>
+      <xsd:group ref="AR:REFERRABLE"/>
+      <xsd:group ref="AR:BASE"/>
+      <xsd:group ref="AR:THING"/>
+    </xsd:sequence>
+  </xsd:complexType>
+
+  <xsd:complexType name="ITEM">
+    <xsd:sequence>
+      <xsd:group ref="AR:REFERRABLE"/>
+      <xsd:group ref="AR:ITEM"/>
+    </xsd:sequence>
+  </xsd:complexType>
+
+  <xsd:complexType name="GADGET">
+    <xsd:sequence>
+      <xsd:group ref="AR:REFERRABLE"/>
+      <xsd:group ref="AR:GADGET"/>
+    </xsd:sequence>
+  </xsd:complexType>
+
+  <xsd:complexType name="PART">
+    <xsd:sequence>
+      <xsd:group ref="AR:REFERRABLE"/>
+    </xsd:sequence>
+  </xsd:complexType>
+
+  <xsd:complexType name="AR-PACKAGE">
+    <xsd:sequence>
+      <xsd:group ref="AR:REFERRABLE"/>
+      <xsd:element name="ELEMENTS" minOccurs="0">
+        <xsd:complexType>
+          <xsd:choice minOccurs="0" maxOccurs="unbounded">
+            <xsd:element name="THING" type="AR:THING"/>
+            <xsd:element name="GADGET" type="AR:GADGET"/>
+          </xsd:choice>
+        </xsd:complexType>
+      </xsd:element>
+    </xsd:sequence>
+  </xsd:complexType>
+
+  <xsd:complexType name="AUTOSAR">
+    <xsd:sequence>
+      <xsd:element name="AR-PACKAGES" minOccurs="0">
+        <xsd:complexType>
+          <xsd:choice minOccurs="0" maxOccurs="unbounded">
+            <xsd:element name="AR-PACKAGE" type="AR:AR-PACKAGE"/>
+          </xsd:choice>
+        </xsd:complexType>
+      </xsd:element>
+    </xsd:sequence>
+  </xsd:complexType>
+
+  <xsd:element name="AUTOSAR" type="AR:AUTOSAR"/>
+</xsd:schema>

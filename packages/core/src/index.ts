@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     08:10 PM, Friday, November 6, 2026
+ * Last Update:     11:17 AM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -21,6 +21,8 @@ export const TARGET_AUTOSAR_RELEASE = 'R22-11';
 
 export { lineColumnOf, parseXml, XmlParseError } from './xml/parse.js';
 export { childElements, findChild, serializeXml, setText, textOf } from './xml/serialize.js';
+export { insertElement, removeElement } from './xml/edit.js';
+export type { ElementSpec } from './xml/edit.js';
 export type { XmlAttribute, XmlCData, XmlComment, XmlDocument, XmlElement, XmlNode, XmlProcessingInstruction, XmlText } from './xml/types.js';
 
 
@@ -44,3 +46,5 @@ export type { FetchSchemaOptions, SchemaSource } from './schema/fetch.js';
 export { validateAgainstSchema } from './schema/validate.js';
 export type { SchemaFiles } from './schema/validate.js';
 export { loadSubtypes, readSubtypes } from './schema/subtypes.js';
+export { buildSchemaIndex, contentModelFor, loadSchemaIndex, SchemaIndex } from './schema/order.js';
+export type { ContentModel } from './schema/order.js';

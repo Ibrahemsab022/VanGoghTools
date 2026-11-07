@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     04:52 PM, Friday, November 6, 2026
+ * Last Update:     11:17 AM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -71,7 +71,7 @@ export function serializeXml(doc: XmlDocument): string
 /******************* Edit *******************/
 
 /*what has to be escaped in character data, \r too so it isn't normalized away on the next parse (XML 1.0 2.11)*/
-function escapeText(value: string): string
+export function escapeText(value: string): string
 {
 	return value.replace(/[&<>\r]/g, (ch) =>
 	{
