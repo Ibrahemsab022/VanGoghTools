@@ -1,0 +1,140 @@
+/***************************************************************************************************
+ * @file:           example.real.test.ts
+ * @brief:          Replays examples/vehicle-speed/commands.txt and compares with the committed example files
+ * @author:         Ibrahim Saber
+ * @version:        1.0
+ * @date:           07-11-2026
+ * Last Update:     12:05 PM, Saturday, November 7, 2026
+ ****************************************************************************************************/
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/******************* Includes *******************/
+
+import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+import {
+	checkBehaviors, checkReferences, findSchema, loadModel, loadSchemaIndex, loadSubtypes, schemaCacheDir, validateAgainstSchema,
+} from '@vangoghtools/core';
+
+import { run } from '../src/cli.js';
+import type { CliIo } from '../src/cli.js';
+
+
+/******************* Setup *******************/
+
+/*needs the real schema like every authoring command: skipped without it, a failure in CI (VGT_REQUIRE_SCHEMA=1)*/
+const schemaDir = schemaCacheDir(process.env, process.platform, homedir());
+const xsdPath = findSchema(schemaDir);
+
+if ((xsdPath === undefined) && (process.env['VGT_REQUIRE_SCHEMA'] === '1'))
+{
+	throw new Error(`VGT_REQUIRE_SCHEMA=1 but there's no verified R22-11 schema in ${schemaDir}. The CI "schema fetch" step must run before the tests.`);
+}
+
+if (xsdPath === undefined)
+{
+	console.warn(`[example.real.test] skipped: no verified R22-11 schema in ${schemaDir}. Run "vgt schema fetch" to enable it.`);
+}
+
+const EXAMPLE_URL = new URL('../../../examples/vehicle-speed/', import.meta.url);
+const NAMES = ['DataTypes.arxml', 'Interfaces.arxml', 'SpeedSensor.arxml', 'Dashboard.arxml'];
+
+/*the vgt lines of commands.txt as argument lists, comments and blank lines skipped*/
+const COMMANDS = readFileSync(new URL('commands.txt', EXAMPLE_URL), 'utf8').split('\n')
+	.map((line) => line.trim())
+	.filter((line) => line.startsWith('vgt '))
+	.map((line) => line.split(/\s+/).slice(1));
+
+
+/******************* Helpers *******************/
+
+/*an in-memory folder, the real schema (loaded once), writes land in the map*/
+function memoryFolder(files: Map<string, string>): CliIo
+{
+	const schema = loadSchemaIndex(xsdPath ?? '');
+	const subtypes = loadSubtypes(xsdPath ?? '');
+
+	return {
+		readFile: (path) =>
+		{
+			const text = files.get(path);
+
+			if (text === undefined)
+			{
+				throw new Error(`ENOENT: no such file or directory, open '${path}'`);
+			}
+
+			return text;
+		},
+		schemaDir,
+		fetchSchema: () => Promise.reject(new Error('no network in tests')),
+		findSchema: () => xsdPath,
+		validateSchema: validateAgainstSchema,
+		loadSubtypes: () => subtypes,
+		loadSchemaIndex: () => schema,
+		writeFile: (path, text) => { files.set(path, text); },
+		listArxml: (dir) => [...files.keys()].filter((path) => dirname(path) === dir).sort(),
+	};
+}
+
+
+/*the committed file without the hand-added comment lines before <AUTOSAR> (SPDX + description)*/
+function committedWithoutComments(name: string): string
+{
+	const text = readFileSync(new URL(name, EXAMPLE_URL), 'utf8');
+	const root = text.indexOf('<AUTOSAR');
+
+	return text.slice(0, root).replace(/<!--[\s\S]*?-->\n/g, '') + text.slice(root);
+}
+
+
+/******************* Tests *******************/
+
+describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - real R22-11 schema', () =>
+{
+	it('builds exactly the committed example, and it passes the schema and the model checks', async () =>
+	{
+		const files = new Map<string, string>();
+		const io = memoryFolder(files);
+
+		for (const args of COMMANDS)
+		{
+			expect(await run(args, io), args.join(' ')).toMatchObject({ exitCode: 0 });
+		}
+
+		expect([...files.keys()].sort()).toEqual([...NAMES].sort());
+
+		for (const name of NAMES)
+		{
+			expect(files.get(name), name).toBe(committedWithoutComments(name));
+		}
+
+		const inputs = NAMES.map((name) => ({ name, text: files.get(name) ?? '' }));
+		const { model, issues } = loadModel(inputs);
+
+		expect(await validateAgainstSchema(inputs, { xsdPath: xsdPath ?? '', preload: [join(dirname(xsdPath ?? ''), 'xml.xsd')] })).toEqual([]);
+		expect([...issues, ...checkReferences(model, loadSubtypes(xsdPath ?? '')), ...checkBehaviors(model)]).toEqual([]);
+	});
+
+
+	it('leaves the files alone when a command would break the model, and says why', async () =>
+	{
+		const files = new Map(NAMES.map((name) => [name, committedWithoutComments(name)]));
+		const before = new Map(files);
+		const io = memoryFolder(files);
+
+		/*a second port with the same name, and a dashboard runnable sending through its R-port*/
+		const duplicate = await run(['port', 'add', 'Dashboard.arxml', '/Swcs/Dashboard', 'SpeedIn', '--requires', '/Interfaces/VehicleSpeed_If'], io);
+		const wrongWay = await run(['runnable', 'add', 'Dashboard.arxml', '/Swcs/Dashboard', 'Dashboard_Tx', '--sends', 'SpeedIn/Speed'], io);
+		const missing = await run(['port', 'add', 'Dashboard.arxml', '/Swcs/Dashboard', 'X', '--provides', '/Interfaces/Nope'], io);
+
+		expect(duplicate.exitCode).toBe(1);
+		expect(duplicate.output).toMatch(/^error: Dashboard\.arxml was not changed, this edit would break the model:\nDashboard\.arxml:\d+:\d+: error: .*\[constr_2508\]/);
+		expect(wrongWay.output).toContain('is a R port');
+		expect(missing.output).toBe('error: "/Interfaces/Nope" doesn\'t exist in any .arxml file of this folder. References use absolute short-name paths like /Package/Element [TPS_GST_00169].');
+		expect(files).toEqual(before);
+	});
+}, 120_000);

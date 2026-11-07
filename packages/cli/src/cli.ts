@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     08:10 PM, Friday, November 6, 2026
+ * Last Update:     12:05 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -13,7 +13,9 @@
 import { dirname, join } from 'node:path';
 
 import { checkBehaviors, checkReferences, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
-import type { fetchSchema, ModelIssue, validateAgainstSchema } from '@vangoghtools/core';
+import type { fetchSchema, ModelIssue, SchemaIndex, validateAgainstSchema } from '@vangoghtools/core';
+
+import { AUTHOR_USAGE, runAuthor } from './author.js';
 
 
 /******************* Types *******************/
@@ -41,12 +43,22 @@ export interface CliIo
 
 	/*which classes count as which, read from the cached schema, makes the DEST check exact*/
 	loadSubtypes: (xsdPath: string) => ReadonlyMap<string, ReadonlySet<string>>;
+
+	/*child order and allowed children from the cached schema, for the authoring commands*/
+	loadSchemaIndex: (xsdPath: string) => SchemaIndex;
+
+	/*writes a whole file as UTF-8 text*/
+	writeFile: (path: string, text: string) => void;
+
+	/*paths of every .arxml file in a folder (path joined with the folder), throws if the folder can't be read*/
+	listArxml: (dir: string) => string[];
 }
 
 
 /******************* Constants *******************/
 
-const USAGE = 'Usage: vgt --version\n       vgt check [--schema] <file.arxml>...\n       vgt schema fetch [--from <downloaded.zip>]';
+const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE]
+	.map((line, index) => ((index === 0) ? `Usage: ${line}` : `       ${line}`)).join('\n');
 
 
 /******************* Functions *******************/
@@ -93,7 +105,8 @@ export async function run(args: readonly string[], io: CliIo): Promise<CliResult
 		}
 	}
 
-	return { exitCode: 1, output: USAGE };
+	/*vgt swc new, vgt port add, ... (undefined means it isn't one of them)*/
+	return runAuthor(args, io) ?? { exitCode: 1, output: USAGE };
 }
 
 

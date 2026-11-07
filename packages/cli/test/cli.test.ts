@@ -4,14 +4,14 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     08:10 PM, Friday, November 6, 2026
+ * Last Update:     12:05 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { run } from '../src/cli.js';
 import type { CliIo } from '../src/cli.js';
@@ -50,8 +50,20 @@ function filesFrom(names: readonly string[], fetchSchema?: CliIo['fetchSchema'])
 
 		/*an empty table means "no subtype info", references fall back to the plain warning*/
 		loadSubtypes: () => new Map(),
+		loadSchemaIndex: () => { throw new Error('schema index not expected in this test'); },
+		writeFile: (path, text) => { written.push({ path, text }); },
+		listArxml: () => [...texts.keys()],
 	};
 }
+
+
+/*every writeFile call of the fakes, reset per test*/
+let written: { path: string; text: string }[] = [];
+
+beforeEach(() =>
+{
+	written = [];
+});
 
 
 const NO_FILES = filesFrom([]);
@@ -304,5 +316,55 @@ describe('vgt check - internal behavior', () =>
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toContain(`examples/vehicle-speed/SpeedSensor.arxml:${line}:19: error: timing event "Ev_10ms" has period "0"`);
 		expect(result.output.split('\n').at(-1)).toBe('1 error, 0 warnings in 4 files.');
+	});
+});
+
+
+describe('vgt authoring commands (argument handling, no schema needed)', () =>
+{
+	const COMMANDS: [string[], string][] = [
+		[['datatype', 'new', 'T.arxml'], 'vgt datatype new <file.arxml> </Package/Name>'],
+		[['interface', 'new', 'I.arxml', '/I/If'], 'vgt interface new <file.arxml> </Package/Name> --data <Name>:</Path/To/Type>'],
+		[['interface', 'new', 'I.arxml', '/I/If', '--data', 'NoColon'], 'vgt interface new'],
+		[['swc', 'new', 'S.arxml', '/S/A', 'extra'], 'vgt swc new <file.arxml> </Package/Name>'],
+		[['port', 'add', 'S.arxml', '/S/A', 'P'], 'vgt port add <file.arxml> </Path/To/Swc> <Name> (--provides | --requires)'],
+		[['port', 'add', 'S.arxml', '/S/A', 'P', '--provides', '/I/If', '--requires', '/I/If'], 'vgt port add'],
+		[['runnable', 'add', 'S.arxml', '/S/A', 'R', '--sends', 'NoSlash'], 'vgt runnable add'],
+		[['runnable', 'add', 'S.arxml', '/S/A', 'R', '--bogus', 'x'], 'vgt runnable add'],
+		[['runnable', 'add', 'S.arxml', '/S/A', 'R', '--symbol'], 'vgt runnable add'],
+		[['event', 'add', 'S.arxml', '/S/A', 'E', '--starts', 'R'], 'vgt event add'],
+		[['event', 'add', 'S.arxml', '/S/A', 'E', '--init', '--timing', '0.01', '--starts', 'R'], 'vgt event add'],
+		[['event', 'add', 'S.arxml', '/S/A', 'E', '--init'], 'vgt event add'],
+	];
+
+
+	it.each(COMMANDS)('shows the command\'s own usage for %j', async (args, usage) =>
+	{
+		const result = await run(args, NO_FILES);
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain(`Usage: ${usage}`);
+		expect(written).toEqual([]);
+	});
+
+
+	it('lists the authoring commands in the overall usage', async () =>
+	{
+		const { output } = await run(['--bogus'], NO_FILES);
+
+		for (const command of ['datatype new', 'interface new', 'swc new', 'port add', 'runnable add', 'event add'])
+		{
+			expect(output).toContain(`vgt ${command} <file.arxml>`);
+		}
+	});
+
+
+	it('asks for "vgt schema fetch" before editing, and writes nothing', async () =>
+	{
+		const result = await run(['swc', 'new', 'S.arxml', '/Swcs/A'], NO_FILES);
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toContain('Run "vgt schema fetch" first');
+		expect(written).toEqual([]);
 	});
 });

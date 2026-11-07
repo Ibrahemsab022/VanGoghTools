@@ -1,0 +1,297 @@
+/***************************************************************************************************
+ * @file:           author.real.test.ts
+ * @brief:          Tests for authoring (new SWCs, ports, runnables...), they need the real R22-11 schema
+ * @author:         Ibrahim Saber
+ * @version:        1.0
+ * @date:           07-11-2026
+ * Last Update:     12:05 PM, Saturday, November 7, 2026
+ ****************************************************************************************************/
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/******************* Includes *******************/
+
+import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { author, type AuthorAction, type AuthorContext } from '../../src/model/author.js';
+import { findSchema, schemaCacheDir } from '../../src/schema/fetch.js';
+import { loadSchemaIndex, type SchemaIndex } from '../../src/schema/order.js';
+import { loadSubtypes } from '../../src/schema/subtypes.js';
+
+
+/******************* Setup *******************/
+
+/*same rule as validate.real.test: skipped without a cached schema, a failure in CI (VGT_REQUIRE_SCHEMA=1)*/
+const dir = schemaCacheDir(process.env, process.platform, homedir());
+const xsdPath = findSchema(dir);
+
+if ((xsdPath === undefined) && (process.env['VGT_REQUIRE_SCHEMA'] === '1'))
+{
+	throw new Error(`VGT_REQUIRE_SCHEMA=1 but there's no verified R22-11 schema in ${dir}. The CI "schema fetch" step must run before the tests.`);
+}
+
+if (xsdPath === undefined)
+{
+	console.warn(`[author.real.test] skipped: no verified R22-11 schema in ${dir}. Run "vgt schema fetch" to enable it.`);
+}
+
+const EXAMPLE = ['DataTypes', 'Interfaces', 'SpeedSensor', 'Dashboard'].map((name) =>
+	({ name: `${name}.arxml`, text: readFileSync(new URL(`../../../../examples/vehicle-speed/${name}.arxml`, import.meta.url), 'utf8') }));
+
+const ROOT = [
+	'<?xml version="1.0" encoding="UTF-8"?>',
+	'<AUTOSAR',
+	'  xmlns="http://autosar.org/schema/r4.0"',
+	'  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"',
+	'  xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00051.xsd">',
+];
+
+
+/******************* Tests *******************/
+
+describe.skipIf(xsdPath === undefined)('author - real R22-11 schema, on the vehicle-speed example', () =>
+{
+	let schema: SchemaIndex;
+	let subtypes: Map<string, Set<string>>;
+
+	beforeAll(() =>
+	{
+		schema = loadSchemaIndex(xsdPath ?? '');
+		subtypes = loadSubtypes(xsdPath ?? '');
+	});
+
+	/*runs one action against the example folder (plus extra files), target = the file that gets the edit*/
+	function run(target: string, action: AuthorAction, extra: { name: string; text: string }[] = []): ReturnType<typeof author>
+	{
+		const context: AuthorContext = { files: [...EXAMPLE, ...extra], target, schema, subtypes };
+		return author(context, action);
+	}
+
+	function original(name: string): string
+	{
+		return EXAMPLE.find((file) => file.name === name)?.text ?? '';
+	}
+
+	/*the original with lines put in right after the last anchor, by slicing: proves nothing else moved*/
+	function insertedAfter(source: string, anchor: string, lines: string[]): string
+	{
+		const index = source.lastIndexOf(anchor) + anchor.length;
+
+		expect(source.lastIndexOf(anchor)).toBeGreaterThanOrEqual(0);
+		return source.slice(0, index) + ['', ...lines].join('\n') + source.slice(index);
+	}
+
+
+	it('creates a new file with nested packages for a data type', () =>
+	{
+		const result = run('Types.arxml', { kind: 'datatype', path: '/Base/Types/uint8' });
+
+		expect(result.issues).toEqual([]);
+		expect(result.added).toEqual({ tag: 'IMPLEMENTATION-DATA-TYPE', path: '/Base/Types/uint8' });
+		expect(result.text).toBe([
+			...ROOT,
+			'  <AR-PACKAGES>',
+			'    <AR-PACKAGE>',
+			'      <SHORT-NAME>Base</SHORT-NAME>',
+			'      <AR-PACKAGES>',
+			'        <AR-PACKAGE>',
+			'          <SHORT-NAME>Types</SHORT-NAME>',
+			'          <ELEMENTS>',
+			'            <IMPLEMENTATION-DATA-TYPE>',
+			'              <SHORT-NAME>uint8</SHORT-NAME>',
+			'              <CATEGORY>VALUE</CATEGORY>',
+			'            </IMPLEMENTATION-DATA-TYPE>',
+			'          </ELEMENTS>',
+			'        </AR-PACKAGE>',
+			'      </AR-PACKAGES>',
+			'    </AR-PACKAGE>',
+			'  </AR-PACKAGES>',
+			'</AUTOSAR>',
+			'',
+		].join('\n'));
+	});
+
+
+	it('adds a sender/receiver interface next to the existing one [TPS_SWCT_01114]', () =>
+	{
+		const result = run('Interfaces.arxml', { kind: 'interface', path: '/Interfaces/Accel_If', data: [{ name: 'Accel', typePath: '/DataTypes/uint16' }] });
+
+		expect(result.issues).toEqual([]);
+		expect(result.text).toBe(insertedAfter(original('Interfaces.arxml'), '</SENDER-RECEIVER-INTERFACE>', [
+			'        <SENDER-RECEIVER-INTERFACE>',
+			'          <SHORT-NAME>Accel_If</SHORT-NAME>',
+			'          <DATA-ELEMENTS>',
+			'            <VARIABLE-DATA-PROTOTYPE>',
+			'              <SHORT-NAME>Accel</SHORT-NAME>',
+			'              <TYPE-TREF DEST="IMPLEMENTATION-DATA-TYPE">/DataTypes/uint16</TYPE-TREF>',
+			'            </VARIABLE-DATA-PROTOTYPE>',
+			'          </DATA-ELEMENTS>',
+			'        </SENDER-RECEIVER-INTERFACE>',
+		]));
+	});
+
+
+	it('creates a SWC, then a runnable creates its behavior <Swc>_Behavior', () =>
+	{
+		const swc = run('Gauge.arxml', { kind: 'swc', path: '/Swcs/Gauge' });
+
+		expect(swc.issues).toEqual([]);
+		expect(swc.text).toBe([
+			...ROOT,
+			'  <AR-PACKAGES>',
+			'    <AR-PACKAGE>',
+			'      <SHORT-NAME>Swcs</SHORT-NAME>',
+			'      <ELEMENTS>',
+			'        <APPLICATION-SW-COMPONENT-TYPE>',
+			'          <SHORT-NAME>Gauge</SHORT-NAME>',
+			'        </APPLICATION-SW-COMPONENT-TYPE>',
+			'      </ELEMENTS>',
+			'    </AR-PACKAGE>',
+			'  </AR-PACKAGES>',
+			'</AUTOSAR>',
+			'',
+		].join('\n'));
+
+		const runnable = run('Gauge.arxml', { kind: 'runnable', swcPath: '/Swcs/Gauge', name: 'Gauge_Init', accesses: [] }, [{ name: 'Gauge.arxml', text: swc.text }]);
+
+		expect(runnable.issues).toEqual([]);
+		expect(runnable.added).toEqual({ tag: 'RUNNABLE-ENTITY', path: '/Swcs/Gauge/Gauge_Behavior/Gauge_Init' });
+		expect(runnable.text).toBe(insertedAfter(swc.text, '<SHORT-NAME>Gauge</SHORT-NAME>', [
+			'          <INTERNAL-BEHAVIORS>',
+			'            <SWC-INTERNAL-BEHAVIOR>',
+			'              <SHORT-NAME>Gauge_Behavior</SHORT-NAME>',
+			'              <RUNNABLES>',
+			'                <RUNNABLE-ENTITY>',
+			'                  <SHORT-NAME>Gauge_Init</SHORT-NAME>',
+			'                  <MINIMUM-START-INTERVAL>0</MINIMUM-START-INTERVAL>',
+			'                  <CAN-BE-INVOKED-CONCURRENTLY>false</CAN-BE-INVOKED-CONCURRENTLY>',
+			'                  <SYMBOL>Gauge_Init</SYMBOL>',
+			'                </RUNNABLE-ENTITY>',
+			'              </RUNNABLES>',
+			'            </SWC-INTERNAL-BEHAVIOR>',
+			'          </INTERNAL-BEHAVIORS>',
+		]));
+	});
+
+
+	it('adds an R-port typed by an interface from another file [TPS_SWCT_01070]', () =>
+	{
+		const result = run('SpeedSensor.arxml', { kind: 'port', swcPath: '/Swcs/SpeedSensor', name: 'SpeedBack', direction: 'required', interfacePath: '/Interfaces/VehicleSpeed_If' });
+
+		expect(result.issues).toEqual([]);
+		expect(result.added).toEqual({ tag: 'R-PORT-PROTOTYPE', path: '/Swcs/SpeedSensor/SpeedBack' });
+		expect(result.text).toBe(insertedAfter(original('SpeedSensor.arxml'), '</P-PORT-PROTOTYPE>', [
+			'            <R-PORT-PROTOTYPE>',
+			'              <SHORT-NAME>SpeedBack</SHORT-NAME>',
+			'              <REQUIRED-INTERFACE-TREF DEST="SENDER-RECEIVER-INTERFACE">/Interfaces/VehicleSpeed_If</REQUIRED-INTERFACE-TREF>',
+			'            </R-PORT-PROTOTYPE>',
+		]));
+	});
+
+
+	it('adds a runnable with a read access and its own symbol [TPS_SWCT_01323, constr_1936]', () =>
+	{
+		const result = run('Dashboard.arxml', {
+			kind: 'runnable', swcPath: '/Swcs/Dashboard', name: 'Dashboard_Check', symbol: 'Dash_Check', accesses: [{ role: 'reads', port: 'SpeedIn', data: 'Speed' }],
+		});
+
+		expect(result.issues).toEqual([]);
+		expect(result.text).toBe(insertedAfter(original('Dashboard.arxml'), '</RUNNABLE-ENTITY>', [
+			'                <RUNNABLE-ENTITY>',
+			'                  <SHORT-NAME>Dashboard_Check</SHORT-NAME>',
+			'                  <MINIMUM-START-INTERVAL>0</MINIMUM-START-INTERVAL>',
+			'                  <CAN-BE-INVOKED-CONCURRENTLY>false</CAN-BE-INVOKED-CONCURRENTLY>',
+			'                  <DATA-READ-ACCESSS>',
+			'                    <VARIABLE-ACCESS>',
+			'                      <SHORT-NAME>Read_Speed</SHORT-NAME>',
+			'                      <ACCESSED-VARIABLE>',
+			'                        <AUTOSAR-VARIABLE-IREF>',
+			'                          <PORT-PROTOTYPE-REF DEST="R-PORT-PROTOTYPE">/Swcs/Dashboard/SpeedIn</PORT-PROTOTYPE-REF>',
+			'                          <TARGET-DATA-PROTOTYPE-REF DEST="VARIABLE-DATA-PROTOTYPE">/Interfaces/VehicleSpeed_If/Speed</TARGET-DATA-PROTOTYPE-REF>',
+			'                        </AUTOSAR-VARIABLE-IREF>',
+			'                      </ACCESSED-VARIABLE>',
+			'                    </VARIABLE-ACCESS>',
+			'                  </DATA-READ-ACCESSS>',
+			'                  <SYMBOL>Dash_Check</SYMBOL>',
+			'                </RUNNABLE-ENTITY>',
+		]));
+	});
+
+
+	it('adds timing and data-received events [TPS_SWCT_01519]', () =>
+	{
+		const timing = run('Dashboard.arxml', { kind: 'event', swcPath: '/Swcs/Dashboard', name: 'Ev_100ms', trigger: { kind: 'timing', period: '0.1' }, starts: 'Dashboard_OnSpeed' });
+
+		expect(timing.issues).toEqual([]);
+		expect(timing.text).toBe(insertedAfter(original('Dashboard.arxml'), '</DATA-RECEIVED-EVENT>', [
+			'                <TIMING-EVENT>',
+			'                  <SHORT-NAME>Ev_100ms</SHORT-NAME>',
+			'                  <START-ON-EVENT-REF DEST="RUNNABLE-ENTITY">/Swcs/Dashboard/Dashboard_Behavior/Dashboard_OnSpeed</START-ON-EVENT-REF>',
+			'                  <PERIOD>0.1</PERIOD>',
+			'                </TIMING-EVENT>',
+		]));
+
+		const received = run('Dashboard.arxml', {
+			kind: 'event', swcPath: '/Swcs/Dashboard', name: 'Ev_Again', trigger: { kind: 'dataReceived', port: 'SpeedIn', data: 'Speed' }, starts: 'Dashboard_Init',
+		});
+
+		expect(received.issues).toEqual([]);
+		expect(received.text).toBe(insertedAfter(original('Dashboard.arxml'), '</DATA-RECEIVED-EVENT>', [
+			'                <DATA-RECEIVED-EVENT>',
+			'                  <SHORT-NAME>Ev_Again</SHORT-NAME>',
+			'                  <START-ON-EVENT-REF DEST="RUNNABLE-ENTITY">/Swcs/Dashboard/Dashboard_Behavior/Dashboard_Init</START-ON-EVENT-REF>',
+			'                  <DATA-IREF>',
+			'                    <CONTEXT-R-PORT-REF DEST="R-PORT-PROTOTYPE">/Swcs/Dashboard/SpeedIn</CONTEXT-R-PORT-REF>',
+			'                    <TARGET-DATA-ELEMENT-REF DEST="VARIABLE-DATA-PROTOTYPE">/Interfaces/VehicleSpeed_If/Speed</TARGET-DATA-ELEMENT-REF>',
+			'                  </DATA-IREF>',
+			'                </DATA-RECEIVED-EVENT>',
+		]));
+	});
+
+
+	it('explains a reference that doesn\'t exist, or points at the wrong kind of element [TPS_GST_00173]', () =>
+	{
+		const port = (interfacePath: string): AuthorAction => ({ kind: 'port', swcPath: '/Swcs/SpeedSensor', name: 'X', direction: 'provided', interfacePath });
+
+		expect(() => run('SpeedSensor.arxml', port('/Interfaces/Nope'))).toThrow('"/Interfaces/Nope" doesn\'t exist in any .arxml file of this folder');
+		expect(() => run('SpeedSensor.arxml', port('/DataTypes/uint16')))
+			.toThrow('"/DataTypes/uint16" is an <IMPLEMENTATION-DATA-TYPE>, but a port\'s interface must be a PORT-INTERFACE (or one of its subclasses) [TPS_SWCT_01070, TPS_GST_00173].');
+		expect(() => run('Interfaces.arxml', { kind: 'interface', path: '/Interfaces/B_If', data: [{ name: 'B', typePath: '/Interfaces/VehicleSpeed_If' }] }))
+			.toThrow('but a data element\'s type must be an AUTOSAR-DATA-TYPE');
+	});
+
+
+	it('explains an unknown port, data element or runnable, listing what exists', () =>
+	{
+		const runnable = (port: string, data: string): AuthorAction => ({ kind: 'runnable', swcPath: '/Swcs/Dashboard', name: 'R', accesses: [{ role: 'reads', port, data }] });
+
+		expect(() => run('Dashboard.arxml', runnable('Nope', 'Speed'))).toThrow('"/Swcs/Dashboard" has no port "Nope"; its ports: SpeedIn.');
+		expect(() => run('Dashboard.arxml', runnable('SpeedIn', 'Nope'))).toThrow('"/Interfaces/VehicleSpeed_If" (the interface of port "SpeedIn") has no data element "Nope"; it has: Speed.');
+		expect(() => run('Dashboard.arxml', { kind: 'event', swcPath: '/Swcs/Dashboard', name: 'E', trigger: { kind: 'init' }, starts: 'Nope' }))
+			.toThrow('"/Swcs/Dashboard/Dashboard_Behavior" has no runnable "Nope"; its runnables: Dashboard_Init, Dashboard_OnSpeed.');
+	});
+
+
+	it('rejects names that aren\'t AUTOSAR identifiers, and an owner from another file', () =>
+	{
+		expect(() => run('Gauge.arxml', { kind: 'swc', path: '/Swcs/Speed Gauge' }))
+			.toThrow('"Speed Gauge" isn\'t a valid short name: it must start with a letter and contain only letters, digits and underscores');
+		expect(() => run('Dashboard.arxml', { kind: 'runnable', swcPath: '/Swcs/Dashboard', name: 'R', symbol: '1st', accesses: [] }))
+			.toThrow('"1st" isn\'t a valid C symbol');
+		expect(() => run('Dashboard.arxml', { kind: 'port', swcPath: '/Swcs/SpeedSensor', name: 'X', direction: 'provided', interfacePath: '/Interfaces/VehicleSpeed_If' }))
+			.toThrow('"/Swcs/SpeedSensor" is in SpeedSensor.arxml, not in Dashboard.arxml');
+	});
+
+
+	it('reports what the edit would break instead of hiding it: a duplicate name, a wrong port direction', () =>
+	{
+		const duplicate = run('Dashboard.arxml', { kind: 'port', swcPath: '/Swcs/Dashboard', name: 'SpeedIn', direction: 'required', interfacePath: '/Interfaces/VehicleSpeed_If' });
+
+		expect(duplicate.issues).toEqual([expect.objectContaining({ severity: 'error', message: expect.stringContaining('[constr_2508]') })]);
+
+		const wrongWay = run('Dashboard.arxml', { kind: 'runnable', swcPath: '/Swcs/Dashboard', name: 'R', accesses: [{ role: 'sends', port: 'SpeedIn', data: 'Speed' }] });
+
+		expect(wrongWay.issues).toEqual([expect.objectContaining({ message: expect.stringContaining('"SpeedIn" is a R port') })]);
+	});
+}, 60_000);

@@ -1,0 +1,273 @@
+/***************************************************************************************************
+ * @file:           author.ts
+ * @brief:          The authoring commands (datatype/interface/swc new, port/runnable/event add): parse, run, write
+ * @author:         Ibrahim Saber
+ * @version:        1.0
+ * @date:           07-11-2026
+ * Last Update:     12:05 PM, Saturday, November 7, 2026
+ ****************************************************************************************************/
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/******************* Includes *******************/
+
+import { basename, dirname, join } from 'node:path';
+
+import { author } from '@vangoghtools/core';
+import type { AccessRole, AuthorAction, EventTrigger, PortData } from '@vangoghtools/core';
+
+import type { CliIo, CliResult } from './cli.js';
+
+
+/******************* Types *******************/
+
+/*one authoring command: how many positional arguments, which flags, and how to turn them into an action*/
+interface Command
+{
+	usage: string;
+	positional: number;
+
+	/*flag -> true if it takes a value*/
+	flags: Readonly<Record<string, boolean>>;
+	build: (positional: readonly string[], flags: ReadonlyMap<string, string[]>) => AuthorAction | undefined;
+}
+
+
+/******************* Constants *******************/
+
+const ROLE_FLAGS: Readonly<Record<string, AccessRole>> = { '--sends': 'sends', '--receives': 'receives', '--reads': 'reads', '--writes': 'writes' };
+
+/*keyed by "<noun> <verb>", e.g. "port add"*/
+const COMMANDS: Readonly<Record<string, Command>> = {
+	'datatype new': {
+		usage: 'vgt datatype new <file.arxml> </Package/Name>',
+		positional: 2,
+		flags: {},
+		build: ([, path = '']) => ({ kind: 'datatype', path }),
+	},
+
+	'interface new': {
+		usage: 'vgt interface new <file.arxml> </Package/Name> --data <Name>:</Path/To/Type> [--data ...]',
+		positional: 2,
+		flags: { '--data': true },
+		build: ([, path = ''], flags) =>
+		{
+			const data = (flags.get('--data') ?? []).map((value) => /^([^:]+):(\/.+)$/.exec(value));
+
+			if ((data.length === 0) || data.some((match) => match === null))
+			{
+				return undefined;
+			}
+
+			return { kind: 'interface', path, data: data.map((match) => ({ name: match?.[1] ?? '', typePath: match?.[2] ?? '' })) };
+		},
+	},
+
+	'swc new': {
+		usage: 'vgt swc new <file.arxml> </Package/Name>',
+		positional: 2,
+		flags: {},
+		build: ([, path = '']) => ({ kind: 'swc', path }),
+	},
+
+	'port add': {
+		usage: 'vgt port add <file.arxml> </Path/To/Swc> <Name> (--provides | --requires) </Path/To/Interface>',
+		positional: 3,
+		flags: { '--provides': true, '--requires': true },
+		build: ([, swcPath = '', name = ''], flags) =>
+		{
+			const provides = flags.get('--provides') ?? [];
+			const requires = flags.get('--requires') ?? [];
+
+			/*exactly one of the two, once*/
+			if ((provides.length + requires.length) !== 1)
+			{
+				return undefined;
+			}
+
+			const [interfacePath = ''] = [...provides, ...requires];
+			return { kind: 'port', swcPath, name, direction: (provides.length === 1) ? 'provided' : 'required', interfacePath };
+		},
+	},
+
+	'runnable add': {
+		usage: 'vgt runnable add <file.arxml> </Path/To/Swc> <Name> [--symbol <CName>] [(--sends | --receives | --reads | --writes) <Port>/<Data> ...]',
+		positional: 3,
+		flags: { '--symbol': true, '--sends': true, '--receives': true, '--reads': true, '--writes': true },
+		build: ([, swcPath = '', name = ''], flags) =>
+		{
+			const symbols = flags.get('--symbol') ?? [];
+			const accesses: (PortData & { role: AccessRole })[] = [];
+
+			for (const [flag, role] of Object.entries(ROLE_FLAGS))
+			{
+				for (const value of flags.get(flag) ?? [])
+				{
+					const portData = parsePortData(value);
+
+					if (portData === undefined)
+					{
+						return undefined;
+					}
+
+					accesses.push({ role, ...portData });
+				}
+			}
+
+			if (symbols.length > 1)
+			{
+				return undefined;
+			}
+
+			return (symbols[0] === undefined) ? { kind: 'runnable', swcPath, name, accesses } : { kind: 'runnable', swcPath, name, symbol: symbols[0], accesses };
+		},
+	},
+
+	'event add': {
+		usage: 'vgt event add <file.arxml> </Path/To/Swc> <Name> (--init | --timing <seconds> | --data-received <Port>/<Data>) --starts <Runnable>',
+		positional: 3,
+		flags: { '--init': false, '--timing': true, '--data-received': true, '--starts': true },
+		build: ([, swcPath = '', name = ''], flags) =>
+		{
+			const init = flags.get('--init') ?? [];
+			const timing = flags.get('--timing') ?? [];
+			const received = flags.get('--data-received') ?? [];
+			const starts = flags.get('--starts') ?? [];
+
+			/*exactly one trigger and one runnable to start*/
+			if (((init.length + timing.length + received.length) !== 1) || (starts.length !== 1))
+			{
+				return undefined;
+			}
+
+			let trigger: EventTrigger | undefined;
+
+			if (init.length === 1)
+			{
+				trigger = { kind: 'init' };
+			}
+
+			else if (timing[0] !== undefined)
+			{
+				trigger = { kind: 'timing', period: timing[0] };
+			}
+
+			else
+			{
+				const portData = parsePortData(received[0] ?? '');
+				trigger = (portData === undefined) ? undefined : { kind: 'dataReceived', ...portData };
+			}
+
+			return (trigger === undefined) ? undefined : { kind: 'event', swcPath, name, trigger, starts: starts[0] ?? '' };
+		},
+	},
+};
+
+
+/** Usage lines of every authoring command, for vgt's overall usage text */
+export const AUTHOR_USAGE: readonly string[] = Object.values(COMMANDS).map((command) => command.usage);
+
+
+/******************* Functions *******************/
+
+/**************************************************************************************************************
+ * 	Description:                This Function is used to run one authoring command, e.g. vgt port add ...
+ * 	Parameters:                 - args: all arguments, args[0] and args[1] name the command ("port", "add")
+ * 								- io: file access and the schema (fakes in tests)
+ * 	Returns:                    - CliResult, or undefined when args isn't an authoring command at all
+ * 	Preconditions:              - None
+ * 	Side effects:               Writes the target file through io.writeFile, but only when the edit breaks nothing
+ * 	Post Conditions:            On any error the files stay as they were
+ * 	Synch/Asynch:               Synch.
+ *************************************************************************************************************/
+export function runAuthor(args: readonly string[], io: CliIo): CliResult | undefined
+{
+	const command = COMMANDS[`${args[0] ?? ''} ${args[1] ?? ''}`];
+
+	if (command === undefined)
+	{
+		return undefined;
+	}
+
+	const parsed = parseArgs(args.slice(2), command);
+	const action = (parsed === undefined) ? undefined : command.build(parsed.positional, parsed.flags);
+
+	if ((parsed === undefined) || (action === undefined))
+	{
+		return { exitCode: 1, output: `Usage: ${command.usage}` };
+	}
+
+	const xsdPath = io.findSchema(io.schemaDir);
+
+	if (xsdPath === undefined)
+	{
+		return { exitCode: 1, output: 'error: the R22-11 schema isn\'t cached yet. Run "vgt schema fetch" first (once, about 9 MB from autosar.org). Editing needs it to put elements in the order AUTOSAR requires.' };
+	}
+
+	/*the folder is the project: every .arxml next to the target file is loaded so references resolve*/
+	const target = join(dirname(parsed.positional[0] ?? ''), basename(parsed.positional[0] ?? ''));
+
+	try
+	{
+		const files = io.listArxml(dirname(target)).map((path) => ({ name: path, text: io.readFile(path) }));
+		const result = author({ files, target, schema: io.loadSchemaIndex(xsdPath), subtypes: io.loadSubtypes(xsdPath) }, action);
+
+		if (result.issues.length > 0)
+		{
+			const lines = result.issues.map((issue) => `${issue.file}:${issue.line}:${issue.column}: ${issue.severity}: ${issue.message}`);
+
+			return { exitCode: 1, output: [`error: ${target} was not changed, this edit would break the model:`, ...lines].join('\n') };
+		}
+
+		io.writeFile(target, result.text);
+		return { exitCode: 0, output: `Added ${result.added.tag} ${result.added.path} to ${target}` };
+	}
+
+	catch (error)
+	{
+		return { exitCode: 1, output: `error: ${(error instanceof Error) ? error.message : String(error)}` };
+	}
+}
+
+
+/*positional arguments first, then flags; undefined when the count is wrong or a flag is unknown or misses its value*/
+function parseArgs(args: readonly string[], command: Command): { positional: string[]; flags: Map<string, string[]> } | undefined
+{
+	const positional = args.slice(0, command.positional);
+	const flags = new Map<string, string[]>();
+
+	if ((positional.length !== command.positional) || positional.some((arg) => arg.startsWith('--')))
+	{
+		return undefined;
+	}
+
+	for (let i = command.positional; i < args.length; i++)
+	{
+		const flag = args[i] ?? '';
+		const takesValue = command.flags[flag];
+
+		if (takesValue === undefined)
+		{
+			return undefined;
+		}
+
+		const value = takesValue ? args[++i] : '';
+
+		if ((value === undefined) || (takesValue && value.startsWith('--')))
+		{
+			return undefined;
+		}
+
+		flags.set(flag, [...(flags.get(flag) ?? []), value]);
+	}
+
+	return { positional, flags };
+}
+
+
+/*"SpeedOut/Speed" -> { port, data }*/
+function parsePortData(value: string): PortData | undefined
+{
+	const match = /^([^/]+)\/([^/]+)$/.exec(value);
+
+	return (match === null) ? undefined : { port: match[1] ?? '', data: match[2] ?? '' };
+}
