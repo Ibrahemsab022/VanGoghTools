@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     12:05 PM, Saturday, November 7, 2026
+ * Last Update:     01:48 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -335,6 +335,10 @@ describe('vgt authoring commands (argument handling, no schema needed)', () =>
 		[['event', 'add', 'S.arxml', '/S/A', 'E', '--starts', 'R'], 'vgt event add'],
 		[['event', 'add', 'S.arxml', '/S/A', 'E', '--init', '--timing', '0.01', '--starts', 'R'], 'vgt event add'],
 		[['event', 'add', 'S.arxml', '/S/A', 'E', '--init'], 'vgt event add'],
+		[['composition', 'new', 'C.arxml'], 'vgt composition new <file.arxml> </Package/Name>'],
+		[['component', 'add', 'C.arxml', '/C/Top', 'S'], 'vgt component add <file.arxml> </Path/To/Composition> <Name> --type </Path/To/Swc>'],
+		[['connector', 'add', 'C.arxml', '/C/Top', 'X', '--provider', 'S/Out'], 'vgt connector add'],
+		[['connector', 'add', 'C.arxml', '/C/Top', 'X', '--provider', 'S', '--requester', 'D/In'], 'vgt connector add'],
 	];
 
 
@@ -352,7 +356,7 @@ describe('vgt authoring commands (argument handling, no schema needed)', () =>
 	{
 		const { output } = await run(['--bogus'], NO_FILES);
 
-		for (const command of ['datatype new', 'interface new', 'swc new', 'port add', 'runnable add', 'event add'])
+		for (const command of ['datatype new', 'interface new', 'swc new', 'port add', 'runnable add', 'event add', 'composition new', 'component add', 'connector add'])
 		{
 			expect(output).toContain(`vgt ${command} <file.arxml>`);
 		}

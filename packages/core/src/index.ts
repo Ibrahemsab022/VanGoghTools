@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     12:05 PM, Saturday, November 7, 2026
+ * Last Update:     01:48 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -30,13 +30,14 @@ export type { XmlAttribute, XmlCData, XmlComment, XmlDocument, XmlElement, XmlNo
 
 export { AUTOSAR_NAMESPACE, loadModel } from './model/load.js';
 export { checkBehaviors, readInternalBehaviors } from './model/behavior.js';
+export { checkCompositions, readCompositions } from './model/composition.js';
 export { checkReferences } from './model/references.js';
 export { author } from './model/author.js';
 export type { AccessRole, AuthorAction, AuthorContext, AuthorResult, EventTrigger, PortData } from './model/author.js';
 export { readEcucModuleValues, readImplementationDataTypes, readSenderReceiverInterfaces, readSwComponentTypes } from './model/views.js';
 export type {
-	ArModel, DataElement, EcucContainerValue, EcucModuleValues, EcucParameterValue, EcucReferenceValue,
-	ImplementationDataType, ModelEntry, ModelFile, ModelIssue, PortPrototype, RteEvent, RunnableEntity, SenderReceiverInterface,
+	ArModel, AssemblyConnector, ComponentPrototype, Composition, DataElement, EcucContainerValue, EcucModuleValues, EcucParameterValue, EcucReferenceValue,
+	ImplementationDataType, ModelEntry, ModelFile, ModelIssue, PortInstanceRef, PortPrototype, RteEvent, RunnableEntity, SenderReceiverInterface,
 	SwcInternalBehavior, SwComponentType, VariableAccess,
 } from './model/types.js';
 

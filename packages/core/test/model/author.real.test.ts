@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     12:05 PM, Saturday, November 7, 2026
+ * Last Update:     01:48 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -293,5 +293,114 @@ describe.skipIf(xsdPath === undefined)('author - real R22-11 schema, on the vehi
 		const wrongWay = run('Dashboard.arxml', { kind: 'runnable', swcPath: '/Swcs/Dashboard', name: 'R', accesses: [{ role: 'sends', port: 'SpeedIn', data: 'Speed' }] });
 
 		expect(wrongWay.issues).toEqual([expect.objectContaining({ message: expect.stringContaining('"SpeedIn" is a R port') })]);
+	});
+
+
+	it('builds a composition, its components and an assembly connector [TPS_SWCT_01035, TPS_SWCT_01082]', () =>
+	{
+		const composition = run('Composition.arxml', { kind: 'composition', path: '/Compositions/VehicleSpeed' });
+
+		expect(composition.issues).toEqual([]);
+		expect(composition.text).toBe([
+			...ROOT,
+			'  <AR-PACKAGES>',
+			'    <AR-PACKAGE>',
+			'      <SHORT-NAME>Compositions</SHORT-NAME>',
+			'      <ELEMENTS>',
+			'        <COMPOSITION-SW-COMPONENT-TYPE>',
+			'          <SHORT-NAME>VehicleSpeed</SHORT-NAME>',
+			'        </COMPOSITION-SW-COMPONENT-TYPE>',
+			'      </ELEMENTS>',
+			'    </AR-PACKAGE>',
+			'  </AR-PACKAGES>',
+			'</AUTOSAR>',
+			'',
+		].join('\n'));
+
+		const sensor = run('Composition.arxml', { kind: 'component', compositionPath: '/Compositions/VehicleSpeed', name: 'Sensor', typePath: '/Swcs/SpeedSensor' },
+			[{ name: 'Composition.arxml', text: composition.text }]);
+
+		expect(sensor.issues).toEqual([]);
+		expect(sensor.added).toEqual({ tag: 'SW-COMPONENT-PROTOTYPE', path: '/Compositions/VehicleSpeed/Sensor' });
+		expect(sensor.text).toBe(insertedAfter(composition.text, '<SHORT-NAME>VehicleSpeed</SHORT-NAME>', [
+			'          <COMPONENTS>',
+			'            <SW-COMPONENT-PROTOTYPE>',
+			'              <SHORT-NAME>Sensor</SHORT-NAME>',
+			'              <TYPE-TREF DEST="APPLICATION-SW-COMPONENT-TYPE">/Swcs/SpeedSensor</TYPE-TREF>',
+			'            </SW-COMPONENT-PROTOTYPE>',
+			'          </COMPONENTS>',
+		]));
+
+		const both = run('Composition.arxml', { kind: 'component', compositionPath: '/Compositions/VehicleSpeed', name: 'Dashboard', typePath: '/Swcs/Dashboard' },
+			[{ name: 'Composition.arxml', text: sensor.text }]).text;
+		const connector = run('Composition.arxml', {
+			kind: 'connector', compositionPath: '/Compositions/VehicleSpeed', name: 'Speed',
+			provider: { component: 'Sensor', port: 'SpeedOut' }, requester: { component: 'Dashboard', port: 'SpeedIn' },
+		}, [{ name: 'Composition.arxml', text: both }]);
+
+		expect(connector.issues).toEqual([]);
+		expect(connector.added).toEqual({ tag: 'ASSEMBLY-SW-CONNECTOR', path: '/Compositions/VehicleSpeed/Speed' });
+		expect(connector.text).toBe(insertedAfter(both, '</COMPONENTS>', [
+			'          <CONNECTORS>',
+			'            <ASSEMBLY-SW-CONNECTOR>',
+			'              <SHORT-NAME>Speed</SHORT-NAME>',
+			'              <PROVIDER-IREF>',
+			'                <CONTEXT-COMPONENT-REF DEST="SW-COMPONENT-PROTOTYPE">/Compositions/VehicleSpeed/Sensor</CONTEXT-COMPONENT-REF>',
+			'                <TARGET-P-PORT-REF DEST="P-PORT-PROTOTYPE">/Swcs/SpeedSensor/SpeedOut</TARGET-P-PORT-REF>',
+			'              </PROVIDER-IREF>',
+			'              <REQUESTER-IREF>',
+			'                <CONTEXT-COMPONENT-REF DEST="SW-COMPONENT-PROTOTYPE">/Compositions/VehicleSpeed/Dashboard</CONTEXT-COMPONENT-REF>',
+			'                <TARGET-R-PORT-REF DEST="R-PORT-PROTOTYPE">/Swcs/Dashboard/SpeedIn</TARGET-R-PORT-REF>',
+			'              </REQUESTER-IREF>',
+			'            </ASSEMBLY-SW-CONNECTOR>',
+			'          </CONNECTORS>',
+		]));
+
+		/*connecting the same ports again breaks [constr_1086], the after-check catches it*/
+		const again = run('Composition.arxml', {
+			kind: 'connector', compositionPath: '/Compositions/VehicleSpeed', name: 'SpeedAgain',
+			provider: { component: 'Sensor', port: 'SpeedOut' }, requester: { component: 'Dashboard', port: 'SpeedIn' },
+		}, [{ name: 'Composition.arxml', text: connector.text }]);
+
+		expect(again.issues).toEqual([expect.objectContaining({ message: expect.stringContaining('[constr_1086]') })]);
+	});
+
+
+	it('explains wrong components, ports and port directions, and a composition inside itself', () =>
+	{
+		const base = [
+			{ kind: 'composition', path: '/Compositions/VehicleSpeed' },
+			{ kind: 'component', compositionPath: '/Compositions/VehicleSpeed', name: 'Sensor', typePath: '/Swcs/SpeedSensor' },
+			{ kind: 'component', compositionPath: '/Compositions/VehicleSpeed', name: 'Dashboard', typePath: '/Swcs/Dashboard' },
+		] as const satisfies readonly AuthorAction[];
+		let text = '';
+
+		for (const action of base)
+		{
+			text = run('Composition.arxml', action, (text === '') ? [] : [{ name: 'Composition.arxml', text }]).text;
+		}
+
+		const file = [{ name: 'Composition.arxml', text }];
+		const connect = (provider: string, requester: string): AuthorAction =>
+		{
+			const [pc = '', pp = ''] = provider.split('/');
+			const [rc = '', rp = ''] = requester.split('/');
+			return { kind: 'connector', compositionPath: '/Compositions/VehicleSpeed', name: 'C', provider: { component: pc, port: pp }, requester: { component: rc, port: rp } };
+		};
+
+		expect(() => run('Composition.arxml', connect('Nope/SpeedOut', 'Dashboard/SpeedIn'), file))
+			.toThrow('"/Compositions/VehicleSpeed" has no component "Nope"; its components: Sensor, Dashboard.');
+		expect(() => run('Composition.arxml', connect('Sensor/Nope', 'Dashboard/SpeedIn'), file))
+			.toThrow('"/Swcs/SpeedSensor" (the type of component "Sensor") has no port "Nope"; its ports: SpeedOut.');
+		expect(() => run('Composition.arxml', connect('Sensor/SpeedOut', 'Sensor/SpeedOut'), file))
+			.toThrow('"/Swcs/SpeedSensor/SpeedOut" is a <P-PORT-PROTOTYPE>, but the requester side of an assembly connector must be an ABSTRACT-REQUIRED-PORT-PROTOTYPE (or one of its subclasses) [constr_1202, TPS_GST_00173].');
+		expect(() => run('Composition.arxml', { kind: 'component', compositionPath: '/Swcs/SpeedSensor', name: 'X', typePath: '/Swcs/Dashboard' }))
+			.toThrow('"/Swcs/SpeedSensor" is an APPLICATION-SW-COMPONENT-TYPE, not a composition. Components can only be added to a composition, create one with "vgt composition new" [TPS_SWCT_01035].');
+		expect(() => run('Composition.arxml', { kind: 'component', compositionPath: '/Compositions/VehicleSpeed', name: 'X', typePath: '/Interfaces/VehicleSpeed_If' }, file))
+			.toThrow('but a component\'s type must be a SW-COMPONENT-TYPE');
+
+		const self = run('Composition.arxml', { kind: 'component', compositionPath: '/Compositions/VehicleSpeed', name: 'Me', typePath: '/Compositions/VehicleSpeed' }, file);
+
+		expect(self.issues).toEqual([expect.objectContaining({ message: expect.stringContaining('[constr_1035]') })]);
 	});
 }, 60_000);

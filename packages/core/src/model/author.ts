@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           author.ts
- * @brief:          Builds new model elements (data types, interfaces, SWCs, ports, runnables, events) into a file
+ * @brief:          Builds new model elements (data types, interfaces, SWCs, ports, runnables, events, compositions) into a file
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     12:05 PM, Saturday, November 7, 2026
+ * Last Update:     01:48 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -15,6 +15,7 @@ import { insertElement, type ElementSpec } from '../xml/edit.js';
 import { childElements, findChild, serializeXml } from '../xml/serialize.js';
 import type { XmlDocument, XmlElement } from '../xml/types.js';
 import { checkBehaviors, readInternalBehaviors } from './behavior.js';
+import { checkCompositions, readCompositions } from './composition.js';
 import { AUTOSAR_NAMESPACE, loadModel } from './load.js';
 import { checkReferences } from './references.js';
 import type { ArModel, ModelFile, ModelIssue, PortPrototype, SwComponentType } from './types.js';
@@ -51,7 +52,18 @@ export type AuthorAction =
 	| { kind: 'swc'; path: string }
 	| { kind: 'port'; swcPath: string; name: string; direction: 'provided' | 'required'; interfacePath: string }
 	| { kind: 'runnable'; swcPath: string; name: string; symbol?: string; accesses: readonly (PortData & { role: AccessRole })[] }
-	| { kind: 'event'; swcPath: string; name: string; trigger: EventTrigger; starts: string };
+	| { kind: 'event'; swcPath: string; name: string; trigger: EventTrigger; starts: string }
+	| { kind: 'composition'; path: string }
+	| { kind: 'component'; compositionPath: string; name: string; typePath: string }
+	| { kind: 'connector'; compositionPath: string; name: string; provider: ComponentPort; requester: ComponentPort };
+
+/** Component + port inside a composition, as a student writes it: --provider Sensor/SpeedOut */
+export interface ComponentPort
+{
+	component: string;
+	port: string;
+}
+
 
 export type AccessRole = 'sends' | 'receives' | 'reads' | 'writes';
 export type EventTrigger = { kind: 'init' } | { kind: 'timing'; period: string } | ({ kind: 'dataReceived' } & PortData);
@@ -153,7 +165,7 @@ function errorsOf(inputs: readonly { name: string; text: string }[], subtypes: R
 {
 	const { model, issues } = loadModel(inputs);
 
-	return [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model)].filter((issue) => issue.severity === 'error');
+	return [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model)].filter((issue) => issue.severity === 'error');
 }
 
 
@@ -280,6 +292,44 @@ function apply(builder: Builder, action: AuthorAction): { tag: string; path: str
 			return { tag, path: `${behavior.path}/${action.name}` };
 		}
 
+		case 'composition':
+		{
+			return builder.packageElement(action.path, 'COMPOSITION-SW-COMPONENT-TYPE', []);
+		}
+
+		case 'component':
+		{
+			const composition = builder.composition(action.compositionPath);
+
+			/*[TPS_SWCT_01035, TPS_SWCT_01036] a prototype is one use of a SWC type in this composition*/
+			builder.insertInto(composition.element, 'COMPONENTS', {
+				name: 'SW-COMPONENT-PROTOTYPE',
+				children: [
+					{ name: 'SHORT-NAME', text: identifier(action.name) },
+					builder.ref('TYPE-TREF', action.typePath, 'SW-COMPONENT-TYPE', 'a component\'s type', 'TPS_SWCT_01035, TPS_GST_00173'),
+				],
+			});
+
+			return { tag: 'SW-COMPONENT-PROTOTYPE', path: `${composition.path}/${action.name}` };
+		}
+
+		case 'connector':
+		{
+			const composition = builder.composition(action.compositionPath);
+
+			/*[TPS_SWCT_01082] provider side first, then the requester side, both instance refs into this composition*/
+			builder.insertInto(composition.element, 'CONNECTORS', {
+				name: 'ASSEMBLY-SW-CONNECTOR',
+				children: [
+					{ name: 'SHORT-NAME', text: identifier(action.name) },
+					builder.componentPort(composition.path, action.provider, 'PROVIDER-IREF', 'TARGET-P-PORT-REF', 'ABSTRACT-PROVIDED-PORT-PROTOTYPE', 'the provider side of an assembly connector'),
+					builder.componentPort(composition.path, action.requester, 'REQUESTER-IREF', 'TARGET-R-PORT-REF', 'ABSTRACT-REQUIRED-PORT-PROTOTYPE', 'the requester side of an assembly connector'),
+				],
+			});
+
+			return { tag: 'ASSEMBLY-SW-CONNECTOR', path: `${composition.path}/${action.name}` };
+		}
+
 		default:
 		{
 			return action;
@@ -397,6 +447,54 @@ class Builder
 		}
 
 		return swc;
+	}
+
+
+	/*a composition that lives in the target file*/
+	composition(path: string): SwComponentType
+	{
+		const found = readSwComponentTypes(this.model).find((candidate) => candidate.path === path);
+
+		/*the kind first, a SWC in another file that isn't a composition wouldn't help either way*/
+		if ((found !== undefined) && (found.kind !== 'COMPOSITION-SW-COMPONENT-TYPE'))
+		{
+			throw new Error(`"${path}" is ${article(found.kind)} ${found.kind}, not a composition. Components can only be added to a composition, create one with "vgt composition new" [TPS_SWCT_01035].`);
+		}
+
+		return this.swc(path);
+	}
+
+
+	/*one connector side: component of this composition + a port of its type, DESTs from the real tags [constr_1202, TPS_GST_00173]*/
+	componentPort(compositionPath: string, item: ComponentPort, irefTag: string, targetTag: string, base: string, what: string): ElementSpec
+	{
+		const components = readCompositions(this.model).find((candidate) => candidate.path === compositionPath)?.components ?? [];
+		const component = components.find((candidate) => candidate.shortName === item.component);
+
+		if (component === undefined)
+		{
+			const known = (components.length === 0) ? 'it has no components yet, add them with "vgt component add"' : `its components: ${components.map((candidate) => candidate.shortName).join(', ')}`;
+
+			throw new Error(`"${compositionPath}" has no component "${item.component}"; ${known}.`);
+		}
+
+		const type = readSwComponentTypes(this.model).find((candidate) => candidate.path === component.typePath);
+		const port = type?.ports.find((candidate) => candidate.shortName === item.port);
+
+		if ((type === undefined) || (port === undefined))
+		{
+			const known = (type === undefined) ? 'that type isn\'t a SWC of this folder' : `its ports: ${type.ports.map((candidate) => candidate.shortName).join(', ') || 'none'}`;
+
+			throw new Error(`"${component.typePath ?? '?'}" (the type of component "${component.shortName}") has no port "${item.port}"; ${known}.`);
+		}
+
+		return {
+			name: irefTag,
+			children: [
+				{ name: 'CONTEXT-COMPONENT-REF', attributes: { DEST: 'SW-COMPONENT-PROTOTYPE' }, text: component.path },
+				this.ref(targetTag, port.path, base, what, 'constr_1202, TPS_GST_00173'),
+			],
+		};
 	}
 
 

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     08:07 PM, Friday, November 6, 2026
+ * Last Update:     01:48 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -76,6 +76,53 @@ export interface SwComponentType
 	/*the XML tag, e.g. APPLICATION-SW-COMPONENT-TYPE*/
 	kind: string;
 	ports: PortPrototype[];
+	element: XmlElement;
+}
+
+
+/******************* Compositions *******************/
+
+/** A SW-COMPONENT-PROTOTYPE: one use of a SWC type inside a composition [TPS_SWCT_01036] */
+export interface ComponentPrototype
+{
+	shortName: string;
+	path: string;
+
+	/*the TYPE-TREF as written, undefined if it's missing*/
+	typePath: string | undefined;
+	element: XmlElement;
+}
+
+
+/** One side of an assembly connector: which component (context) and which of its type's ports (target) */
+export interface PortInstanceRef
+{
+	contextPath: string | undefined;
+	portPath: string | undefined;
+
+	/*the PROVIDER-IREF or REQUESTER-IREF element*/
+	element: XmlElement;
+}
+
+
+/** An ASSEMBLY-SW-CONNECTOR between two components of the same composition [TPS_SWCT_01082] */
+export interface AssemblyConnector
+{
+	shortName: string;
+	path: string;
+	provider: PortInstanceRef | undefined;
+	requester: PortInstanceRef | undefined;
+	element: XmlElement;
+}
+
+
+/** A COMPOSITION-SW-COMPONENT-TYPE with its components and assembly connectors [TPS_SWCT_01035] */
+export interface Composition
+{
+	shortName: string;
+	path: string;
+	components: ComponentPrototype[];
+	connectors: AssemblyConnector[];
 	element: XmlElement;
 }
 

@@ -26,3 +26,10 @@ vgt runnable add Dashboard.arxml /Swcs/Dashboard Dashboard_Init
 vgt runnable add Dashboard.arxml /Swcs/Dashboard Dashboard_OnSpeed --receives SpeedIn/Speed
 vgt event add Dashboard.arxml /Swcs/Dashboard Ev_Init --init --starts Dashboard_Init
 vgt event add Dashboard.arxml /Swcs/Dashboard Ev_SpeedReceived --data-received SpeedIn/Speed --starts Dashboard_OnSpeed
+
+# 5. The composition: one component per SWC, and the connector that wires the sensor's
+#    SpeedOut to the dashboard's SpeedIn.
+vgt composition new Composition.arxml /Compositions/VehicleSpeed
+vgt component add Composition.arxml /Compositions/VehicleSpeed Sensor --type /Swcs/SpeedSensor
+vgt component add Composition.arxml /Compositions/VehicleSpeed Dashboard --type /Swcs/Dashboard
+vgt connector add Composition.arxml /Compositions/VehicleSpeed Speed --provider Sensor/SpeedOut --requester Dashboard/SpeedIn

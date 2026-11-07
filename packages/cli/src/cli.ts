@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     12:05 PM, Saturday, November 7, 2026
+ * Last Update:     01:48 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { dirname, join } from 'node:path';
 
-import { checkBehaviors, checkReferences, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
+import { checkBehaviors, checkCompositions, checkReferences, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
 import type { fetchSchema, ModelIssue, SchemaIndex, validateAgainstSchema } from '@vangoghtools/core';
 
 import { AUTHOR_USAGE, runAuthor } from './author.js';
@@ -245,12 +245,12 @@ async function check(paths: readonly string[], io: CliIo, withSchema: boolean): 
 }
 
 
-/*loads the model, checks references and internal behavior, returns the issues and which files loaded cleanly*/
+/*loads the model, checks references, internal behavior and compositions, returns the issues and which files loaded cleanly*/
 function checkModel(inputs: readonly { name: string; text: string }[], subtypes: ReadonlyMap<string, ReadonlySet<string>> | undefined): { issues: ModelIssue[]; cleanFiles: string[] }
 {
 	const { model, issues } = loadModel(inputs);
 
-	return { issues: [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model)], cleanFiles: model.files.map((file) => file.name) };
+	return { issues: [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model)], cleanFiles: model.files.map((file) => file.name) };
 }
 
 

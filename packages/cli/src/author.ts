@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           author.ts
- * @brief:          The authoring commands (datatype/interface/swc new, port/runnable/event add): parse, run, write
+ * @brief:          The authoring commands (datatype/interface/swc/composition new, port/runnable/event/component/connector add)
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     12:05 PM, Saturday, November 7, 2026
+ * Last Update:     01:48 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -158,6 +158,49 @@ const COMMANDS: Readonly<Record<string, Command>> = {
 			}
 
 			return (trigger === undefined) ? undefined : { kind: 'event', swcPath, name, trigger, starts: starts[0] ?? '' };
+		},
+	},
+
+	'composition new': {
+		usage: 'vgt composition new <file.arxml> </Package/Name>',
+		positional: 2,
+		flags: {},
+		build: ([, path = '']) => ({ kind: 'composition', path }),
+	},
+
+	'component add': {
+		usage: 'vgt component add <file.arxml> </Path/To/Composition> <Name> --type </Path/To/Swc>',
+		positional: 3,
+		flags: { '--type': true },
+		build: ([, compositionPath = '', name = ''], flags) =>
+		{
+			const types = flags.get('--type') ?? [];
+			return ((types.length !== 1) || (types[0] === undefined)) ? undefined : { kind: 'component', compositionPath, name, typePath: types[0] };
+		},
+	},
+
+	'connector add': {
+		usage: 'vgt connector add <file.arxml> </Path/To/Composition> <Name> --provider <Component>/<Port> --requester <Component>/<Port>',
+		positional: 3,
+		flags: { '--provider': true, '--requester': true },
+		build: ([, compositionPath = '', name = ''], flags) =>
+		{
+			const providers = flags.get('--provider') ?? [];
+			const requesters = flags.get('--requester') ?? [];
+			const provider = (providers.length === 1) ? parsePortData(providers[0] ?? '') : undefined;
+			const requester = (requesters.length === 1) ? parsePortData(requesters[0] ?? '') : undefined;
+
+			/*both sides, once each: Component/Port uses the same "a/b" shape as Port/Data*/
+			if ((provider === undefined) || (requester === undefined))
+			{
+				return undefined;
+			}
+
+			return {
+				kind: 'connector', compositionPath, name,
+				provider: { component: provider.port, port: provider.data },
+				requester: { component: requester.port, port: requester.data },
+			};
 		},
 	},
 };
