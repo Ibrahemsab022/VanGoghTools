@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     01:48 PM, Saturday, November 7, 2026
+ * Last Update:     02:17 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -110,6 +110,30 @@ describe.skipIf(xsdPath === undefined)('author - real R22-11 schema, on the vehi
 			'</AUTOSAR>',
 			'',
 		].join('\n'));
+	});
+
+
+	it('adds a data type that redefines another one, category TYPE_REFERENCE [TPS_SWCT_01442]', () =>
+	{
+		const result = run('DataTypes.arxml', { kind: 'datatype', path: '/DataTypes/Speed_T', typeOf: '/DataTypes/uint16' });
+
+		expect(result.issues).toEqual([]);
+		expect(result.text).toBe(insertedAfter(original('DataTypes.arxml'), '</IMPLEMENTATION-DATA-TYPE>', [
+			'        <IMPLEMENTATION-DATA-TYPE>',
+			'          <SHORT-NAME>Speed_T</SHORT-NAME>',
+			'          <CATEGORY>TYPE_REFERENCE</CATEGORY>',
+			'          <SW-DATA-DEF-PROPS>',
+			'            <SW-DATA-DEF-PROPS-VARIANTS>',
+			'              <SW-DATA-DEF-PROPS-CONDITIONAL>',
+			'                <IMPLEMENTATION-DATA-TYPE-REF DEST="IMPLEMENTATION-DATA-TYPE">/DataTypes/uint16</IMPLEMENTATION-DATA-TYPE-REF>',
+			'              </SW-DATA-DEF-PROPS-CONDITIONAL>',
+			'            </SW-DATA-DEF-PROPS-VARIANTS>',
+			'          </SW-DATA-DEF-PROPS>',
+			'        </IMPLEMENTATION-DATA-TYPE>',
+		]));
+
+		expect(() => run('DataTypes.arxml', { kind: 'datatype', path: '/DataTypes/X_T', typeOf: '/Interfaces/VehicleSpeed_If' }))
+			.toThrow('but the referred type of a TYPE_REFERENCE data type must be an IMPLEMENTATION-DATA-TYPE');
 	});
 
 

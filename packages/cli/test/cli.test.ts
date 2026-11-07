@@ -4,13 +4,14 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     01:48 PM, Saturday, November 7, 2026
+ * Last Update:     02:17 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { run } from '../src/cli.js';
@@ -323,7 +324,8 @@ describe('vgt check - internal behavior', () =>
 describe('vgt authoring commands (argument handling, no schema needed)', () =>
 {
 	const COMMANDS: [string[], string][] = [
-		[['datatype', 'new', 'T.arxml'], 'vgt datatype new <file.arxml> </Package/Name>'],
+		[['datatype', 'new', 'T.arxml'], 'vgt datatype new <file.arxml> </Package/Name> [--type-of </Path/To/Type>]'],
+		[['datatype', 'new', 'T.arxml', '/T/A', '--type-of', '/T/B', '--type-of', '/T/C'], 'vgt datatype new'],
 		[['interface', 'new', 'I.arxml', '/I/If'], 'vgt interface new <file.arxml> </Package/Name> --data <Name>:</Path/To/Type>'],
 		[['interface', 'new', 'I.arxml', '/I/If', '--data', 'NoColon'], 'vgt interface new'],
 		[['swc', 'new', 'S.arxml', '/S/A', 'extra'], 'vgt swc new <file.arxml> </Package/Name>'],
@@ -370,5 +372,38 @@ describe('vgt authoring commands (argument handling, no schema needed)', () =>
 		expect(result.exitCode).toBe(1);
 		expect(result.output).toContain('Run "vgt schema fetch" first');
 		expect(written).toEqual([]);
+	});
+});
+
+
+describe('vgt generate contract', () =>
+{
+	const EXAMPLE = ['DataTypes', 'Interfaces', 'SpeedSensor', 'Dashboard', 'Composition'].map((name) => `examples/vehicle-speed/${name}.arxml`);
+
+
+	it('writes the contract headers into --out and lists them', async () =>
+	{
+		const result = await run(['generate', 'contract', 'examples/vehicle-speed', '--out', 'gen'], filesFrom(EXAMPLE));
+
+		expect(result.exitCode).toBe(0);
+		expect(result.output).toMatch(/^Generated 11 contract-phase headers in gen: Dashboard_MemMap\.h, Platform_Types\.h, /);
+		expect(written.map((file) => file.path)).toContain(join('gen', 'Rte_SpeedSensor.h'));
+	});
+
+
+	it('writes nothing while the model has errors, and lists them', async () =>
+	{
+		const result = await run(['generate', 'contract', '.', '--out', 'gen'], filesFrom(['broken-refs.arxml']));
+
+		expect(result.exitCode).toBe(1);
+		expect(result.output).toMatch(/^error: nothing was generated, fix these first:\nbroken-refs\.arxml:\d+:\d+: error: /);
+		expect(written).toEqual([]);
+	});
+
+
+	it('explains an empty folder, and shows the usage for missing arguments', async () =>
+	{
+		expect((await run(['generate', 'contract', 'empty', '--out', 'gen'], NO_FILES)).output).toBe('error: empty has no .arxml files, there\'s no model to generate from.');
+		expect((await run(['generate', 'contract', '.'], NO_FILES)).output).toContain('vgt generate contract <folder> --out <dir>');
 	});
 });

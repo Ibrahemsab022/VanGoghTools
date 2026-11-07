@@ -5,15 +5,15 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     12:05 PM, Saturday, November 7, 2026
+ * Last Update:     02:17 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { fetchSchema, findSchema, loadSchemaIndex, loadSubtypes, schemaCacheDir, validateAgainstSchema } from '@vangoghtools/core';
 
@@ -30,7 +30,12 @@ const result = await run(process.argv.slice(2), {
 	validateSchema: validateAgainstSchema,
 	loadSubtypes,
 	loadSchemaIndex,
-	writeFile: (path, text) => writeFileSync(path, text, 'utf8'),
+	writeFile: (path, text) =>
+	{
+		/*generated headers go into a folder that may not exist yet*/
+		mkdirSync(dirname(path), { recursive: true });
+		writeFileSync(path, text, 'utf8');
+	},
 
 	/*sorted, so the model loads in the same order on every OS*/
 	listArxml: (dir) => readdirSync(dir).filter((name) => name.toLowerCase().endsWith('.arxml')).sort().map((name) => join(dir, name)),

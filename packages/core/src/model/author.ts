@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     01:48 PM, Saturday, November 7, 2026
+ * Last Update:     02:17 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -47,7 +47,7 @@ export interface PortData
 
 /** What to add, one kind per vgt command */
 export type AuthorAction =
-	| { kind: 'datatype'; path: string }
+	| { kind: 'datatype'; path: string; typeOf?: string }
 	| { kind: 'interface'; path: string; data: readonly { name: string; typePath: string }[] }
 	| { kind: 'swc'; path: string }
 	| { kind: 'port'; swcPath: string; name: string; direction: 'provided' | 'required'; interfacePath: string }
@@ -186,8 +186,18 @@ function apply(builder: Builder, action: AuthorAction): { tag: string; path: str
 	{
 		case 'datatype':
 		{
-			/*CATEGORY VALUE only for now, the other categories need SW-DATA-DEF-PROPS we don't build yet [TPS_SWCT_01251]*/
-			return builder.packageElement(action.path, 'IMPLEMENTATION-DATA-TYPE', [{ name: 'CATEGORY', text: 'VALUE' }]);
+			/*CATEGORY VALUE (no base type yet), or TYPE_REFERENCE redefining another IDT [TPS_SWCT_01251, TPS_SWCT_01442]*/
+			if (action.typeOf === undefined)
+			{
+				return builder.packageElement(action.path, 'IMPLEMENTATION-DATA-TYPE', [{ name: 'CATEGORY', text: 'VALUE' }]);
+			}
+
+			const ref = builder.ref('IMPLEMENTATION-DATA-TYPE-REF', action.typeOf, 'IMPLEMENTATION-DATA-TYPE', 'the referred type of a TYPE_REFERENCE data type', 'TPS_SWCT_01442, TPS_GST_00173');
+
+			return builder.packageElement(action.path, 'IMPLEMENTATION-DATA-TYPE', [
+				{ name: 'CATEGORY', text: 'TYPE_REFERENCE' },
+				{ name: 'SW-DATA-DEF-PROPS', children: [{ name: 'SW-DATA-DEF-PROPS-VARIANTS', children: [{ name: 'SW-DATA-DEF-PROPS-CONDITIONAL', children: [ref] }] }] },
+			]);
 		}
 
 		case 'interface':

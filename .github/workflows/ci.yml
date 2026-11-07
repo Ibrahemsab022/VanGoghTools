@@ -1,4 +1,5 @@
-# Build, lint, header check and tests on Linux and Windows, including the real R22-11 schema tests.
+# Build, lint, header check and tests on Linux and Windows, including the real R22-11 schema tests
+# and compiling the example against the generated contract headers.
 # SPDX-License-Identifier: Apache-2.0
 name: CI
 
@@ -50,7 +51,11 @@ jobs:
           done
           exit 1
 
+      # the example is compiled against the generated contract headers (MinGW gcc on the Windows runner)
+      - run: gcc --version
+
       - run: npm run verify
         env:
-          # the real-schema tests must run here, a skip counts as a failure
+          # the real-schema and gcc tests must run here, a skip counts as a failure
           VGT_REQUIRE_SCHEMA: '1'
+          VGT_REQUIRE_GCC: '1'

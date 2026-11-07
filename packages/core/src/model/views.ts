@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     08:09 PM, Friday, November 6, 2026
+ * Last Update:     02:17 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -112,7 +112,14 @@ export function readSenderReceiverInterfaces(model: ArModel): SenderReceiverInte
 export function readImplementationDataTypes(model: ArModel): ImplementationDataType[]
 {
 	return entriesOf(model, (tag) => tag === 'IMPLEMENTATION-DATA-TYPE').map((entry) =>
-		({ shortName: shortNameOf(entry.element), path: entry.path, category: childText(entry.element, 'CATEGORY'), element: entry.element }));
+	{
+		/*no variants in our models, so the first conditional holds the properties*/
+		const defProps = findChild(entry.element, 'SW-DATA-DEF-PROPS');
+		const props = (defProps === undefined) ? undefined : childrenOf(findChild(defProps, 'SW-DATA-DEF-PROPS-VARIANTS'))[0];
+		const typeReferencePath = (props === undefined) ? undefined : childText(props, 'IMPLEMENTATION-DATA-TYPE-REF');
+
+		return { shortName: shortNameOf(entry.element), path: entry.path, category: childText(entry.element, 'CATEGORY'), typeReferencePath, element: entry.element };
+	});
 }
 
 

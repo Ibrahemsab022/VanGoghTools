@@ -1,0 +1,108 @@
+/***************************************************************************************************
+ * @file:           compile.test.ts
+ * @brief:          Compiles the example's C code against freshly generated contract headers with gcc
+ * @author:         Ibrahim Saber
+ * @version:        1.0
+ * @date:           07-11-2026
+ * Last Update:     02:17 PM, Saturday, November 7, 2026
+ ****************************************************************************************************/
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/******************* Includes *******************/
+
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { generateContract } from '../../src/generate/contract.js';
+import { VERSION } from '../../src/index.js';
+
+
+/******************* Setup *******************/
+
+/*milestone M1: the student's code has to compile against the contract, strictly*/
+const FLAGS = ['-std=c99', '-pedantic', '-Wall', '-Wextra', '-Werror'];
+
+const hasGcc = spawnSync('gcc', ['--version'], { encoding: 'utf8' }).status === 0;
+
+/*CI sets VGT_REQUIRE_GCC=1: there a missing compiler is a failure, never a quiet skip*/
+if (!hasGcc && (process.env['VGT_REQUIRE_GCC'] === '1'))
+{
+	throw new Error('VGT_REQUIRE_GCC=1 but "gcc" isn\'t on the PATH. The contract headers must be compiled in CI.');
+}
+
+if (!hasGcc)
+{
+	console.warn('[compile.test] skipped: "gcc" isn\'t on the PATH, install it to compile the example against the generated headers.');
+}
+
+const EXAMPLE_URL = new URL('../../../../examples/vehicle-speed/', import.meta.url);
+const NAMES = ['DataTypes.arxml', 'Interfaces.arxml', 'SpeedSensor.arxml', 'Dashboard.arxml', 'Composition.arxml'];
+const work = mkdtempSync(join(tmpdir(), 'vgt-compile-'));
+
+afterAll(() =>
+{
+	rmSync(work, { recursive: true, force: true });
+});
+
+
+/******************* Helpers *******************/
+
+/*compiles one C file against the headers in work/gen, only to an object file (no RTE to link against yet)*/
+function compile(source: string): { status: number | null; output: string }
+{
+	const result = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-c', source, '-o', join(work, 'out.o')], { encoding: 'utf8' });
+
+	return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+
+/******************* Tests *******************/
+
+describe.skipIf(!hasGcc)('the example compiles against the generated contract headers (gcc)', () =>
+{
+	/*fresh headers from the example model, not the committed copies, so this tests the generator itself*/
+	beforeAll(() =>
+	{
+		const result = generateContract(NAMES.map((name) => ({ name, text: readFileSync(new URL(name, EXAMPLE_URL), 'utf8') })), VERSION);
+
+		expect(result.issues).toEqual([]);
+		mkdirSync(join(work, 'gen'));
+
+		for (const file of result.files)
+		{
+			writeFileSync(join(work, 'gen', file.name), file.text);
+		}
+	});
+
+
+	it.each(['SpeedSensor.c', 'Dashboard.c'])('compiles src/%s with -std=c99 -pedantic -Wall -Wextra -Werror', (name) =>
+	{
+		expect(compile(fileURLToPath(new URL(`src/${name}`, EXAMPLE_URL)))).toEqual({ status: 0, output: '' });
+	});
+
+
+	it('rejects code that uses an API its SWC doesn\'t have, so the contract really constrains it', () =>
+	{
+		const source = readFileSync(new URL('src/Dashboard.c', EXAMPLE_URL), 'utf8').replace('Rte_Read_SpeedIn_Speed(&Local_u16Speed)', 'Rte_Write_SpeedOut_Speed(Local_u16Speed)');
+		const path = join(work, 'WrongDashboard.c');
+		writeFileSync(path, source);
+
+		const result = compile(path);
+
+		expect(result.status).not.toBe(0);
+		expect(result.output).toContain('Rte_Write_SpeedOut_Speed');
+	});
+
+
+	it('rejects including two application headers in one file [SWS_Rte_01006]', () =>
+	{
+		const path = join(work, 'TwoHeaders.c');
+		writeFileSync(path, '#include "Rte_SpeedSensor.h"\n#include "Rte_Dashboard.h"\n');
+
+		expect(compile(path).output).toContain('Multiple application header files included.');
+	});
+});

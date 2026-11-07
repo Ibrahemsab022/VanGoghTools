@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     01:48 PM, Saturday, November 7, 2026
+ * Last Update:     02:17 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { dirname, join } from 'node:path';
 
-import { checkBehaviors, checkCompositions, checkReferences, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
+import { checkBehaviors, checkCompositions, checkReferences, generateContract, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
 import type { fetchSchema, ModelIssue, SchemaIndex, validateAgainstSchema } from '@vangoghtools/core';
 
 import { AUTHOR_USAGE, runAuthor } from './author.js';
@@ -57,7 +57,7 @@ export interface CliIo
 
 /******************* Constants *******************/
 
-const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE]
+const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE, 'vgt generate contract <folder> --out <dir>']
 	.map((line, index) => ((index === 0) ? `Usage: ${line}` : `       ${line}`)).join('\n');
 
 
@@ -103,6 +103,12 @@ export async function run(args: readonly string[], io: CliIo): Promise<CliResult
 		{
 			return schemaFetch(io, args[3]);
 		}
+	}
+
+	/*vgt generate contract <folder> --out <dir>*/
+	if ((args[0] === 'generate') && (args[1] === 'contract') && (args.length === 5) && (args[3] === '--out'))
+	{
+		return contract(args[2] ?? '', args[4] ?? '', io);
 	}
 
 	/*vgt swc new, vgt port add, ... (undefined means it isn't one of them)*/
@@ -242,6 +248,52 @@ async function check(paths: readonly string[], io: CliIo, withSchema: boolean): 
 	lines.push(`${errors} error${(errors === 1) ? '' : 's'}, ${warnings} warning${(warnings === 1) ? '' : 's'} in ${files}.`);
 
 	return { exitCode: (errors > 0) ? 1 : 0, output: lines.join('\n') };
+}
+
+
+/**************************************************************************************************************
+ * 	Description:                This Function is used to generate the RTE contract-phase headers of a folder's model
+ * 	Parameters:                 - folder: the project folder, every .arxml in it is loaded
+ * 								- out: where the headers go (created if missing)
+ * 								- io: file access
+ * 	Returns:                    - CliResult: the written files, or why nothing was written (exit code 1)
+ * 	Preconditions:              - None
+ * 	Side effects:               Writes the headers through io.writeFile, only when there's no issue at all
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ *************************************************************************************************************/
+function contract(folder: string, out: string, io: CliIo): CliResult
+{
+	try
+	{
+		const inputs = io.listArxml(folder).map((path) => ({ name: path, text: io.readFile(path) }));
+
+		if (inputs.length === 0)
+		{
+			return { exitCode: 1, output: `error: ${folder} has no .arxml files, there's no model to generate from.` };
+		}
+
+		const result = generateContract(inputs, VERSION);
+
+		if (result.issues.length > 0)
+		{
+			const lines = result.issues.map((issue) => `${issue.file}:${issue.line}:${issue.column}: ${issue.severity}: ${issue.message}`);
+
+			return { exitCode: 1, output: ['error: nothing was generated, fix these first:', ...lines].join('\n') };
+		}
+
+		for (const file of result.files)
+		{
+			io.writeFile(join(out, file.name), file.text);
+		}
+
+		return { exitCode: 0, output: `Generated ${result.files.length} contract-phase headers in ${out}: ${result.files.map((file) => file.name).join(', ')}` };
+	}
+
+	catch (error)
+	{
+		return { exitCode: 1, output: `error: ${messageOf(error)}` };
+	}
 }
 
 

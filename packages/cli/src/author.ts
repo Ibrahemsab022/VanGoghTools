@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     01:48 PM, Saturday, November 7, 2026
+ * Last Update:     02:17 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -39,10 +39,20 @@ const ROLE_FLAGS: Readonly<Record<string, AccessRole>> = { '--sends': 'sends', '
 /*keyed by "<noun> <verb>", e.g. "port add"*/
 const COMMANDS: Readonly<Record<string, Command>> = {
 	'datatype new': {
-		usage: 'vgt datatype new <file.arxml> </Package/Name>',
+		usage: 'vgt datatype new <file.arxml> </Package/Name> [--type-of </Path/To/Type>]',
 		positional: 2,
-		flags: {},
-		build: ([, path = '']) => ({ kind: 'datatype', path }),
+		flags: { '--type-of': true },
+		build: ([, path = ''], flags) =>
+		{
+			const typeOf = flags.get('--type-of') ?? [];
+
+			if (typeOf.length > 1)
+			{
+				return undefined;
+			}
+
+			return (typeOf[0] === undefined) ? { kind: 'datatype', path } : { kind: 'datatype', path, typeOf: typeOf[0] };
+		},
 	},
 
 	'interface new': {

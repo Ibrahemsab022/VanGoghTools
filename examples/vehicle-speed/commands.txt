@@ -2,14 +2,16 @@
 #
 # VanGoghTools running example "vehicle-speed", built only with vgt commands.
 # Run them one by one inside an empty folder (after "vgt schema fetch" once). The result is exactly
-# the .arxml files next to this one, minus the comment lines at their top.
+# the .arxml files next to this one (minus the comment lines at their top) and the headers in gen/.
 # A CI test replays this file and compares, so it can't drift from the example.
 
-# 1. The data type the speed is sent as.
+# 1. The data types: uint16 comes from Platform_Types.h, VehicleSpeed_T is our own name for it
+#    (a TYPE_REFERENCE, it becomes "typedef uint16 VehicleSpeed_T;" in Rte_Type.h).
 vgt datatype new DataTypes.arxml /DataTypes/uint16
+vgt datatype new DataTypes.arxml /DataTypes/VehicleSpeed_T --type-of /DataTypes/uint16
 
 # 2. The sender/receiver interface between the two SWCs: one data element, Speed.
-vgt interface new Interfaces.arxml /Interfaces/VehicleSpeed_If --data Speed:/DataTypes/uint16
+vgt interface new Interfaces.arxml /Interfaces/VehicleSpeed_If --data Speed:/DataTypes/VehicleSpeed_T
 
 # 3. The sensor: provides the speed, sends it every 10 ms.
 vgt swc new SpeedSensor.arxml /Swcs/SpeedSensor
@@ -33,3 +35,6 @@ vgt composition new Composition.arxml /Compositions/VehicleSpeed
 vgt component add Composition.arxml /Compositions/VehicleSpeed Sensor --type /Swcs/SpeedSensor
 vgt component add Composition.arxml /Compositions/VehicleSpeed Dashboard --type /Swcs/Dashboard
 vgt connector add Composition.arxml /Compositions/VehicleSpeed Speed --provider Sensor/SpeedOut --requester Dashboard/SpeedIn
+
+# 6. The RTE contract-phase headers: what src/SpeedSensor.c and src/Dashboard.c compile against.
+vgt generate contract . --out gen

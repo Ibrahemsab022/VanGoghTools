@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     01:48 PM, Saturday, November 7, 2026
+ * Last Update:     02:17 PM, Saturday, November 7, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -216,6 +216,9 @@ export interface ImplementationDataType
 	shortName: string;
 	path: string;
 	category: string | undefined;
+
+	/*the redefined IDT of a TYPE_REFERENCE (SW-DATA-DEF-PROPS > ... > IMPLEMENTATION-DATA-TYPE-REF), as written*/
+	typeReferencePath: string | undefined;
 	element: XmlElement;
 }
 
