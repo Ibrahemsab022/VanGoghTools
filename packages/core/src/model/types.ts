@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:29 PM, Saturday, November 7, 2026
+ * Last Update:     05:19 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -239,6 +239,52 @@ export interface ISignal
 	length: number | undefined;
 	systemSignalPath: string | undefined;
 	element: XmlElement;
+}
+
+
+/******************* System mapping (TPS_SystemTemplate chapter 5) *******************/
+
+/** A COMPONENT-IREF (Table B.1) or the component part of a DATA-ELEMENT-IREF (Table B.3), paths as written */
+export interface ComponentInSystemRef
+{
+	contextCompositionPath: string | undefined;
+
+	/*CONTEXT-COMPONENT-REFs, ordered from the outside in*/
+	contextComponentPaths: string[];
+	element: XmlElement;
+}
+
+
+/** A SWC-TO-ECU-MAPPING: which component prototypes run on which ECU [TPS_SYST_01001] */
+export interface SwcToEcuMapping
+{
+	shortName: string;
+	path: string;
+	components: (ComponentInSystemRef & { targetPath: string | undefined })[];
+	ecuPath: string | undefined;
+	element: XmlElement;
+}
+
+
+/** A SENDER-RECEIVER-TO-SIGNAL-MAPPING: a data element of a component's port carried by a system signal [TPS_SYST_01030] */
+export interface DataToSignalMapping
+{
+	dataElement: (ComponentInSystemRef & { portPath: string | undefined; dataPath: string | undefined }) | undefined;
+	systemSignalPath: string | undefined;
+	element: XmlElement;
+}
+
+
+/** Everything mapped in one SYSTEM (all its SYSTEM-MAPPINGs together), with the root it's mapped against */
+export interface SystemMappings
+{
+	systemPath: string;
+
+	/*the first ROOT-SW-COMPOSITION-PROTOTYPE (no variants) and the composition it points at*/
+	rootPrototypePath: string | undefined;
+	rootCompositionPath: string | undefined;
+	swMappings: SwcToEcuMapping[];
+	dataMappings: DataToSignalMapping[];
 }
 
 

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     07:33 PM, Saturday, November 7, 2026
+ * Last Update:     05:19 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -18,9 +18,10 @@ import { checkBehaviors, readInternalBehaviors } from './behavior.js';
 import { checkCompositions, readCompositions } from './composition.js';
 import { checkSystem, readCanClusters, readEcuInstances, readISignalIPdus, readSystems } from './system.js';
 import { AUTOSAR_NAMESPACE, loadModel } from './load.js';
+import { checkMappings } from './mapping.js';
 import { checkReferences } from './references.js';
-import type { ArModel, ModelFile, ModelIssue, PortPrototype, SwComponentType } from './types.js';
-import { readSenderReceiverInterfaces, readSwComponentTypes, shortNameOf } from './views.js';
+import type { ArModel, ComponentPrototype, ModelFile, ModelIssue, PortPrototype, SwComponentType } from './types.js';
+import { childrenOf, childText, readSenderReceiverInterfaces, readSwComponentTypes, shortNameOf } from './views.js';
 
 
 /******************* Types *******************/
@@ -62,7 +63,9 @@ export type AuthorAction =
 	| { kind: 'can'; path: string; baudrate: number; ecuPaths: readonly string[] }
 	| { kind: 'signal'; path: string; length: number }
 	| { kind: 'pdu'; path: string; length: number; signals: readonly { path: string; startBit: number }[] }
-	| { kind: 'frame'; path: string; canPath: string; id: number; pduPath: string; senderPath: string; receiverPaths: readonly string[] };
+	| { kind: 'frame'; path: string; canPath: string; id: number; pduPath: string; senderPath: string; receiverPaths: readonly string[] }
+	| { kind: 'mapSwc'; systemPath: string; component: string; ecuPath: string }
+	| ({ kind: 'mapData'; systemPath: string; component: string; signalPath: string } & PortData);
 
 /** Component + port inside a composition, as a student writes it: --provider Sensor/SpeedOut */
 export interface ComponentPort
@@ -176,7 +179,7 @@ function errorsOf(inputs: readonly { name: string; text: string }[], subtypes: R
 {
 	const { model, issues } = loadModel(inputs);
 
-	return [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model)].filter((issue) => issue.severity === 'error');
+	return [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model)].filter((issue) => issue.severity === 'error');
 }
 
 
@@ -441,6 +444,77 @@ function apply(builder: Builder, action: AuthorAction): { tag: string; path: str
 		case 'frame':
 		{
 			return frame(builder, action);
+		}
+
+		case 'mapSwc':
+		{
+			const target = builder.systemMapping(action.systemPath, action.component);
+			const name = identifier(`${action.component}_To_${lastName(action.ecuPath)}`);
+
+			/*[TPS_SYST_01001] the component runs on this ECU, found through the system's root (TPS_SystemTemplate Table B.1)*/
+			builder.insertInto(target.mapping, 'SW-MAPPINGS', {
+				name: 'SWC-TO-ECU-MAPPING',
+				children: [
+					{ name: 'SHORT-NAME', text: name },
+					{ name: 'COMPONENT-IREFS', children: [{ name: 'COMPONENT-IREF', children: [
+						{ name: 'CONTEXT-COMPOSITION-REF', attributes: { DEST: 'ROOT-SW-COMPOSITION-PROTOTYPE' }, text: target.rootPath },
+						{ name: 'TARGET-COMPONENT-REF', attributes: { DEST: 'SW-COMPONENT-PROTOTYPE' }, text: target.component.path },
+					] }] },
+					builder.ref('ECU-INSTANCE-REF', action.ecuPath, 'ECU-INSTANCE', 'the ECU of a SWC to ECU mapping', 'TPS_SYST_01001, TPS_GST_00173'),
+				],
+			});
+
+			return { tag: 'SWC-TO-ECU-MAPPING', path: `${target.path}/${name}` };
+		}
+
+		case 'mapData':
+		{
+			const target = builder.systemMapping(action.systemPath, action.component);
+			const swc = readSwComponentTypes(builder.model).find((item) => item.path === target.component.typePath);
+
+			if (swc === undefined)
+			{
+				throw new Error(`"${target.component.typePath ?? '?'}" (the type of component "${action.component}") isn't a SWC type of this folder.`);
+			}
+
+			const { port, data } = builder.portData(swc, action);
+
+			/*the sending side is enough in a system description, the connectors tell who receives it (TPS_SystemTemplate §5.2.1)*/
+			if (port.direction === 'providedRequired')
+			{
+				throw new Error(`"${port.path}" is a PR-port. Data of a PR-port can't be mapped to a system signal, AUTOSAR doesn't support PR-ports between ECUs [constr_5055].`);
+			}
+
+			if (port.direction === 'required')
+			{
+				throw new Error(`"${port.path}" is a required port. vgt maps data on the sending side, which is enough in a system description: the connectors tell which receivers get it. Map the P-port of the sender instead [TPS_SystemTemplate §5.2.1].`);
+			}
+
+			/*[TPS_SYST_01030] the system signal is the data's bus-independent identity, the I-SIGNAL only its appearance on one bus*/
+			const signal = builder.model.byPath.get(action.signalPath)?.[0]?.element;
+
+			if (signal?.name === 'I-SIGNAL')
+			{
+				const systemSignal = childText(signal, 'SYSTEM-SIGNAL-REF');
+
+				throw new Error(`"${action.signalPath}" is an I-SIGNAL, the signal on one bus. A data mapping points at the SYSTEM-SIGNAL it stands for${(systemSignal === undefined) ? '' : `, here "${systemSignal}"`} [TPS_SYST_01030].`);
+			}
+
+			builder.insertInto(target.mapping, 'DATA-MAPPINGS', {
+				name: 'SENDER-RECEIVER-TO-SIGNAL-MAPPING',
+				children: [
+					{ name: 'DATA-ELEMENT-IREF', children: [
+						{ name: 'CONTEXT-COMPONENT-REF', attributes: { DEST: 'SW-COMPONENT-PROTOTYPE' }, text: target.component.path },
+						{ name: 'CONTEXT-COMPOSITION-REF', attributes: { DEST: 'ROOT-SW-COMPOSITION-PROTOTYPE' }, text: target.rootPath },
+						{ name: 'CONTEXT-PORT-REF', attributes: { DEST: port.element.name }, text: port.path },
+						{ name: 'TARGET-DATA-PROTOTYPE-REF', attributes: { DEST: 'VARIABLE-DATA-PROTOTYPE' }, text: data },
+					] },
+					builder.ref('SYSTEM-SIGNAL-REF', action.signalPath, 'SYSTEM-SIGNAL', 'the signal of a data mapping', 'TPS_SYST_01030, TPS_GST_00173'),
+				],
+			});
+
+			/*a data mapping has no short name of its own, so it's shown under its SYSTEM-MAPPING*/
+			return { tag: 'SENDER-RECEIVER-TO-SIGNAL-MAPPING', path: target.path };
 		}
 
 		default:
@@ -915,6 +989,36 @@ class Builder
 		}
 
 		return added;
+	}
+
+
+	/*the system's SYSTEM-MAPPING (created as <System>_Mapping on first use) and a component of its root composition*/
+	systemMapping(systemPath: string, componentName: string): { mapping: XmlElement; path: string; rootPath: string; component: ComponentPrototype }
+	{
+		const system = this.own(systemPath, 'SYSTEM', 'the system a mapping goes into');
+		const root = childrenOf(findChild(system, 'ROOT-SOFTWARE-COMPOSITIONS'))[0];
+		const compositionPath = (root === undefined) ? undefined : childText(root, 'SOFTWARE-COMPOSITION-TREF');
+		const composition = readCompositions(this.model).find((candidate) => candidate.path === compositionPath);
+
+		if ((root === undefined) || (composition === undefined))
+		{
+			throw new Error(`"${systemPath}" has no root composition, so there's nothing to map. A system gets one with "vgt system new ... --root </Path/To/Composition>" [TPS_SYST_01017].`);
+		}
+
+		const component = composition.components.find((candidate) => candidate.shortName === componentName);
+
+		if (component === undefined)
+		{
+			const known = (composition.components.length === 0) ? 'it has no components yet, add them with "vgt component add"' : `its components: ${composition.components.map((candidate) => candidate.shortName).join(', ')}`;
+
+			throw new Error(`"${composition.path}", the root composition of "${systemPath}", has no component "${componentName}"; ${known}.`);
+		}
+
+		const existing = childrenOf(findChild(system, 'MAPPINGS')).find((element) => element.name === 'SYSTEM-MAPPING');
+		const name = (existing === undefined) ? `${shortNameOf(system)}_Mapping` : shortNameOf(existing);
+		const mapping = existing ?? this.insertInto(system, 'MAPPINGS', { name: 'SYSTEM-MAPPING', children: [{ name: 'SHORT-NAME', text: name }] });
+
+		return { mapping, path: `${systemPath}/${name}`, rootPath: `${systemPath}/${shortNameOf(root)}`, component };
 	}
 
 

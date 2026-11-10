@@ -47,5 +47,12 @@ vgt signal new Network.arxml /Signals/VehicleSpeed --length 16
 vgt pdu new Network.arxml /Pdus/SpeedPdu --length 2 --signal /Signals/VehicleSpeed@0
 vgt frame new Network.arxml /Frames/SpeedFrame --can /Network/VehicleCan --id 0x100 --pdu /Pdus/SpeedPdu --sender /Ecus/SensorEcu --receivers /Ecus/DashboardEcu
 
-# 7. The RTE contract-phase headers: what src/SpeedSensor.c and src/Dashboard.c compile against.
+# 7. The mapping: the speed travels as system signal VehicleSpeed_System (mapped on the sender's port, that's enough
+#    in a system description), the sensor runs on SensorEcu and the dashboard on DashboardEcu. The data comes first:
+#    once both SWCs sit on different ECUs, vgt refuses a connector whose data has no signal yet.
+vgt map data Network.arxml /System/VehicleSpeedSystem Sensor/SpeedOut/Speed --signal /Signals/VehicleSpeed_System
+vgt map swc Network.arxml /System/VehicleSpeedSystem Sensor --ecu /Ecus/SensorEcu
+vgt map swc Network.arxml /System/VehicleSpeedSystem Dashboard --ecu /Ecus/DashboardEcu
+
+# 8. The RTE contract-phase headers: what src/SpeedSensor.c and src/Dashboard.c compile against.
 vgt generate contract . --out gen

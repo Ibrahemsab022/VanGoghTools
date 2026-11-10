@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           author.ts
- * @brief:          The authoring commands (model, composition and network: ... new / ... add): parse, run, write
+ * @brief:          The authoring commands (model, composition, network and mapping: ... new / ... add / map ...): parse, run, write
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     07:33 PM, Saturday, November 7, 2026
+ * Last Update:     05:19 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -296,6 +296,35 @@ const COMMANDS: Readonly<Record<string, Command>> = {
 			}
 
 			return { kind: 'frame', path, canPath, id, pduPath, senderPath, receiverPaths };
+		},
+	},
+
+	'map swc': {
+		usage: 'vgt map swc <file.arxml> </Path/To/System> <Component> --ecu </Path/To/Ecu>',
+		positional: 3,
+		flags: { '--ecu': true },
+		build: ([, systemPath = '', component = ''], flags) =>
+		{
+			const ecuPath = single(flags, '--ecu');
+			return (ecuPath === undefined) ? undefined : { kind: 'mapSwc', systemPath, component, ecuPath };
+		},
+	},
+
+	'map data': {
+		usage: 'vgt map data <file.arxml> </Path/To/System> <Component>/<Port>/<Data> --signal </Path/To/SystemSignal>',
+		positional: 3,
+		flags: { '--signal': true },
+		build: ([, systemPath = '', item = ''], flags) =>
+		{
+			const signalPath = single(flags, '--signal');
+			const match = /^([^/]+)\/([^/]+)\/([^/]+)$/.exec(item);
+
+			if ((signalPath === undefined) || (match === null))
+			{
+				return undefined;
+			}
+
+			return { kind: 'mapData', systemPath, component: match[1] ?? '', port: match[2] ?? '', data: match[3] ?? '', signalPath };
 		},
 	},
 };

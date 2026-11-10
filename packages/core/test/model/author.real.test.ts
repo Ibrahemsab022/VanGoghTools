@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     07:33 PM, Saturday, November 7, 2026
+ * Last Update:     05:19 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -470,6 +470,66 @@ describe.skipIf(xsdPath === undefined)('author - real R22-11 schema, on the vehi
 			.toThrow('ECU "/Ecus/C" isn\'t connected to "/Net/Bus"');
 		expect(() => run('Net.arxml', { kind: 'system', path: '/System/Other', rootPath: '/Swcs/SpeedSensor' }, files))
 			.toThrow('but the root of a system must be a COMPOSITION-SW-COMPONENT-TYPE');
+	});
+
+
+	it('maps the data to its system signal, then the SWCs to their ECUs [TPS_SYST_01030, TPS_SYST_01001]', () =>
+	{
+		const read = (name: string): { name: string; text: string } => ({ name, text: readFileSync(new URL(`../../../../examples/vehicle-speed/${name}`, import.meta.url), 'utf8') });
+		const composition = read('Composition.arxml');
+		const example = read('Network.arxml').text;
+
+		/*the example's network without its mappings, the three steps below have to give it back byte for byte*/
+		const unmapped = example.replace(/\n\s*<MAPPINGS>[\s\S]*<\/MAPPINGS>/, '');
+		const steps: AuthorAction[] = [
+			{ kind: 'mapData', systemPath: '/System/VehicleSpeedSystem', component: 'Sensor', port: 'SpeedOut', data: 'Speed', signalPath: '/Signals/VehicleSpeed_System' },
+			{ kind: 'mapSwc', systemPath: '/System/VehicleSpeedSystem', component: 'Sensor', ecuPath: '/Ecus/SensorEcu' },
+			{ kind: 'mapSwc', systemPath: '/System/VehicleSpeedSystem', component: 'Dashboard', ecuPath: '/Ecus/DashboardEcu' },
+		];
+		let text = unmapped;
+		const results: ReturnType<typeof author>[] = [];
+
+		for (const step of steps)
+		{
+			const result = run('Network.arxml', step, [composition, { name: 'Network.arxml', text }]);
+
+			expect(result.issues, step.kind).toEqual([]);
+			results.push(result);
+			text = result.text;
+		}
+
+		expect(unmapped).not.toBe(example);
+		expect(text).toBe(example);
+		expect(results.map((result) => result.added)).toEqual([
+			{ tag: 'SENDER-RECEIVER-TO-SIGNAL-MAPPING', path: '/System/VehicleSpeedSystem/VehicleSpeedSystem_Mapping' },
+			{ tag: 'SWC-TO-ECU-MAPPING', path: '/System/VehicleSpeedSystem/VehicleSpeedSystem_Mapping/Sensor_To_SensorEcu' },
+			{ tag: 'SWC-TO-ECU-MAPPING', path: '/System/VehicleSpeedSystem/VehicleSpeedSystem_Mapping/Dashboard_To_DashboardEcu' },
+		]);
+
+		/*the SWCs first: the second one puts the speed between two ECUs with no signal, so the edit is refused*/
+		const files = (network: string): { name: string; text: string }[] => [composition, { name: 'Network.arxml', text: network }];
+		const sensorOnly = run('Network.arxml', steps[1] as AuthorAction, files(unmapped));
+		const both = run('Network.arxml', steps[2] as AuthorAction, files(sensorOnly.text));
+
+		expect(sensorOnly.issues).toEqual([]);
+		expect(both.issues.map((issue) => issue.message)).toEqual([expect.stringContaining('"Speed" travels over the network')]);
+		expect(both.issues[0]?.message).toContain('[TPS_SYST_01030, TPS_SystemTemplate §14.2.3]');
+
+		/*the wrong ways: a receiving port, the I-SIGNAL instead of its system signal, an unknown component, a second ECU*/
+		const data = steps[0] as Extract<AuthorAction, { kind: 'mapData' }>;
+
+		expect(() => run('Network.arxml', { ...data, component: 'Dashboard', port: 'SpeedIn' }, files(unmapped)))
+			.toThrow('"/Swcs/Dashboard/SpeedIn" is a required port');
+		expect(() => run('Network.arxml', { ...data, signalPath: '/Signals/VehicleSpeed' }, files(unmapped)))
+			.toThrow('A data mapping points at the SYSTEM-SIGNAL it stands for, here "/Signals/VehicleSpeed_System" [TPS_SYST_01030]');
+		expect(() => run('Network.arxml', { kind: 'mapSwc', systemPath: '/System/VehicleSpeedSystem', component: 'Nope', ecuPath: '/Ecus/SensorEcu' }, files(unmapped)))
+			.toThrow('has no component "Nope"; its components: Sensor, Dashboard');
+		expect(() => run('Network.arxml', { kind: 'mapSwc', systemPath: '/System/VehicleSpeedSystem', component: 'Sensor', ecuPath: '/Signals/VehicleSpeed_System' }, files(unmapped)))
+			.toThrow('but the ECU of a SWC to ECU mapping must be an ECU-INSTANCE');
+
+		const twice = run('Network.arxml', { kind: 'mapSwc', systemPath: '/System/VehicleSpeedSystem', component: 'Sensor', ecuPath: '/Ecus/DashboardEcu' }, files(example));
+
+		expect(twice.issues.map((issue) => issue.message)).toEqual([expect.stringContaining('[TPS_SYST_01001]')]);
 	});
 
 
