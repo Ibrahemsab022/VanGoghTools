@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     07:33 PM, Saturday, November 7, 2026
+ * Last Update:     05:56 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -62,6 +62,7 @@ function compile(source: string): { status: number | null; output: string }
 
 /******************* Tests *******************/
 
+/*30 s each: gcc's first start can be slow on a fresh Windows runner (7.9 s seen in CI, the default is 5 s)*/
 describe.skipIf(!hasGcc)('the example compiles against the generated contract headers (gcc)', () =>
 {
 	/*fresh headers from the example model, not the committed copies, so this tests the generator itself*/
@@ -105,4 +106,5 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 
 		expect(compile(path).output).toContain('Multiple application header files included.');
 	});
-});
+
+}, 30_000);
