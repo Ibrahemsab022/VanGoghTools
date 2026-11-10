@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     07:33 PM, Saturday, November 7, 2026
+ * Last Update:     08:24 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -105,20 +105,22 @@ describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - re
 			expect(await run(args, io), args.join(' ')).toMatchObject({ exitCode: 0 });
 		}
 
-		/*the model files, plus the headers the last command wrote into gen/*/
+		/*the model files, the ECU views in extract/, plus the headers the last command wrote into gen/*/
 		const generated = [...files.keys()].filter((path) => dirname(path) === 'gen');
+		const views = [...files.keys()].filter((path) => dirname(path) === 'extract');
 
 		expect([...files.keys()].filter((path) => dirname(path) === '.').sort()).toEqual([...NAMES].sort());
 		expect(generated.map((path) => basename(path)).sort()).toEqual(readdirSync(new URL('gen/', EXAMPLE_URL)).sort());
+		expect(views.map((path) => basename(path)).sort()).toEqual(readdirSync(new URL('extract/', EXAMPLE_URL)).sort());
 
 		for (const name of NAMES)
 		{
 			expect(files.get(name), name).toBe(committedWithoutComments(name));
 		}
 
-		for (const path of generated)
+		for (const path of [...generated, ...views])
 		{
-			expect(files.get(path), path).toBe(readFileSync(new URL(`gen/${basename(path)}`, EXAMPLE_URL), 'utf8'));
+			expect(files.get(path), path).toBe(readFileSync(new URL(`${dirname(path)}/${basename(path)}`, EXAMPLE_URL), 'utf8'));
 		}
 
 		const inputs = NAMES.map((name) => ({ name, text: files.get(name) ?? '' }));

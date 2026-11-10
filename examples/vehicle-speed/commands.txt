@@ -54,5 +54,10 @@ vgt map data Network.arxml /System/VehicleSpeedSystem Sensor/SpeedOut/Speed --si
 vgt map swc Network.arxml /System/VehicleSpeedSystem Sensor --ecu /Ecus/SensorEcu
 vgt map swc Network.arxml /System/VehicleSpeedSystem Dashboard --ecu /Ecus/DashboardEcu
 
-# 8. The RTE contract-phase headers: what src/SpeedSensor.c and src/Dashboard.c compile against.
+# 8. What each ECU runs, sends and receives, derived from the system description (TPS_SystemTemplate chapter 14).
+#    The BSW configuration of each ECU (Com, PduR, CanIf, Can) is built from these views later.
+vgt extract . --ecu /Ecus/SensorEcu --out extract/SensorEcu.txt
+vgt extract . --ecu /Ecus/DashboardEcu --out extract/DashboardEcu.txt
+
+# 9. The RTE contract-phase headers: what src/SpeedSensor.c and src/Dashboard.c compile against.
 vgt generate contract . --out gen

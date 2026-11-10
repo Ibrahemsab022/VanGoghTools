@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     05:19 PM, Tuesday, November 10, 2026
+ * Last Update:     08:25 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -21,7 +21,7 @@ import { AUTOSAR_NAMESPACE, loadModel } from './load.js';
 import { checkMappings } from './mapping.js';
 import { checkReferences } from './references.js';
 import type { ArModel, ComponentPrototype, ModelFile, ModelIssue, PortPrototype, SwComponentType } from './types.js';
-import { childrenOf, childText, readSenderReceiverInterfaces, readSwComponentTypes, shortNameOf } from './views.js';
+import { childrenOf, childText, lastName, readSenderReceiverInterfaces, readSwComponentTypes, shortNameOf } from './views.js';
 
 
 /******************* Types *******************/
@@ -649,12 +649,6 @@ function fibexRef(tag: string, path: string): ElementSpec
 	return { name: 'FIBEX-ELEMENT-REF-CONDITIONAL', children: [{ name: 'FIBEX-ELEMENT-REF', attributes: { DEST: tag }, text: path }] };
 }
 
-
-/*the short name at the end of a path*/
-function lastName(path: string): string
-{
-	return path.slice(path.lastIndexOf('/') + 1);
-}
 
 
 /*tag and trigger-specific children of an event*/

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     05:19 PM, Tuesday, November 10, 2026
+ * Last Update:     08:21 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -285,6 +285,63 @@ export interface SystemMappings
 	rootCompositionPath: string | undefined;
 	swMappings: SwcToEcuMapping[];
 	dataMappings: DataToSignalMapping[];
+}
+
+
+/******************* ECU view (TPS_SystemTemplate chapter 14) *******************/
+
+/** One I-signal of a PDU, and the SWC data it carries on this ECU */
+export interface EcuViewSignal
+{
+	signalPath: string;
+	systemSignalPath: string | undefined;
+	startPosition: number | undefined;
+	length: number | undefined;
+	byteOrder: string | undefined;
+
+	/*"Component/Port/Data" on this ECU: who sends a sent signal, who reads a received one; derived = found through a
+	  connector from the sender's mapping, the receiver side an extract supplements [TPS_SYST_01050]*/
+	data: { name: string; derived: boolean }[];
+}
+
+
+export interface EcuViewPdu
+{
+	pduPath: string;
+	length: number | undefined;
+
+	/*where the PDU starts in its frame, in bits*/
+	startPosition: number | undefined;
+	signals: EcuViewSignal[];
+}
+
+
+/** A frame this ECU sends (OUT frame port) or receives (IN frame port) */
+export interface EcuViewFrame
+{
+	direction: 'sent' | 'received';
+	triggeringPath: string;
+	framePath: string;
+	channelPath: string;
+	baudrate: number | undefined;
+	identifier: number | undefined;
+	addressingMode: string | undefined;
+	canFd: boolean;
+	length: number | undefined;
+	pdus: EcuViewPdu[];
+}
+
+
+/** What one ECU runs, connects locally, sends and receives [TPS_SYST_01139] */
+export interface EcuView
+{
+	ecuPath: string;
+	systemPath: string;
+	components: { path: string; typePath: string | undefined }[];
+
+	/*"Component/Port" on both sides*/
+	internalConnectors: { path: string; provider: string; requester: string }[];
+	frames: EcuViewFrame[];
 }
 
 

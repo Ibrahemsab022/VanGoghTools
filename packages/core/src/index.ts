@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     05:19 PM, Tuesday, November 10, 2026
+ * Last Update:     08:24 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -38,7 +38,7 @@ export { author } from './model/author.js';
 export type { AccessRole, AuthorAction, AuthorContext, AuthorResult, EventTrigger, PortData } from './model/author.js';
 export { readEcucModuleValues, readImplementationDataTypes, readSenderReceiverInterfaces, readSwComponentTypes } from './model/views.js';
 export type {
-	ArModel, AssemblyConnector, CanChannel, CanCluster, CanFrame, CommPort, ComponentInSystemRef, ComponentPrototype, Composition, DataElement, DataToSignalMapping, EcuInstance, ISignal, ISignalIPdu, SystemDescription, Triggering, EcucContainerValue, EcucModuleValues, EcucParameterValue, EcucReferenceValue,
+	ArModel, AssemblyConnector, CanChannel, CanCluster, CanFrame, CommPort, ComponentInSystemRef, ComponentPrototype, Composition, DataElement, DataToSignalMapping, EcuInstance, EcuView, EcuViewFrame, EcuViewPdu, EcuViewSignal, ISignal, ISignalIPdu, SystemDescription, Triggering, EcucContainerValue, EcucModuleValues, EcucParameterValue, EcucReferenceValue,
 	ImplementationDataType, ModelEntry, ModelFile, ModelIssue, PortInstanceRef, PortPrototype, RteEvent, RunnableEntity, SenderReceiverInterface,
 	SwcInternalBehavior, SwcToEcuMapping, SwComponentType, SystemMappings, VariableAccess,
 } from './model/types.js';
@@ -48,6 +48,9 @@ export type {
 
 export { generateContract } from './generate/contract.js';
 export type { ContractResult, GeneratedFile } from './generate/contract.js';
+export { generateEcuView } from './generate/extract.js';
+export type { EcuViewResult } from './generate/extract.js';
+export { extractEcu } from './model/extract.js';
 
 
 /******************* Schema (download on demand, never shipped) *******************/

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           10-11-2026
- * Last Update:     05:19 PM, Tuesday, November 10, 2026
+ * Last Update:     08:25 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -18,7 +18,7 @@ import { readSystems } from './system.js';
 import type {
 	ArModel, ComponentInSystemRef, ComponentPrototype, Composition, DataToSignalMapping, ModelIssue, SwcToEcuMapping, SystemMappings,
 } from './types.js';
-import { childrenOf, childText, readSenderReceiverInterfaces, readSwComponentTypes, shortNameOf } from './views.js';
+import { childrenOf, childText, lastName, readSenderReceiverInterfaces, readSwComponentTypes, shortNameOf } from './views.js';
 
 
 /******************* Constants *******************/
@@ -356,11 +356,4 @@ function resolveComponent(model: ArModel, root: Root, ref: ComponentInSystemRef,
 	}
 
 	return proto;
-}
-
-
-/*the short name at the end of a path*/
-function lastName(path: string): string
-{
-	return path.slice(path.lastIndexOf('/') + 1);
 }

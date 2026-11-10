@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:29 PM, Saturday, November 7, 2026
+ * Last Update:     08:25 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -178,6 +178,13 @@ export function childrenOf(wrapper: XmlElement | undefined): XmlElement[]
 export function shortNameOf(element: XmlElement): string
 {
 	return childText(element, 'SHORT-NAME') ?? '';
+}
+
+
+/*the short name at the end of a path*/
+export function lastName(path: string): string
+{
+	return path.slice(path.lastIndexOf('/') + 1);
 }
 
 
