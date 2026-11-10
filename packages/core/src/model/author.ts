@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     08:25 PM, Tuesday, November 10, 2026
+ * Last Update:     09:03 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -109,8 +109,8 @@ const ACCESS_ROLES: Readonly<Record<AccessRole, { wrapper: string; prefix: strin
 	writes: { wrapper: 'DATA-WRITE-ACCESSS', prefix: 'Write_' },
 };
 
-/*our own skeleton for a new file, attributes one per line [TPS_ASR_00019]*/
-const SKELETON = [
+/** Our own skeleton for a new file, attributes one per line [TPS_ASR_00019] */
+export const SKELETON = [
 	'<?xml version="1.0" encoding="UTF-8"?>',
 	'<AUTOSAR',
 	`  xmlns="${AUTOSAR_NAMESPACE}"`,

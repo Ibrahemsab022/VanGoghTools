@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           10-11-2026
- * Last Update:     05:19 PM, Tuesday, November 10, 2026
+ * Last Update:     09:03 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -151,6 +151,25 @@ describe('checkMappings', () =>
 			...where(data, '<DATA-ELEMENT-IREF>', 1),
 			message: '"/Interfaces/Other_If/X" isn\'t a data element of "/Interfaces/Temp_If", the interface of port "/Swcs/Sensor/TempOut" [TPS_SystemTemplate Table B.3].',
 		}));
+	});
+
+
+	it('maps data of the root\'s own port through the root as context composition (ECU extract outer ports) [constr_5328, Table B.3]', () =>
+	{
+		/*the root composition gets its own P-port, and a mapping on it: no CONTEXT-COMPONENT-REF*/
+		const addPort = (text: string): string => text.replace('<SHORT-NAME>Top</SHORT-NAME>', '<SHORT-NAME>Top</SHORT-NAME>\n          <PORTS>\n            <P-PORT-PROTOTYPE>\n              <SHORT-NAME>Out</SHORT-NAME>\n              <PROVIDED-INTERFACE-TREF DEST="SENDER-RECEIVER-INTERFACE">/Interfaces/Temp_If</PROVIDED-INTERFACE-TREF>\n            </P-PORT-PROTOTYPE>\n          </PORTS>');
+		const outer = (port: string): string => extraDataMapping((block) => block
+			.replace(/\s*<CONTEXT-COMPONENT-REF DEST="SW-COMPONENT-PROTOTYPE">\/Comps\/Top\/Sensor<\/CONTEXT-COMPONENT-REF>/, '')
+			.replace('<CONTEXT-PORT-REF DEST="P-PORT-PROTOTYPE">/Swcs/Sensor/TempOut<', `<CONTEXT-PORT-REF DEST="P-PORT-PROTOTYPE">${port}<`));
+
+		expect(issuesOf(addPort(outer('/Comps/Top/Out')))).toEqual([]);
+
+		const wrong = outer('/Swcs/Sensor/TempOut');
+
+		expect(issuesOf(wrong)).toEqual([expect.objectContaining({
+			...where(wrong, '<DATA-ELEMENT-IREF>', 2),
+			message: '"/Swcs/Sensor/TempOut" isn\'t a port of "/Comps/Top", the type of component "/Sys/Car/Car_Root" [TPS_SystemTemplate Table B.3].',
+		})]);
 	});
 
 

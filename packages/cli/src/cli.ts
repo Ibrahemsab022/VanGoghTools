@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     08:24 PM, Tuesday, November 10, 2026
+ * Last Update:     09:03 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { dirname, join } from 'node:path';
 
-import { checkBehaviors, checkCompositions, checkMappings, checkReferences, checkSystem, generateContract, generateEcuView, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
+import { checkBehaviors, checkCompositions, checkMappings, checkReferences, checkSystem, generateContract, generateEcuExtract, generateEcuView, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
 import type { fetchSchema, ModelIssue, SchemaIndex, validateAgainstSchema } from '@vangoghtools/core';
 
 import { AUTHOR_USAGE, runAuthor } from './author.js';
@@ -57,7 +57,7 @@ export interface CliIo
 
 /******************* Constants *******************/
 
-const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE, 'vgt generate contract <folder> --out <dir>', 'vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt>']
+const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE, 'vgt generate contract <folder> --out <dir>', 'vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>']
 	.map((line, index) => ((index === 0) ? `Usage: ${line}` : `       ${line}`)).join('\n');
 
 
@@ -111,7 +111,7 @@ export async function run(args: readonly string[], io: CliIo): Promise<CliResult
 		return contract(args[2] ?? '', args[4] ?? '', io);
 	}
 
-	/*vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt>*/
+	/*vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>*/
 	if ((args[0] === 'extract') && (args.length === 6) && (args[2] === '--ecu') && (args[4] === '--out'))
 	{
 		return extract(args[1] ?? '', args[3] ?? '', args[5] ?? '', io);
@@ -304,18 +304,32 @@ function contract(folder: string, out: string, io: CliIo): CliResult
 
 
 /**************************************************************************************************************
- * 	Description:                This Function is used to write the view of one ECU: SWCs, local connectors, frames sent and received
+ * 	Description:                This Function is used to write one ECU's extract: the ECU_EXTRACT (.arxml) or the readable view (.txt)
  * 	Parameters:                 - folder: the project folder, every .arxml in it is loaded
- * 								- ecuPath: the ECU-INSTANCE, out: the report file (folders created if missing)
+ * 								- ecuPath: the ECU-INSTANCE, out: the file, its extension picks what's written
  * 								- io: file access
  * 	Returns:                    - CliResult: the written file, or why nothing was written (exit code 1)
  * 	Preconditions:              - None
- * 	Side effects:               Writes the report through io.writeFile, only when there's no issue at all
+ * 	Side effects:               Writes the file through io.writeFile, only when there's no issue at all
  * 	Post Conditions:            None
  * 	Synch/Asynch:               Synch.
  *************************************************************************************************************/
 function extract(folder: string, ecuPath: string, out: string, io: CliIo): CliResult
 {
+	const arxml = out.toLowerCase().endsWith('.arxml');
+
+	if (!arxml && !out.toLowerCase().endsWith('.txt'))
+	{
+		return { exitCode: 1, output: `error: ${out} has to end in .arxml (the ECU_EXTRACT, TPS_SystemTemplate chapter 14) or .txt (a readable view of the same content).` };
+	}
+
+	const xsdPath = arxml ? io.findSchema(io.schemaDir) : undefined;
+
+	if (arxml && (xsdPath === undefined))
+	{
+		return { exitCode: 1, output: 'error: the R22-11 schema isn\'t cached yet. Run "vgt schema fetch" first (once, about 9 MB from autosar.org). Writing ARXML needs it to put elements in the order AUTOSAR requires.' };
+	}
+
 	try
 	{
 		const inputs = io.listArxml(folder).map((path) => ({ name: path, text: io.readFile(path) }));
@@ -325,7 +339,9 @@ function extract(folder: string, ecuPath: string, out: string, io: CliIo): CliRe
 			return { exitCode: 1, output: `error: ${folder} has no .arxml files, there's no model to extract from.` };
 		}
 
-		const result = generateEcuView(inputs, ecuPath, VERSION);
+		const result = (xsdPath === undefined)
+			? generateEcuView(inputs, ecuPath, VERSION)
+			: generateEcuExtract(inputs, ecuPath, io.loadSchemaIndex(xsdPath), io.loadSubtypes(xsdPath), VERSION);
 
 		if (result.issues.length > 0)
 		{
@@ -335,7 +351,7 @@ function extract(folder: string, ecuPath: string, out: string, io: CliIo): CliRe
 		}
 
 		io.writeFile(out, result.text);
-		return { exitCode: 0, output: `Wrote the view of ${ecuPath} to ${out}` };
+		return { exitCode: 0, output: `Wrote the ${arxml ? 'ECU_EXTRACT' : 'view'} of ${ecuPath} to ${out}` };
 	}
 
 	catch (error)

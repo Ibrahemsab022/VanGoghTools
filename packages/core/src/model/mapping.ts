@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           10-11-2026
- * Last Update:     08:25 PM, Tuesday, November 10, 2026
+ * Last Update:     09:03 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -225,14 +225,18 @@ function checkDataMappings(model: ArModel, root: Root, dataMappings: readonly Da
 			continue;
 		}
 
-		/*exactly one context component = a component of the root; none would be the root's own port (ECU extract, S3)*/
-		if (ref.contextComponentPaths.length !== 1)
+		if (ref.contextComponentPaths.length > 1)
 		{
-			report(root.systemPath, ref.element, `Mapping data of ${(ref.contextComponentPaths.length === 0) ? 'the root composition\'s own ports' : 'a component inside a nested composition'} isn't supported yet. Map the data of a component of "${root.composition.path}", with one CONTEXT-COMPONENT-REF [TPS_SystemTemplate Table B.3].`);
+			report(root.systemPath, ref.element, `Mapping data of a component inside a nested composition isn't supported yet. Map the data of a component of "${root.composition.path}", with one CONTEXT-COMPONENT-REF [TPS_SystemTemplate Table B.3].`);
 			continue;
 		}
 
-		const proto = resolveComponent(model, root, ref, ref.contextComponentPaths[0], 'Table B.3', report);
+		/*one context component = a component of the root; none = a port of the root itself, the outer ports of an ECU
+		  extract [constr_5328]. Tables B.2-B.4 want the root as CONTEXT-COMPONENT-REF then, but the R22-11 schema only
+		  allows a SW-COMPONENT-PROTOTYPE as its DEST, so vgt writes the root as CONTEXT-COMPOSITION-REF instead*/
+		const proto = (ref.contextComponentPaths.length === 1)
+			? resolveComponent(model, root, ref, ref.contextComponentPaths[0], 'Table B.3', report)
+			: (contextIsRoot(model, root, ref, 'Table B.3', report) ? { path: root.prototypePath, typePath: root.composition.path } : undefined);
 		const port = (ref.portPath === undefined) ? undefined : ports.get(ref.portPath);
 
 		if ((proto === undefined) || (port === undefined) || (ref.dataPath === undefined) || (model.byPath.get(ref.dataPath) === undefined))
@@ -329,8 +333,8 @@ function checkCrossEcuData(model: ArModel, root: Root, ecus: ReadonlyMap<string,
 }
 
 
-/*[Table B.1, Table B.3] the context composition is this system's root, and the component one of the root composition's*/
-function resolveComponent(model: ArModel, root: Root, ref: ComponentInSystemRef, targetPath: string | undefined, table: string, report: Report): ComponentPrototype | undefined
+/*[Table B.1, Table B.3] the CONTEXT-COMPOSITION-REF is this system's root prototype; false (reported) when it isn't*/
+function contextIsRoot(model: ArModel, root: Root, ref: ComponentInSystemRef, table: string, report: Report): boolean
 {
 	const context = ref.contextCompositionPath;
 
@@ -340,6 +344,18 @@ function resolveComponent(model: ArModel, root: Root, ref: ComponentInSystemRef,
 		const written = (context === undefined) ? 'has no CONTEXT-COMPOSITION-REF' : `has "${context}" as CONTEXT-COMPOSITION-REF`;
 
 		report(root.systemPath, ref.element, `This instance reference ${written}. Inside a system, a component is found through the system's root, so it has to reference "${root.prototypePath}" [TPS_SystemTemplate ${table}].`);
+		return false;
+	}
+
+	return context === root.prototypePath;
+}
+
+
+/*[Table B.1, Table B.3] the context composition is this system's root, and the component one of the root composition's*/
+function resolveComponent(model: ArModel, root: Root, ref: ComponentInSystemRef, targetPath: string | undefined, table: string, report: Report): ComponentPrototype | undefined
+{
+	if (!contextIsRoot(model, root, ref, table, report))
+	{
 		return undefined;
 	}
 

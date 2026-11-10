@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     08:24 PM, Tuesday, November 10, 2026
+ * Last Update:     09:03 PM, Tuesday, November 10, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -48,6 +48,7 @@ export type {
 
 export { generateContract } from './generate/contract.js';
 export type { ContractResult, GeneratedFile } from './generate/contract.js';
+export { generateEcuExtract } from './generate/ecu-extract.js';
 export { generateEcuView } from './generate/extract.js';
 export type { EcuViewResult } from './generate/extract.js';
 export { extractEcu } from './model/extract.js';
