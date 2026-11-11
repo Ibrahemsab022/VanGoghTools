@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     05:19 PM, Tuesday, November 10, 2026
+ * Last Update:     08:22 PM, Wednesday, November 11, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -26,6 +26,7 @@ import { insertElement, removeElement } from '../../src/xml/edit.js';
 import { parseXml } from '../../src/xml/parse.js';
 import { childElements, findChild, serializeXml } from '../../src/xml/serialize.js';
 import type { XmlElement } from '../../src/xml/types.js';
+import { definitionFiles } from '../defs/helpers.js';
 import { at, fixture, where } from '../model/helpers.js';
 
 
@@ -60,6 +61,12 @@ describe.skipIf(xsdPath === undefined)('validateAgainstSchema - real R22-11 sche
 	it('accepts every model fixture (broken-refs is only semantically broken)', async () =>
 	{
 		expect(await validateAgainstSchema(MODEL_FIXTURES.map(fixture), SCHEMA)).toEqual([]);
+	});
+
+
+	it('accepts our own ECUC definitions (packages/core/defs/R22-11)', async () =>
+	{
+		expect(await validateAgainstSchema(definitionFiles(), SCHEMA)).toEqual([]);
 	});
 
 

@@ -1,0 +1,11 @@
+{
+	"release": "R22-11",
+	"baseUrl": "https://www.autosar.org/fileadmin/standards/R22-11/CP/",
+	"documents": [
+		{ "module": "Com", "file": "AUTOSAR_SWS_COM.pdf", "sha256": "68b62012f16d46cfe16709d27f6cfa0e1e3b0e1b32fe2f90542eb0be8d572bfd" },
+		{ "module": "PduR", "file": "AUTOSAR_SWS_PDURouter.pdf", "sha256": "1c945f24276defefaa5d1686811739e291324e59272a38b2b9b3361d23c6b284" },
+		{ "module": "CanIf", "file": "AUTOSAR_SWS_CANInterface.pdf", "sha256": "ceb3ec598693d81feab5da8f25daad8a96f0d0ed5ff4ec06e98d572952d5ffe4" },
+		{ "module": "Can", "file": "AUTOSAR_SWS_CANDriver.pdf", "sha256": "0ddbf531c1e04b049895378e02af1ac092cf962288bb20ce1a5cf52b2b277d31" },
+		{ "module": "EcuC", "file": "AUTOSAR_TPS_SystemTemplate.pdf", "sha256": "ccc52bd83d8d272613c6adc6f7628a1d056c93620dab2d8502631280783caa30", "pages": [1091, 1107] }
+	]
+}

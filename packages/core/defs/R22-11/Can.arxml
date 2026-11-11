@@ -1,0 +1,467 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- VanGoghTools' own ECUC definitions for the CAN driver (controllers, bit timing, hardware objects), based on AUTOSAR Classic R22-11 (SWS_CANDriver). Written from the SWS tables, not taken from AUTOSAR's parameter file; descriptions are our own. Each definition is preceded by the ID of the requirement it implements. The refinedModuleDef link to AUTOSAR's standardized definition [TPS_ECUC_06076] is added once that file can be imported (step C2). -->
+<!-- Not defined yet: CanCpuClockRef [ECUC_Can_00313] (mandatory, it points into the Mcu module, which has no definitions here yet). -->
+<AUTOSAR
+  xmlns="http://autosar.org/schema/r4.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00051.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>VanGoghTools</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>EcucDefs</SHORT-NAME>
+          <ELEMENTS>
+            <!-- [ECUC_Can_00489] -->
+            <ECUC-MODULE-DEF>
+              <SHORT-NAME>Can</SHORT-NAME>
+              <DESC>
+                <L-2 L="EN">The CAN driver: controllers and hardware objects of one CAN hardware unit.</L-2>
+              </DESC>
+              <CATEGORY>VENDOR_SPECIFIC_MODULE_DEFINITION</CATEGORY>
+              <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+              <CONTAINERS>
+                <!-- [ECUC_Can_00343] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>CanConfigSet</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">The controllers and hardware objects of this driver.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                  <SUB-CONTAINERS>
+                    <!-- [ECUC_Can_00354] -->
+                    <ECUC-PARAM-CONF-CONTAINER-DEF>
+                      <SHORT-NAME>CanController</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">One CAN controller.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                      <PARAMETERS>
+                        <!-- [ECUC_Can_00314] -->
+                        <ECUC-ENUMERATION-PARAM-DEF>
+                          <SHORT-NAME>CanBusoffProcessing</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether bus-off is handled in an interrupt or by polling in the main function.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <LITERALS>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>INTERRUPT</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>POLLING</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                          </LITERALS>
+                        </ECUC-ENUMERATION-PARAM-DEF>
+                        <!-- [ECUC_Can_00315] -->
+                        <ECUC-BOOLEAN-PARAM-DEF>
+                          <SHORT-NAME>CanControllerActivation</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether the driver uses this controller at all.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                        </ECUC-BOOLEAN-PARAM-DEF>
+                        <!-- [ECUC_Can_00382] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>CanControllerBaseAddress</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Address of the controller registers.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <MAX>4294967295</MAX>
+                          <MIN>0</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
+                        <!-- [ECUC_Can_00316] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>CanControllerId</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Number of the controller; it becomes a symbolic name for the APIs.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <SYMBOLIC-NAME-VALUE>true</SYMBOLIC-NAME-VALUE>
+                          <MAX>255</MAX>
+                          <MIN>0</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
+                        <!-- [ECUC_Can_00317] -->
+                        <ECUC-ENUMERATION-PARAM-DEF>
+                          <SHORT-NAME>CanRxProcessing</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether received frames are handled in an interrupt, by polling or both.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <LITERALS>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>INTERRUPT</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>MIXED</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>POLLING</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                          </LITERALS>
+                        </ECUC-ENUMERATION-PARAM-DEF>
+                        <!-- [ECUC_Can_00318] -->
+                        <ECUC-ENUMERATION-PARAM-DEF>
+                          <SHORT-NAME>CanTxProcessing</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether transmit confirmations are handled in an interrupt, by polling or both.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <LITERALS>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>INTERRUPT</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>MIXED</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>POLLING</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                          </LITERALS>
+                        </ECUC-ENUMERATION-PARAM-DEF>
+                        <!-- [ECUC_Can_00319] -->
+                        <ECUC-ENUMERATION-PARAM-DEF>
+                          <SHORT-NAME>CanWakeupProcessing</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether a wake-up is detected in an interrupt or by polling.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <LITERALS>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>INTERRUPT</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>POLLING</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                          </LITERALS>
+                        </ECUC-ENUMERATION-PARAM-DEF>
+                        <!-- [ECUC_Can_00330] -->
+                        <ECUC-BOOLEAN-PARAM-DEF>
+                          <SHORT-NAME>CanWakeupSupport</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether the controller can wake the ECU up.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                        </ECUC-BOOLEAN-PARAM-DEF>
+                      </PARAMETERS>
+                      <REFERENCES>
+                        <!-- [ECUC_Can_00435] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>CanControllerDefaultBaudrate</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The bit timing the controller starts with.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/Can/CanConfigSet/CanController/CanControllerBaudrateConfig</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                      </REFERENCES>
+                      <SUB-CONTAINERS>
+                        <!-- [ECUC_Can_00387] -->
+                        <ECUC-PARAM-CONF-CONTAINER-DEF>
+                          <SHORT-NAME>CanControllerBaudrateConfig</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">One bit timing setting of the controller.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                          <PARAMETERS>
+                            <!-- [ECUC_Can_00005] -->
+                            <ECUC-FLOAT-PARAM-DEF>
+                              <SHORT-NAME>CanControllerBaudRate</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">Baud rate in kbit/s.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <MAX>2000</MAX>
+                              <MIN>0</MIN>
+                            </ECUC-FLOAT-PARAM-DEF>
+                            <!-- [ECUC_Can_00471] -->
+                            <ECUC-INTEGER-PARAM-DEF>
+                              <SHORT-NAME>CanControllerBaudRateConfigID</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">Number of this setting, used to switch baud rates at run time.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <DEFAULT-VALUE>0</DEFAULT-VALUE>
+                              <MAX>65535</MAX>
+                              <MIN>0</MIN>
+                            </ECUC-INTEGER-PARAM-DEF>
+                            <!-- [ECUC_Can_00073] -->
+                            <ECUC-INTEGER-PARAM-DEF>
+                              <SHORT-NAME>CanControllerPropSeg</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">Propagation segment in time quanta.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <MAX>384</MAX>
+                              <MIN>0</MIN>
+                            </ECUC-INTEGER-PARAM-DEF>
+                            <!-- [ECUC_Can_00074] -->
+                            <ECUC-INTEGER-PARAM-DEF>
+                              <SHORT-NAME>CanControllerSeg1</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">Phase segment 1 in time quanta.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <MAX>255</MAX>
+                              <MIN>0</MIN>
+                            </ECUC-INTEGER-PARAM-DEF>
+                            <!-- [ECUC_Can_00075] -->
+                            <ECUC-INTEGER-PARAM-DEF>
+                              <SHORT-NAME>CanControllerSeg2</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">Phase segment 2 in time quanta.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <MAX>255</MAX>
+                              <MIN>0</MIN>
+                            </ECUC-INTEGER-PARAM-DEF>
+                            <!-- [ECUC_Can_00383] -->
+                            <ECUC-INTEGER-PARAM-DEF>
+                              <SHORT-NAME>CanControllerSyncJumpWidth</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">Synchronization jump width in time quanta.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <MAX>255</MAX>
+                              <MIN>0</MIN>
+                            </ECUC-INTEGER-PARAM-DEF>
+                          </PARAMETERS>
+                        </ECUC-PARAM-CONF-CONTAINER-DEF>
+                      </SUB-CONTAINERS>
+                    </ECUC-PARAM-CONF-CONTAINER-DEF>
+                    <!-- [ECUC_Can_00324] -->
+                    <ECUC-PARAM-CONF-CONTAINER-DEF>
+                      <SHORT-NAME>CanHardwareObject</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">One hardware object (mailbox) that sends or receives frames.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                      <PARAMETERS>
+                        <!-- [ECUC_Can_00323] -->
+                        <ECUC-ENUMERATION-PARAM-DEF>
+                          <SHORT-NAME>CanHandleType</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">FULL: the object handles one CAN ID, BASIC: several.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <LITERALS>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>BASIC</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>FULL</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                          </LITERALS>
+                        </ECUC-ENUMERATION-PARAM-DEF>
+                        <!-- [ECUC_Can_00467] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>CanHwObjectCount</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">How many hardware buffers this object uses.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DEFAULT-VALUE>1</DEFAULT-VALUE>
+                          <MAX>65535</MAX>
+                          <MIN>1</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
+                        <!-- [ECUC_Can_00065] -->
+                        <ECUC-ENUMERATION-PARAM-DEF>
+                          <SHORT-NAME>CanIdType</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether the object uses 11 bit, 29 bit or both kinds of CAN IDs.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <LITERALS>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>EXTENDED</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>MIXED</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>STANDARD</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                          </LITERALS>
+                        </ECUC-ENUMERATION-PARAM-DEF>
+                        <!-- [ECUC_Can_00326] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>CanObjectId</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Number of the hardware object; it becomes the HTH or HRH handle.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <SYMBOLIC-NAME-VALUE>true</SYMBOLIC-NAME-VALUE>
+                          <MAX>65535</MAX>
+                          <MIN>0</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
+                        <!-- [ECUC_Can_00327] -->
+                        <ECUC-ENUMERATION-PARAM-DEF>
+                          <SHORT-NAME>CanObjectType</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether the object receives or transmits.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <LITERALS>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>RECEIVE</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>TRANSMIT</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                          </LITERALS>
+                        </ECUC-ENUMERATION-PARAM-DEF>
+                      </PARAMETERS>
+                      <REFERENCES>
+                        <!-- [ECUC_Can_00322] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>CanControllerRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The controller this hardware object belongs to.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/Can/CanConfigSet/CanController</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                      </REFERENCES>
+                    </ECUC-PARAM-CONF-CONTAINER-DEF>
+                  </SUB-CONTAINERS>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+                <!-- [ECUC_Can_00497] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>CanGeneral</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">Settings for the whole driver.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                  <PARAMETERS>
+                    <!-- [ECUC_Can_00064] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanDevErrorDetect</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether development errors are reported to Det.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_Can_00496] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanEnableSecurityEventReporting</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether security events are reported.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_Can_00498] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanGlobalTimeSupport</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the driver supports global time stamps.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_Can_00320] -->
+                    <ECUC-INTEGER-PARAM-DEF>
+                      <SHORT-NAME>CanIndex</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Number of this driver when there is more than one.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <MAX>255</MAX>
+                      <MIN>0</MIN>
+                    </ECUC-INTEGER-PARAM-DEF>
+                    <!-- [ECUC_Can_00376] -->
+                    <ECUC-FLOAT-PARAM-DEF>
+                      <SHORT-NAME>CanMainFunctionModePeriod</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Period of the mode main function in seconds.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <MAX>INF</MAX>
+                      <MIN INTERVAL-TYPE="OPEN">0</MIN>
+                    </ECUC-FLOAT-PARAM-DEF>
+                    <!-- [ECUC_Can_00095] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanMultiplexedTransmission</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether several hardware buffers may serve one transmit object.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_Can_00113] -->
+                    <ECUC-FLOAT-PARAM-DEF>
+                      <SHORT-NAME>CanTimeoutDuration</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Longest time in seconds the driver waits for the hardware.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <MAX>65.535</MAX>
+                      <MIN>0.000001</MIN>
+                    </ECUC-FLOAT-PARAM-DEF>
+                    <!-- [ECUC_Can_00106] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanVersionInfoApi</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether Can_GetVersionInfo exists.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                  </PARAMETERS>
+                  <REFERENCES>
+                    <!-- [ECUC_Can_00430] -->
+                    <ECUC-REFERENCE-DEF>
+                      <SHORT-NAME>CanSupportTTCANRef</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Points at the CanIf setting that says whether time-triggered CAN is used.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/CanIf/CanIfPrivateCfg</DESTINATION-REF>
+                    </ECUC-REFERENCE-DEF>
+                  </REFERENCES>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+              </CONTAINERS>
+            </ECUC-MODULE-DEF>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

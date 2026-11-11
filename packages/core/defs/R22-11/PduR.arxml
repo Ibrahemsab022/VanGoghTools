@@ -1,0 +1,380 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- VanGoghTools' own ECUC definitions for the PDU router (routing paths between Com and CanIf), based on AUTOSAR Classic R22-11 (SWS_PDURouter). Written from the SWS tables, not taken from AUTOSAR's parameter file; descriptions are our own. Each definition is preceded by the ID of the requirement it implements. The refinedModuleDef link to AUTOSAR's standardized definition [TPS_ECUC_06076] is added once that file can be imported (step C2). -->
+<AUTOSAR
+  xmlns="http://autosar.org/schema/r4.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00051.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>VanGoghTools</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>EcucDefs</SHORT-NAME>
+          <ELEMENTS>
+            <!-- [ECUC_PduR_00293] -->
+            <ECUC-MODULE-DEF>
+              <SHORT-NAME>PduR</SHORT-NAME>
+              <DESC>
+                <L-2 L="EN">The PDU router: forwards Pdus between upper modules (Com) and lower ones (CanIf).</L-2>
+              </DESC>
+              <CATEGORY>VENDOR_SPECIFIC_MODULE_DEFINITION</CATEGORY>
+              <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+              <CONTAINERS>
+                <!-- [ECUC_PduR_00295] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>PduRBswModules</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">One module the router talks to, and which of its APIs it uses.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                  <PARAMETERS>
+                    <!-- [ECUC_PduR_00340] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRCancelReceive</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module offers CancelReceive.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00297] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRCancelTransmit</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module offers CancelTransmit.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00298] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRCommunicationInterface</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module is an interface module (like CanIf).</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00360] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRCopyRxData</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module offers CopyRxData.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00362] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRCopyTxData</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module offers CopyTxData.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00307] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRLowerModule</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module sits below the router.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00332] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRRetransmission</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module may ask for data again.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00358] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRRxIndication</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module offers RxIndication.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00359] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRStartOfReception</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module offers StartOfReception.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00364] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRTpRxIndication</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module offers TpRxIndication.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00361] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRTpTransmit</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module offers transmission over TP.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00363] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRTpTxConfirmation</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module offers TpTxConfirmation.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00357] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRTransmit</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module offers Transmit.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00312] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRTransportProtocol</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module is a transport protocol module.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00313] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRTriggertransmit</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module offers TriggerTransmit.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00314] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRTxConfirmation</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module offers TxConfirmation.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00338] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRUpperModule</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the module sits above the router.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                  </PARAMETERS>
+                  <REFERENCES>
+                    <!-- [ECUC_PduR_00294] -->
+                    <ECUC-FOREIGN-REFERENCE-DEF>
+                      <SHORT-NAME>PduRBswModuleRef</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">The configuration of that module.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DESTINATION-TYPE>ECUC-MODULE-CONFIGURATION-VALUES</DESTINATION-TYPE>
+                    </ECUC-FOREIGN-REFERENCE-DEF>
+                  </REFERENCES>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+                <!-- [ECUC_PduR_00305] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>PduRGeneral</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">Settings for the whole router.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                  <PARAMETERS>
+                    <!-- [ECUC_PduR_00302] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRDevErrorDetect</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether development errors are reported to Det.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00316] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRVersionInfoApi</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether PduR_GetVersionInfo exists.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_PduR_00317] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>PduRZeroCostOperation</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the router is left out and modules call each other directly.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                  </PARAMETERS>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+                <!-- [ECUC_PduR_00310] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>PduRRoutingPaths</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">All routing paths of one configuration.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                  <PARAMETERS>
+                    <!-- [ECUC_PduR_00327] -->
+                    <ECUC-INTEGER-PARAM-DEF>
+                      <SHORT-NAME>PduRConfigurationId</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Number of this configuration.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <MAX>65535</MAX>
+                      <MIN>0</MIN>
+                    </ECUC-INTEGER-PARAM-DEF>
+                  </PARAMETERS>
+                  <SUB-CONTAINERS>
+                    <!-- [ECUC_PduR_00249] -->
+                    <ECUC-PARAM-CONF-CONTAINER-DEF>
+                      <SHORT-NAME>PduRDestPdu</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Where a routed Pdu goes.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                      <PARAMETERS>
+                        <!-- [ECUC_PduR_00339] -->
+                        <ECUC-BOOLEAN-PARAM-DEF>
+                          <SHORT-NAME>PduRTransmissionConfirmation</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether the destination module sends a transmit confirmation.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                        </ECUC-BOOLEAN-PARAM-DEF>
+                      </PARAMETERS>
+                      <REFERENCES>
+                        <!-- [ECUC_PduR_00291] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>PduRDestPduRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The global Pdu at the destination.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/EcuC/EcucConfigSet/EcucPduCollection/Pdu</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                      </REFERENCES>
+                    </ECUC-PARAM-CONF-CONTAINER-DEF>
+                    <!-- [ECUC_PduR_00248] -->
+                    <ECUC-PARAM-CONF-CONTAINER-DEF>
+                      <SHORT-NAME>PduRRoutingPath</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">One route from a source Pdu to a destination Pdu.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                      <REFERENCES>
+                        <!-- [ECUC_PduR_00354] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>PduRDestPduRRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Where it goes.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/PduR/PduRRoutingPaths/PduRDestPdu</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                        <!-- [ECUC_PduR_00353] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>PduRSrcPduRRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Where it comes from.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/PduR/PduRRoutingPaths/PduRSrcPdu</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                      </REFERENCES>
+                    </ECUC-PARAM-CONF-CONTAINER-DEF>
+                    <!-- [ECUC_PduR_00288] -->
+                    <ECUC-PARAM-CONF-CONTAINER-DEF>
+                      <SHORT-NAME>PduRSrcPdu</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Where a routed Pdu comes from.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                      <PARAMETERS>
+                        <!-- [ECUC_PduR_00311] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>PduRSourcePduHandleId</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Handle the source module uses when it calls the router.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <SYMBOLIC-NAME-VALUE>true</SYMBOLIC-NAME-VALUE>
+                          <MAX>65535</MAX>
+                          <MIN>0</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
+                        <!-- [ECUC_PduR_00351] -->
+                        <ECUC-BOOLEAN-PARAM-DEF>
+                          <SHORT-NAME>PduRSrcPduUpTxConf</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether the upper module gets a transmit confirmation.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DEFAULT-VALUE>true</DEFAULT-VALUE>
+                        </ECUC-BOOLEAN-PARAM-DEF>
+                      </PARAMETERS>
+                      <REFERENCES>
+                        <!-- [ECUC_PduR_00318] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>PduRSrcPduRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The global Pdu at the source.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/EcuC/EcucConfigSet/EcucPduCollection/Pdu</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                      </REFERENCES>
+                    </ECUC-PARAM-CONF-CONTAINER-DEF>
+                  </SUB-CONTAINERS>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+              </CONTAINERS>
+            </ECUC-MODULE-DEF>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

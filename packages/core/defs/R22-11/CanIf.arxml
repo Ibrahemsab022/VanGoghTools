@@ -1,0 +1,787 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- VanGoghTools' own ECUC definitions for the CAN interface (Pdus to CAN frames, transmit/receive handles), based on AUTOSAR Classic R22-11 (SWS_CANInterface). Written from the SWS tables, not taken from AUTOSAR's parameter file; descriptions are our own. Each definition is preceded by the ID of the requirement it implements. The refinedModuleDef link to AUTOSAR's standardized definition [TPS_ECUC_06076] is added once that file can be imported (step C2). -->
+<!-- CanIfHthIdSymRef and CanIfHrhIdSymRef are choice symbolic name references in the SWS; the R22-11 schema writes them as ECUC-CHOICE-REFERENCE-DEF. -->
+<AUTOSAR
+  xmlns="http://autosar.org/schema/r4.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00051.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>VanGoghTools</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>EcucDefs</SHORT-NAME>
+          <ELEMENTS>
+            <!-- [ECUC_CanIf_00244] -->
+            <ECUC-MODULE-DEF>
+              <SHORT-NAME>CanIf</SHORT-NAME>
+              <DESC>
+                <L-2 L="EN">The CAN interface: maps Pdus to CAN frames and hardware objects, between the upper layers and the CAN drivers.</L-2>
+              </DESC>
+              <CATEGORY>VENDOR_SPECIFIC_MODULE_DEFINITION</CATEGORY>
+              <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+              <CONTAINERS>
+                <!-- [ECUC_CanIf_00253] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>CanIfCtrlDrvCfg</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">One CAN driver CanIf works with.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                  <REFERENCES>
+                    <!-- [ECUC_CanIf_00642] -->
+                    <ECUC-REFERENCE-DEF>
+                      <SHORT-NAME>CanIfCtrlDrvInitHohConfigRef</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">The hardware object setup used with this driver.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/CanIf/CanIfInitCfg/CanIfInitHohCfg</DESTINATION-REF>
+                    </ECUC-REFERENCE-DEF>
+                    <!-- [ECUC_CanIf_00638] -->
+                    <ECUC-REFERENCE-DEF>
+                      <SHORT-NAME>CanIfCtrlDrvNameRef</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">The CAN driver itself.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/Can/CanGeneral</DESTINATION-REF>
+                    </ECUC-REFERENCE-DEF>
+                  </REFERENCES>
+                  <SUB-CONTAINERS>
+                    <!-- [ECUC_CanIf_00546] -->
+                    <ECUC-PARAM-CONF-CONTAINER-DEF>
+                      <SHORT-NAME>CanIfCtrlCfg</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">One controller of that driver as CanIf sees it.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                      <PARAMETERS>
+                        <!-- [ECUC_CanIf_00647] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>CanIfCtrlId</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Number of the controller in CanIf APIs.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <SYMBOLIC-NAME-VALUE>true</SYMBOLIC-NAME-VALUE>
+                          <MAX>255</MAX>
+                          <MIN>0</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
+                        <!-- [ECUC_CanIf_00637] -->
+                        <ECUC-BOOLEAN-PARAM-DEF>
+                          <SHORT-NAME>CanIfCtrlWakeupSupport</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether this controller can report a wake-up.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                        </ECUC-BOOLEAN-PARAM-DEF>
+                      </PARAMETERS>
+                      <REFERENCES>
+                        <!-- [ECUC_CanIf_00636] -->
+                        <ECUC-SYMBOLIC-NAME-REFERENCE-DEF>
+                          <SHORT-NAME>CanIfCtrlCanCtrlRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The driver controller behind it.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/Can/CanConfigSet/CanController</DESTINATION-REF>
+                        </ECUC-SYMBOLIC-NAME-REFERENCE-DEF>
+                      </REFERENCES>
+                    </ECUC-PARAM-CONF-CONTAINER-DEF>
+                  </SUB-CONTAINERS>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+                <!-- [ECUC_CanIf_00250] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>CanIfDispatchCfg</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">Which upper module gets the controller notifications.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                  <PARAMETERS>
+                    <!-- [ECUC_CanIf_00547] -->
+                    <ECUC-ENUMERATION-PARAM-DEF>
+                      <SHORT-NAME>CanIfDispatchUserCtrlBusOffUL</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Who is told about a bus-off.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <LITERALS>
+                        <ECUC-ENUMERATION-LITERAL-DEF>
+                          <SHORT-NAME>CAN_SM</SHORT-NAME>
+                        </ECUC-ENUMERATION-LITERAL-DEF>
+                        <ECUC-ENUMERATION-LITERAL-DEF>
+                          <SHORT-NAME>CDD</SHORT-NAME>
+                        </ECUC-ENUMERATION-LITERAL-DEF>
+                      </LITERALS>
+                    </ECUC-ENUMERATION-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00684] -->
+                    <ECUC-ENUMERATION-PARAM-DEF>
+                      <SHORT-NAME>CanIfDispatchUserCtrlModeIndicationUL</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Who is told when a controller changes mode.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <LITERALS>
+                        <ECUC-ENUMERATION-LITERAL-DEF>
+                          <SHORT-NAME>CAN_SM</SHORT-NAME>
+                        </ECUC-ENUMERATION-LITERAL-DEF>
+                        <ECUC-ENUMERATION-LITERAL-DEF>
+                          <SHORT-NAME>CDD</SHORT-NAME>
+                        </ECUC-ENUMERATION-LITERAL-DEF>
+                      </LITERALS>
+                    </ECUC-ENUMERATION-PARAM-DEF>
+                  </PARAMETERS>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+                <!-- [ECUC_CanIf_00247] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>CanIfInitCfg</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">The post-build part: Pdus, buffers and hardware object setup.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                  <PARAMETERS>
+                    <!-- [ECUC_CanIf_00623] -->
+                    <ECUC-STRING-PARAM-DEF>
+                      <SHORT-NAME>CanIfInitCfgSet</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Name of this configuration set.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <ECUC-STRING-PARAM-DEF-VARIANTS>
+                        <ECUC-STRING-PARAM-DEF-CONDITIONAL>
+                          <MAX-LENGTH>32</MAX-LENGTH>
+                          <MIN-LENGTH>1</MIN-LENGTH>
+                        </ECUC-STRING-PARAM-DEF-CONDITIONAL>
+                      </ECUC-STRING-PARAM-DEF-VARIANTS>
+                    </ECUC-STRING-PARAM-DEF>
+                  </PARAMETERS>
+                  <SUB-CONTAINERS>
+                    <!-- [ECUC_CanIf_00832] -->
+                    <ECUC-PARAM-CONF-CONTAINER-DEF>
+                      <SHORT-NAME>CanIfBufferCfg</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">A transmit buffer shared by Pdus of one or more HTHs.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                      <PARAMETERS>
+                        <!-- [ECUC_CanIf_00834] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>CanIfBufferSize</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">How many Pdus the buffer holds, 0 means none.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DEFAULT-VALUE>0</DEFAULT-VALUE>
+                          <MAX>255</MAX>
+                          <MIN>0</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
+                      </PARAMETERS>
+                      <REFERENCES>
+                        <!-- [ECUC_CanIf_00833] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>CanIfBufferHthRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The transmit handle the buffer serves.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/CanIf/CanIfInitCfg/CanIfInitHohCfg/CanIfHthCfg</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                      </REFERENCES>
+                    </ECUC-PARAM-CONF-CONTAINER-DEF>
+                    <!-- [ECUC_CanIf_00257] -->
+                    <ECUC-PARAM-CONF-CONTAINER-DEF>
+                      <SHORT-NAME>CanIfInitHohCfg</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">The transmit and receive handles of one driver setup.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                      <SUB-CONTAINERS>
+                        <!-- [ECUC_CanIf_00259] -->
+                        <ECUC-PARAM-CONF-CONTAINER-DEF>
+                          <SHORT-NAME>CanIfHrhCfg</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">One receive handle (HRH).</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                          <PARAMETERS>
+                            <!-- [ECUC_CanIf_00632] -->
+                            <ECUC-BOOLEAN-PARAM-DEF>
+                              <SHORT-NAME>CanIfHrhSoftwareFilter</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">Whether CanIf filters the IDs received on this handle in software.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <DEFAULT-VALUE>true</DEFAULT-VALUE>
+                            </ECUC-BOOLEAN-PARAM-DEF>
+                          </PARAMETERS>
+                          <REFERENCES>
+                            <!-- [ECUC_CanIf_00631] -->
+                            <ECUC-REFERENCE-DEF>
+                              <SHORT-NAME>CanIfHrhCanCtrlIdRef</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">The controller the handle belongs to.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/CanIf/CanIfCtrlDrvCfg/CanIfCtrlCfg</DESTINATION-REF>
+                            </ECUC-REFERENCE-DEF>
+                            <!-- [ECUC_CanIf_00634] -->
+                            <ECUC-CHOICE-REFERENCE-DEF>
+                              <SHORT-NAME>CanIfHrhIdSymRef</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">The driver hardware object behind the handle.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <DESTINATION-REFS>
+                                <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/Can/CanConfigSet/CanHardwareObject</DESTINATION-REF>
+                              </DESTINATION-REFS>
+                            </ECUC-CHOICE-REFERENCE-DEF>
+                          </REFERENCES>
+                        </ECUC-PARAM-CONF-CONTAINER-DEF>
+                        <!-- [ECUC_CanIf_00258] -->
+                        <ECUC-PARAM-CONF-CONTAINER-DEF>
+                          <SHORT-NAME>CanIfHthCfg</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">One transmit handle (HTH).</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                          <REFERENCES>
+                            <!-- [ECUC_CanIf_00625] -->
+                            <ECUC-REFERENCE-DEF>
+                              <SHORT-NAME>CanIfHthCanCtrlIdRef</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">The controller the handle belongs to.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/CanIf/CanIfCtrlDrvCfg/CanIfCtrlCfg</DESTINATION-REF>
+                            </ECUC-REFERENCE-DEF>
+                            <!-- [ECUC_CanIf_00627] -->
+                            <ECUC-CHOICE-REFERENCE-DEF>
+                              <SHORT-NAME>CanIfHthIdSymRef</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">The driver hardware object behind the handle.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <DESTINATION-REFS>
+                                <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/Can/CanConfigSet/CanHardwareObject</DESTINATION-REF>
+                              </DESTINATION-REFS>
+                            </ECUC-CHOICE-REFERENCE-DEF>
+                          </REFERENCES>
+                        </ECUC-PARAM-CONF-CONTAINER-DEF>
+                      </SUB-CONTAINERS>
+                    </ECUC-PARAM-CONF-CONTAINER-DEF>
+                    <!-- [ECUC_CanIf_00249] -->
+                    <ECUC-PARAM-CONF-CONTAINER-DEF>
+                      <SHORT-NAME>CanIfRxPduCfg</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">One Pdu CanIf receives.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                      <PARAMETERS>
+                        <!-- [ECUC_CanIf_00598] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>CanIfRxPduCanId</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">CAN ID of the received frame.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <MAX>536870911</MAX>
+                          <MIN>0</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
+                        <!-- [ECUC_CanIf_00596] -->
+                        <ECUC-ENUMERATION-PARAM-DEF>
+                          <SHORT-NAME>CanIfRxPduCanIdType</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Kind of identifier (11 or 29 bit) and whether CAN FD frames are accepted.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <LITERALS>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>EXTENDED_CAN</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>EXTENDED_FD_CAN</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>EXTENDED_NO_FD_CAN</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>STANDARD_CAN</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>STANDARD_FD_CAN</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>STANDARD_NO_FD_CAN</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                          </LITERALS>
+                        </ECUC-ENUMERATION-PARAM-DEF>
+                        <!-- [ECUC_CanIf_00599] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>CanIfRxPduDataLength</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Expected data length in bytes.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <MAX>2048</MAX>
+                          <MIN>0</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
+                        <!-- [ECUC_CanIf_00846] -->
+                        <ECUC-BOOLEAN-PARAM-DEF>
+                          <SHORT-NAME>CanIfRxPduDataLengthCheck</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether a frame shorter than expected is dropped.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DEFAULT-VALUE>true</DEFAULT-VALUE>
+                        </ECUC-BOOLEAN-PARAM-DEF>
+                        <!-- [ECUC_CanIf_00597] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>CanIfRxPduId</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Handle of the Pdu in CanIf APIs.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <SYMBOLIC-NAME-VALUE>true</SYMBOLIC-NAME-VALUE>
+                          <MAX>4294967295</MAX>
+                          <MIN>0</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
+                        <!-- [ECUC_CanIf_00600] -->
+                        <ECUC-BOOLEAN-PARAM-DEF>
+                          <SHORT-NAME>CanIfRxPduReadData</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether the data can be read with CanIf_ReadRxPduData.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                        </ECUC-BOOLEAN-PARAM-DEF>
+                        <!-- [ECUC_CanIf_00595] -->
+                        <ECUC-BOOLEAN-PARAM-DEF>
+                          <SHORT-NAME>CanIfRxPduReadNotifyStatus</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether the reception status can be read.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                        </ECUC-BOOLEAN-PARAM-DEF>
+                      </PARAMETERS>
+                      <REFERENCES>
+                        <!-- [ECUC_CanIf_00602] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>CanIfRxPduHrhIdRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The receive handle the frame arrives on.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/CanIf/CanIfInitCfg/CanIfInitHohCfg/CanIfHrhCfg</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                        <!-- [ECUC_CanIf_00601] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>CanIfRxPduRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The global Pdu this is.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/EcuC/EcucConfigSet/EcucPduCollection/Pdu</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                      </REFERENCES>
+                    </ECUC-PARAM-CONF-CONTAINER-DEF>
+                    <!-- [ECUC_CanIf_00248] -->
+                    <ECUC-PARAM-CONF-CONTAINER-DEF>
+                      <SHORT-NAME>CanIfTxPduCfg</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">One Pdu CanIf transmits.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                      <PARAMETERS>
+                        <!-- [ECUC_CanIf_00592] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>CanIfTxPduCanId</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">CAN ID of the transmitted frame.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <MAX>536870911</MAX>
+                          <MIN>0</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
+                        <!-- [ECUC_CanIf_00591] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>CanIfTxPduId</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Handle of the Pdu in CanIf APIs.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <SYMBOLIC-NAME-VALUE>true</SYMBOLIC-NAME-VALUE>
+                          <MAX>4294967295</MAX>
+                          <MIN>0</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
+                        <!-- [ECUC_CanIf_00589] -->
+                        <ECUC-BOOLEAN-PARAM-DEF>
+                          <SHORT-NAME>CanIfTxPduReadNotifyStatus</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether the transmit status can be read.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                        </ECUC-BOOLEAN-PARAM-DEF>
+                        <!-- [ECUC_CanIf_00845] -->
+                        <ECUC-BOOLEAN-PARAM-DEF>
+                          <SHORT-NAME>CanIfTxPduTruncation</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether a Pdu longer than the frame is cut instead of rejected.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DEFAULT-VALUE>true</DEFAULT-VALUE>
+                        </ECUC-BOOLEAN-PARAM-DEF>
+                        <!-- [ECUC_CanIf_00593] -->
+                        <ECUC-ENUMERATION-PARAM-DEF>
+                          <SHORT-NAME>CanIfTxPduType</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Whether the CAN ID is fixed at build time or set at run time.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <LITERALS>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>DYNAMIC</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>STATIC</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                          </LITERALS>
+                        </ECUC-ENUMERATION-PARAM-DEF>
+                      </PARAMETERS>
+                      <REFERENCES>
+                        <!-- [ECUC_CanIf_00831] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>CanIfTxPduBufferRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The buffer (and through it the HTH) the Pdu is sent with.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/CanIf/CanIfInitCfg/CanIfBufferCfg</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                        <!-- [ECUC_CanIf_00603] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>CanIfTxPduRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The global Pdu this is.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/EcuC/EcucConfigSet/EcucPduCollection/Pdu</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                      </REFERENCES>
+                    </ECUC-PARAM-CONF-CONTAINER-DEF>
+                  </SUB-CONTAINERS>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+                <!-- [ECUC_CanIf_00245] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>CanIfPrivateCfg</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">Settings only CanIf itself uses.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                  <PARAMETERS>
+                    <!-- [ECUC_CanIf_00827] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfFixedBuffer</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether buffered Pdus always use the full frame length.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00617] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfPrivateDataLengthCheck</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether received data lengths are checked at all.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>true</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00619] -->
+                    <ECUC-ENUMERATION-PARAM-DEF>
+                      <SHORT-NAME>CanIfPrivateSoftwareFilterType</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Search method of the software ID filter.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <LITERALS>
+                        <ECUC-ENUMERATION-LITERAL-DEF>
+                          <SHORT-NAME>BINARY</SHORT-NAME>
+                        </ECUC-ENUMERATION-LITERAL-DEF>
+                        <ECUC-ENUMERATION-LITERAL-DEF>
+                          <SHORT-NAME>INDEX</SHORT-NAME>
+                        </ECUC-ENUMERATION-LITERAL-DEF>
+                        <ECUC-ENUMERATION-LITERAL-DEF>
+                          <SHORT-NAME>LINEAR</SHORT-NAME>
+                        </ECUC-ENUMERATION-LITERAL-DEF>
+                        <ECUC-ENUMERATION-LITERAL-DEF>
+                          <SHORT-NAME>TABLE</SHORT-NAME>
+                        </ECUC-ENUMERATION-LITERAL-DEF>
+                      </LITERALS>
+                    </ECUC-ENUMERATION-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00675] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfSupportTTCAN</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether time-triggered CAN is used.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                  </PARAMETERS>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+                <!-- [ECUC_CanIf_00246] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>CanIfPublicCfg</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">Settings that change the CanIf API.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                  <PARAMETERS>
+                    <!-- [ECUC_CanIf_00847] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfBusMirroringSupport</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether bus mirroring is supported.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00614] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfDevErrorDetect</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether development errors are reported to Det.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00848] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfEnableSecurityEventReporting</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether security events are reported.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00854] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfGlobalTimeSupport</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether global time stamps are supported.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00742] -->
+                    <ECUC-ENUMERATION-PARAM-DEF>
+                      <SHORT-NAME>CanIfPublicHandleTypeEnum</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">C type used for hardware object handles.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <LITERALS>
+                        <ECUC-ENUMERATION-LITERAL-DEF>
+                          <SHORT-NAME>UINT16</SHORT-NAME>
+                        </ECUC-ENUMERATION-LITERAL-DEF>
+                        <ECUC-ENUMERATION-LITERAL-DEF>
+                          <SHORT-NAME>UINT8</SHORT-NAME>
+                        </ECUC-ENUMERATION-LITERAL-DEF>
+                      </LITERALS>
+                    </ECUC-ENUMERATION-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00612] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfPublicMultipleDrvSupport</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether CanIf works with more than one CAN driver.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>true</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00772] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfPublicPnSupport</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether partial networking is supported.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00607] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfPublicReadRxPduDataApi</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether CanIf_ReadRxPduData exists.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00608] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfPublicReadRxPduNotifyStatusApi</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether CanIf_ReadRxNotifStatus exists.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00609] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfPublicReadTxPduNotifyStatusApi</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether CanIf_ReadTxNotifStatus exists.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00610] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfPublicSetDynamicTxIdApi</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether CanIf_SetDynamicTxId exists.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00618] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfPublicTxBuffering</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether Pdus can be buffered when the hardware is busy.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00733] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfPublicTxConfirmPollingSupport</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the transmit confirmation state can be polled.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00611] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfPublicWakeupCheckValidSupport</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether a wake-up is validated before it is reported.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00844] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfTriggerTransmitSupport</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether trigger-transmit Pdus are supported.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>true</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00837] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfTxOfflineActiveSupport</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether the transmit offline-active mode exists.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00613] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfVersionInfoApi</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether CanIf_GetVersionInfo exists.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                    <!-- [ECUC_CanIf_00843] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>CanIfWakeupSupport</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether wake-up handling exists at all.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>true</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                  </PARAMETERS>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+              </CONTAINERS>
+            </ECUC-MODULE-DEF>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

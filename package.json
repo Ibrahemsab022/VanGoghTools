@@ -21,6 +21,7 @@
 		"@stylistic/eslint-plugin": "^5.10.0",
 		"@types/node": "^26.6.6",
 		"eslint": "^10.14.0",
+		"pdfjs-dist": "6.5.438",
 		"typescript": "^6.0.3",
 		"typescript-eslint": "^8.72.1",
 		"vitest": "^5.1.0"

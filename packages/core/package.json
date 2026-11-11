@@ -12,7 +12,8 @@
 		}
 	},
 	"files": [
-		"dist"
+		"dist",
+		"defs"
 	],
 	"dependencies": {
 		"fflate": "^0.8.3",
