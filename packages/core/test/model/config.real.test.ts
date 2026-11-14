@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     08:31 PM, Saturday, November 14, 2026
+ * Last Update:     09:20 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -36,10 +36,12 @@ if (xsdPath === undefined)
 	console.warn(`[config.real.test] skipped: no verified R22-11 schema in ${dir}. Run "vgt schema fetch" to enable it.`);
 }
 
-/*the example's system description (for the foreign reference) and its hand-made SensorEcu configuration*/
+/*the example's system description (for the foreign reference) and SensorEcu's hand-made configuration (C4)*/
 const BSW = 'SensorEcu_Bsw.arxml';
-const EXAMPLE = ['Network.arxml', BSW].map((name) =>
-	({ name, text: readFileSync(new URL(`../../../../examples/vehicle-speed/${name}`, import.meta.url), 'utf8') }));
+const EXAMPLE = [
+	{ name: 'Network.arxml', text: readFileSync(new URL('../../../../examples/vehicle-speed/Network.arxml', import.meta.url), 'utf8') },
+	{ name: BSW, text: readFileSync(new URL('../fixtures/ecuc-sensor-bsw.arxml', import.meta.url), 'utf8') },
+];
 const ORIGINAL = EXAMPLE[1]?.text ?? '';
 
 const IPDU = '/SensorEcu_Bsw/Com/ComConfig/SpeedPdu';

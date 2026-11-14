@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     08:25 PM, Saturday, November 14, 2026
+ * Last Update:     09:20 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -17,6 +17,7 @@ import type { XmlDocument, XmlElement } from '../xml/types.js';
 import { checkBehaviors, readInternalBehaviors } from './behavior.js';
 import { checkCompositions, readCompositions } from './composition.js';
 import { configAdd, configRemove, configSet } from './config.js';
+import { deriveConfig } from './derive.js';
 import { checkEcucValues, loadBundledDefinitions } from './ecuc.js';
 import { checkSystem, readCanClusters, readEcuInstances, readISignalIPdus, readSystems } from './system.js';
 import { AUTOSAR_NAMESPACE, loadModel } from './load.js';
@@ -70,7 +71,8 @@ export type AuthorAction =
 	| ({ kind: 'mapData'; systemPath: string; component: string; signalPath: string } & PortData)
 	| { kind: 'configAdd'; path: string; definition: string }
 	| { kind: 'configSet'; containerPath: string; name: string; value: string; append: boolean }
-	| { kind: 'configRemove'; path: string; value?: string };
+	| { kind: 'configRemove'; path: string; value?: string }
+	| { kind: 'configDerive'; ecuPath: string };
 
 /** Component + port inside a composition, as a student writes it: --provider Sensor/SpeedOut */
 export interface ComponentPort
@@ -89,10 +91,20 @@ export interface Applied
 {
 	tag: string;
 	path: string;
-	verb?: 'Set' | 'Removed';
+	verb?: 'Set' | 'Removed' | 'Derived';
 
 	/*the value of a set ECUC parameter or reference*/
 	value?: string;
+}
+
+
+/** One element or ECUC value an action wrote */
+export interface Written
+{
+	tag: string;
+	path: string;
+	value?: string;
+	note?: string;
 }
 
 
@@ -101,12 +113,13 @@ export interface AuthorResult
 {
 	text: string;
 	added: { tag: string; path: string };
-	verb: 'Added' | 'Set' | 'Removed';
+	verb: 'Added' | 'Set' | 'Removed' | 'Derived';
 	value?: string;
 
 	/*every identifiable element written, the added one first (a frame also writes triggerings and ports);
-	  ECUC values have no short name, they're listed under their container's path with their value*/
-	written: { tag: string; path: string; value?: string }[];
+	  ECUC values have no short name, they're listed under their container's path with their value, and
+	  a note when it's a choice rather than something derived (config derive's profile values)*/
+	written: Written[];
 
 	/*errors the edit introduces (ones already there before don't count), empty = safe to write*/
 	issues: ModelIssue[];
@@ -553,6 +566,11 @@ function apply(builder: Builder, action: AuthorAction): Applied
 			return configRemove(builder, action);
 		}
 
+		case 'configDerive':
+		{
+			return deriveConfig(builder, action);
+		}
+
 		default:
 		{
 			return action;
@@ -750,7 +768,7 @@ export class Builder
 	private readonly context: AuthorContext;
 
 	/*every identifiable element this builder wrote, for the command's output*/
-	readonly written: { tag: string; path: string; value?: string }[] = [];
+	readonly written: Written[] = [];
 
 	constructor(model: ArModel, file: ModelFile, context: AuthorContext)
 	{
@@ -974,6 +992,9 @@ export class Builder
 			if (name !== '')
 			{
 				this.written.push({ tag: node.name, path: own });
+
+				/*indexed right away, so a later step of the same command (config derive) finds it*/
+				this.model.byPath.set(own, [...(this.model.byPath.get(own) ?? []), { path: own, element: node, file: this.file }]);
 			}
 
 			childElements(node).forEach((child) => record(child, own));

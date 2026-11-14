@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     08:31 PM, Saturday, November 14, 2026
+ * Last Update:     09:20 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -353,6 +353,8 @@ describe('vgt authoring commands (argument handling, no schema needed)', () =>
 		[['config', 'set', 'B.arxml', '/B/Com/ComGeneral', 'NoEquals'], 'vgt config set <file.arxml> </Path/To/Container> <Parameter>=<value> [--append]'],
 		[['config', 'set', 'B.arxml', '/B/Com/ComGeneral', '=1'], 'vgt config set'],
 		[['config', 'remove', 'B.arxml', '/B/Com', '--value'], 'vgt config remove <file.arxml> </Path/To/Module-or-Container> [--value <Parameter>]'],
+		[['config', 'derive', 'B.arxml'], 'vgt config derive <file.arxml> --ecu </Path/To/Ecu>'],
+		[['config', 'derive', 'B.arxml', '/Ecus/A'], 'vgt config derive'],
 	];
 
 
@@ -370,7 +372,7 @@ describe('vgt authoring commands (argument handling, no schema needed)', () =>
 	{
 		const { output } = await run(['--bogus'], NO_FILES);
 
-		for (const command of ['datatype new', 'interface new', 'swc new', 'port add', 'runnable add', 'event add', 'composition new', 'component add', 'connector add', 'system new', 'ecu new', 'can new', 'signal new', 'pdu new', 'frame new', 'config add', 'config set', 'config remove'])
+		for (const command of ['datatype new', 'interface new', 'swc new', 'port add', 'runnable add', 'event add', 'composition new', 'component add', 'connector add', 'system new', 'ecu new', 'can new', 'signal new', 'pdu new', 'frame new', 'config add', 'config set', 'config remove', 'config derive'])
 		{
 			expect(output).toContain(`vgt ${command} <file.arxml>`);
 		}

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           10-11-2026
- * Last Update:     08:25 PM, Tuesday, November 10, 2026
+ * Last Update:     09:20 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -67,6 +67,7 @@ describe('extractEcu', () =>
 				length: 2,
 				pdus: [{ pduPath: '/Pdus/SpeedPdu', length: 2, startPosition: 0, signals: [{
 					signalPath: '/Signals/VehicleSpeed',
+					mappingPath: '/Pdus/SpeedPdu/VehicleSpeed',
 					systemSignalPath: '/Signals/VehicleSpeed_System',
 					startPosition: 0,
 					length: 16,

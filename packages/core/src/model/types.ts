@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     08:21 PM, Tuesday, November 10, 2026
+ * Last Update:     09:20 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -294,6 +294,9 @@ export interface SystemMappings
 export interface EcuViewSignal
 {
 	signalPath: string;
+
+	/*the I-SIGNAL-TO-I-PDU-MAPPING that places it in the PDU, what Com's ComSystemTemplateSystemSignalRef points at*/
+	mappingPath: string;
 	systemSignalPath: string | undefined;
 	startPosition: number | undefined;
 	length: number | undefined;

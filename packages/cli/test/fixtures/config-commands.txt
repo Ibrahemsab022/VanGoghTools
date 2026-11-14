@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# SensorEcu's EcuC, Com and PduR configuration of the vehicle-speed example, built by hand with "vgt config add/set"
+# (step C4). Run inside the example folder; the result is packages/core/test/fixtures/ecuc-sensor-bsw.arxml (minus its
+# comment lines). example.real.test.ts replays it. The example itself derives its configuration with "vgt config derive".
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC --def EcuC
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet --def EcucConfigSet
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection --def EcucPduCollection
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection/SpeedPdu --def Pdu
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection/SpeedPdu PduLength=2
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com --def Com
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComGeneral --def ComGeneral
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComGeneral ComSupportedIPduGroups=0
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig --def ComConfig
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/MainTx --def ComMainFunctionTx
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/MainTx ComMainTxTimeBase=0.01
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/VehicleSpeed --def ComSignal
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/VehicleSpeed ComBitPosition=0
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/VehicleSpeed ComBitSize=16
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/VehicleSpeed ComSignalEndianness=LITTLE_ENDIAN
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/VehicleSpeed ComSignalType=UINT16
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/VehicleSpeed ComSystemTemplateSystemSignalRef=/Pdus/SpeedPdu/VehicleSpeed
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu --def ComIPdu
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu ComIPduDirection=SEND
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu ComIPduSignalProcessing=IMMEDIATE
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu ComIPduType=NORMAL
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu ComIPduMainFunctionRef=/SensorEcu_Bsw/Com/ComConfig/MainTx
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu ComIPduSignalRef=/SensorEcu_Bsw/Com/ComConfig/VehicleSpeed
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu ComPduIdRef=/SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection/SpeedPdu
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu/SpeedPdu_Tx --def ComTxIPdu
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu/SpeedPdu_Tx ComTxIPduUnusedAreasDefault=0
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR --def PduR
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRGeneral --def PduRGeneral
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRGeneral PduRZeroCostOperation=false
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com --def PduRBswModules
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRBswModuleRef=/SensorEcu_Bsw/Com
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRCancelReceive=false
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRCancelTransmit=false
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRCommunicationInterface=true
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRCopyRxData=false
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRCopyTxData=false
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRLowerModule=false
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRRetransmission=false
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRRxIndication=true
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRStartOfReception=false
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTpRxIndication=false
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTpTransmit=false
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTpTxConfirmation=false
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTransmit=true
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTransportProtocol=false
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTriggertransmit=false
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTxConfirmation=true
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRUpperModule=true
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths --def PduRRoutingPaths
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths PduRConfigurationId=0
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_FromCom --def PduRSrcPdu
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_FromCom PduRSourcePduHandleId=0
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_FromCom PduRSrcPduRef=/SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection/SpeedPdu
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_ToCanIf --def PduRDestPdu
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_ToCanIf PduRTransmissionConfirmation=true
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_ToCanIf PduRDestPduRef=/SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection/SpeedPdu
+vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_Route --def PduRRoutingPath
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_Route PduRSrcPduRRef=/SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_FromCom
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_Route PduRDestPduRRef=/SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_ToCanIf

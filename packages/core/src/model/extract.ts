@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           10-11-2026
- * Last Update:     08:25 PM, Tuesday, November 10, 2026
+ * Last Update:     09:20 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -14,7 +14,7 @@ import { readCompositions } from './composition.js';
 import { readSystemMappings } from './mapping.js';
 import { readCanClusters, readCanFrames, readEcuInstances, readISignalIPdus, readISignals } from './system.js';
 import type { ArModel, Composition, DataToSignalMapping, EcuView, EcuViewFrame, EcuViewPdu } from './types.js';
-import { lastName, readSwComponentTypes } from './views.js';
+import { lastName, readSwComponentTypes, shortNameOf } from './views.js';
 
 
 /******************* Public API *******************/
@@ -144,6 +144,7 @@ function readFrames(model: ArModel, ecuPath: string, root: Composition | undefin
 
 							return (signal === undefined) ? undefined : {
 								signalPath: signal.path,
+								mappingPath: `${pdu.path}/${shortNameOf(item.element)}`,
 								systemSignalPath: signal.systemSignalPath,
 								startPosition: item.startPosition,
 								length: signal.length,

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     08:25 PM, Saturday, November 14, 2026
+ * Last Update:     09:20 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -368,6 +368,17 @@ const COMMANDS: Readonly<Record<string, Command>> = {
 			return (values[0] === undefined) ? { kind: 'configRemove', path } : { kind: 'configRemove', path, value: values[0] };
 		},
 	},
+
+	'config derive': {
+		usage: 'vgt config derive <file.arxml> --ecu </Path/To/Ecu>',
+		positional: 1,
+		flags: { '--ecu': true },
+		build: (_positional, flags) =>
+		{
+			const ecuPath = single(flags, '--ecu');
+			return (ecuPath === undefined) ? undefined : { kind: 'configDerive', ecuPath };
+		},
+	},
 };
 
 
@@ -428,12 +439,28 @@ export function runAuthor(args: readonly string[], io: CliIo): CliResult | undef
 
 		io.writeFile(target, result.text);
 
+		/*derive writes hundreds of values: say what it covers, and list only the choices it made for the user*/
+		if (action.kind === 'configDerive')
+		{
+			const containers = result.written.filter((item) => item.tag === 'ECUC-CONTAINER-VALUE').length;
+			const profile = result.written.filter((item) => item.note !== undefined).map((item) => `  ${item.path} = ${item.value ?? ''}  (${item.note ?? ''})`);
+
+			return {
+				exitCode: 0,
+				output: [
+					`Derived the BSW configuration of ${action.ecuPath} into ${target}: EcuC, Com, PduR, CanIf, Can (${containers} containers)`,
+					'Virtual-ECU profile values, the extract doesn\'t say these (change them with "vgt config set"):',
+					...profile,
+				].join('\n'),
+			};
+		}
+
 		/*a network command writes a lot more than its one element, show all of it so the structure stays visible;
 		  ECUC defaults come with their value*/
 		const also = result.written.filter((item) => item.path !== result.added.path)
 			.map((item) => ((item.value === undefined) ? `  also ${item.tag} ${item.path}` : `  default ${item.path} = ${item.value}`));
 		const what = `${result.added.tag} ${result.added.path}${(result.value === undefined) ? '' : ` = ${result.value}`}`;
-		const where = { Added: 'to', Set: 'in', Removed: 'from' }[result.verb];
+		const where = { Added: 'to', Set: 'in', Removed: 'from', Derived: 'into' }[result.verb];
 
 		return { exitCode: 0, output: [`${result.verb} ${what} ${where} ${target}`, ...also].join('\n') };
 	}

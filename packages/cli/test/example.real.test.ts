@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     08:31 PM, Saturday, November 14, 2026
+ * Last Update:     09:20 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -41,13 +41,22 @@ if (xsdPath === undefined)
 }
 
 const EXAMPLE_URL = new URL('../../../examples/vehicle-speed/', import.meta.url);
-const NAMES = ['DataTypes.arxml', 'Interfaces.arxml', 'SpeedSensor.arxml', 'Dashboard.arxml', 'Composition.arxml', 'Network.arxml', 'SensorEcu_Bsw.arxml'];
+const NAMES = ['DataTypes.arxml', 'Interfaces.arxml', 'SpeedSensor.arxml', 'Dashboard.arxml', 'Composition.arxml', 'Network.arxml', 'SensorEcu_Bsw.arxml', 'DashboardEcu_Bsw.arxml'];
 
-/*the vgt lines of commands.txt as argument lists, comments and blank lines skipped*/
-const COMMANDS = readFileSync(new URL('commands.txt', EXAMPLE_URL), 'utf8').split('\n')
-	.map((line) => line.trim())
-	.filter((line) => line.startsWith('vgt '))
-	.map((line) => line.split(/\s+/).slice(1));
+/*the vgt lines of a command file as argument lists, comments and blank lines skipped*/
+function commandsOf(url: URL): string[][]
+{
+	return readFileSync(url, 'utf8').split('\n')
+		.map((line) => line.trim())
+		.filter((line) => line.startsWith('vgt '))
+		.map((line) => line.split(/\s+/).slice(1));
+}
+
+const COMMANDS = commandsOf(new URL('commands.txt', EXAMPLE_URL));
+
+/*C4's hand-made SensorEcu configuration (EcuC, Com, PduR), kept as a test of the config commands*/
+const CONFIG_COMMANDS = commandsOf(new URL('fixtures/config-commands.txt', import.meta.url));
+const CONFIG_FIXTURE = new URL('../../core/test/fixtures/ecuc-sensor-bsw.arxml', import.meta.url);
 
 
 /******************* Helpers *******************/
@@ -83,9 +92,9 @@ function memoryFolder(files: Map<string, string>): CliIo
 
 
 /*the committed file without the hand-added comment lines before <AUTOSAR> (SPDX + description)*/
-function committedWithoutComments(name: string): string
+function committedWithoutComments(name: string | URL): string
 {
-	const text = readFileSync(new URL(name, EXAMPLE_URL), 'utf8');
+	const text = readFileSync((typeof name === 'string') ? new URL(name, EXAMPLE_URL) : name, 'utf8');
 	const root = text.indexOf('<AUTOSAR');
 
 	return text.slice(0, root).replace(/<!--[\s\S]*?-->\n/g, '') + text.slice(root);
@@ -130,7 +139,7 @@ describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - re
 		expect(await validateAgainstSchema(inputs, { xsdPath: xsdPath ?? '', preload: [join(dirname(xsdPath ?? ''), 'xml.xsd')] })).toEqual([]);
 		expect([...issues, ...checkReferences(model, loadSubtypes(xsdPath ?? '')), ...checkBehaviors(model)]).toEqual([]);
 
-		/*the hand-made BSW configuration is complete: no errors and no missing values either*/
+		/*the derived BSW configurations are complete: no errors and no missing values either*/
 		expect(checkEcucValues(model, loadBundledDefinitions())).toEqual([]);
 	});
 
@@ -171,5 +180,33 @@ describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - re
 		expect((await run(['config', 'remove', 'SensorEcu_Bsw.arxml', `${paths}/Spare`], io)).output)
 			.toBe(`Removed ECUC-CONTAINER-VALUE ${paths}/Spare from SensorEcu_Bsw.arxml`);
 		expect(files.get('SensorEcu_Bsw.arxml')).toBe(committedWithoutComments('SensorEcu_Bsw.arxml'));
+	});
+
+
+	it('says what config derive covers and lists the virtual-ECU profile values with their reason', async () =>
+	{
+		const files = new Map(NAMES.filter((name) => !name.endsWith('_Bsw.arxml')).map((name) => [name, committedWithoutComments(name)]));
+		const lines = (await run(['config', 'derive', 'Sensor.arxml', '--ecu', '/Ecus/SensorEcu'], memoryFolder(files))).output.split('\n');
+
+		expect(lines.slice(0, 2)).toEqual([
+			'Derived the BSW configuration of /Ecus/SensorEcu into Sensor.arxml: EcuC, Com, PduR, CanIf, Can (33 containers)',
+			'Virtual-ECU profile values, the extract doesn\'t say these (change them with "vgt config set"):',
+		]);
+		expect(lines).toContain('  /SensorEcu_Bsw/Can/CanConfigSet/VehicleCan_Channel/Baudrate_500k/CanControllerSeg2 = 2  (bit timing: 16 time quanta, sample point at 87.5 %)');
+	});
+
+
+	it('builds SensorEcu\'s configuration by hand with config add / set, exactly as the C4 fixture', async () =>
+	{
+		const models = NAMES.filter((name) => !name.endsWith('_Bsw.arxml'));
+		const files = new Map(models.map((name) => [name, committedWithoutComments(name)]));
+		const io = memoryFolder(files);
+
+		for (const args of CONFIG_COMMANDS)
+		{
+			expect(await run(args, io), args.join(' ')).toMatchObject({ exitCode: 0 });
+		}
+
+		expect(files.get('SensorEcu_Bsw.arxml')).toBe(committedWithoutComments(CONFIG_FIXTURE));
 	});
 }, 120_000);

@@ -61,73 +61,12 @@ vgt extract . --ecu /Ecus/DashboardEcu --out extract/DashboardEcu.txt
 vgt extract . --ecu /Ecus/SensorEcu --out extract/SensorEcu.arxml
 vgt extract . --ecu /Ecus/DashboardEcu --out extract/DashboardEcu.arxml
 
-# 9. SensorEcu's BSW configuration, by hand: the speed PDU from Com down to PduR (ECUC values, checked against
-#    VanGoghTools' own definitions in /VanGoghTools/EcucDefs). "config add" creates a module or container and writes
-#    every mandatory parameter that has a default; "config set" sets one parameter or reference. Every edit is checked,
-#    a wrong literal or range is refused with its spec ID. Later the configuration gets derived from the extract.
-#    EcuC: the global PDU every layer refers to, 2 bytes.
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC --def EcuC
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet --def EcucConfigSet
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection --def EcucPduCollection
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection/SpeedPdu --def Pdu
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection/SpeedPdu PduLength=2
-#    Com: the I-PDU SpeedPdu (sent, sent at once), its signal VehicleSpeed (16 bits at bit 0, linked to the
-#    signal's mapping in the system description) and the 10 ms main function that sends it.
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com --def Com
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComGeneral --def ComGeneral
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComGeneral ComSupportedIPduGroups=0
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig --def ComConfig
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/MainTx --def ComMainFunctionTx
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/MainTx ComMainTxTimeBase=0.01
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/VehicleSpeed --def ComSignal
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/VehicleSpeed ComBitPosition=0
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/VehicleSpeed ComBitSize=16
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/VehicleSpeed ComSignalEndianness=LITTLE_ENDIAN
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/VehicleSpeed ComSignalType=UINT16
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/VehicleSpeed ComSystemTemplateSystemSignalRef=/Pdus/SpeedPdu/VehicleSpeed
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu --def ComIPdu
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu ComIPduDirection=SEND
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu ComIPduSignalProcessing=IMMEDIATE
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu ComIPduType=NORMAL
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu ComIPduMainFunctionRef=/SensorEcu_Bsw/Com/ComConfig/MainTx
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu ComIPduSignalRef=/SensorEcu_Bsw/Com/ComConfig/VehicleSpeed
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu ComPduIdRef=/SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection/SpeedPdu
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu/SpeedPdu_Tx --def ComTxIPdu
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComConfig/SpeedPdu/SpeedPdu_Tx ComTxIPduUnusedAreasDefault=0
-#    PduR: Com as an upper module, and the routing path that takes SpeedPdu from Com down to CanIf.
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR --def PduR
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRGeneral --def PduRGeneral
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRGeneral PduRZeroCostOperation=false
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com --def PduRBswModules
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRBswModuleRef=/SensorEcu_Bsw/Com
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRCancelReceive=false
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRCancelTransmit=false
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRCommunicationInterface=true
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRCopyRxData=false
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRCopyTxData=false
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRLowerModule=false
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRRetransmission=false
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRRxIndication=true
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRStartOfReception=false
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTpRxIndication=false
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTpTransmit=false
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTpTxConfirmation=false
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTransmit=true
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTransportProtocol=false
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTriggertransmit=false
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRTxConfirmation=true
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/Com PduRUpperModule=true
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths --def PduRRoutingPaths
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths PduRConfigurationId=0
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_FromCom --def PduRSrcPdu
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_FromCom PduRSourcePduHandleId=0
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_FromCom PduRSrcPduRef=/SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection/SpeedPdu
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_ToCanIf --def PduRDestPdu
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_ToCanIf PduRTransmissionConfirmation=true
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_ToCanIf PduRDestPduRef=/SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection/SpeedPdu
-vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_Route --def PduRRoutingPath
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_Route PduRSrcPduRRef=/SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_FromCom
-vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_Route PduRDestPduRRef=/SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_ToCanIf
+# 9. The BSW configuration of each ECU (EcuC, Com, PduR, CanIf, Can), derived from what the ECU sends and receives
+#    (the extract above): PDUs, signals, routing paths, CAN ids, hardware objects, the controller's baudrate. What the
+#    system can't say (polling, bit timing, main function periods...) comes from VanGoghTools' virtual-ECU profile; the
+#    command lists those values, and "vgt config set" changes any of them, checked against the module's definition.
+vgt config derive SensorEcu_Bsw.arxml --ecu /Ecus/SensorEcu
+vgt config derive DashboardEcu_Bsw.arxml --ecu /Ecus/DashboardEcu
 
 # 10. The RTE contract-phase headers: what src/SpeedSensor.c and src/Dashboard.c compile against.
 vgt generate contract . --out gen

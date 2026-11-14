@@ -1,0 +1,427 @@
+/***************************************************************************************************
+ * @file:           derive.ts
+ * @brief:          Derives one ECU's EcuC, Com, PduR, CanIf and Can configuration from its ECU extract
+ * @author:         Ibrahim Saber
+ * @version:        1.0
+ * @date:           14-11-2026
+ * Last Update:     09:20 PM, Saturday, November 14, 2026
+ ****************************************************************************************************/
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/******************* Includes *******************/
+
+import { childElements } from '../xml/serialize.js';
+import type { Applied, AuthorAction, Builder } from './author.js';
+import { configAdd, configSet } from './config.js';
+import { extractEcu } from './extract.js';
+import type { EcuViewFrame, EcuViewPdu } from './types.js';
+import { lastName } from './views.js';
+
+
+/******************* Types *******************/
+
+/*one PDU of the ECU with the frame that carries it*/
+interface PduOnBus
+{
+	name: string;
+	sent: boolean;
+	frame: EcuViewFrame;
+	pdu: EcuViewPdu;
+}
+
+
+/******************* Constants *******************/
+
+/*the virtual-ECU profile: values the extract can't know (hardware and driver choices), why we picked them*/
+const POLLING = 'the virtual ECU polls, it has no interrupts';
+const PERIOD = 'main functions run every 10 ms on the virtual ECU';
+const OFF = 'not used by the virtual ECU';
+
+/*PduR's view of the two modules around it [ECUC_PduR_00295]: which APIs each one has, the rest is false*/
+const PDUR_APIS: Readonly<Record<'Com' | 'CanIf', readonly string[]>> = {
+	Com: ['PduRCommunicationInterface', 'PduRRxIndication', 'PduRTransmit', 'PduRTxConfirmation', 'PduRUpperModule'],
+	CanIf: ['PduRCommunicationInterface', 'PduRLowerModule', 'PduRRxIndication', 'PduRTransmit', 'PduRTxConfirmation'],
+};
+
+const PDUR_ALL_APIS = [
+	'PduRCancelReceive', 'PduRCancelTransmit', 'PduRCommunicationInterface', 'PduRCopyRxData', 'PduRCopyTxData', 'PduRLowerModule',
+	'PduRRetransmission', 'PduRRxIndication', 'PduRStartOfReception', 'PduRTpRxIndication', 'PduRTpTransmit', 'PduRTpTxConfirmation',
+	'PduRTransmit', 'PduRTransportProtocol', 'PduRTriggertransmit', 'PduRTxConfirmation', 'PduRUpperModule',
+];
+
+
+/******************* Public API *******************/
+
+/**
+ * 	Description:                This Function is used to write one ECU's whole communication stack configuration
+ * 								(EcuC, Com, PduR, CanIf, Can) into a new file, from what its ECU extract sends and receives
+ * 	Parameters:                 - builder: lookups and insertion for the (empty) target file
+ * 								- action: the ECU-INSTANCE
+ * 	Returns:                    - Applied: the package /<Ecu>_Bsw, verb Derived
+ * 	Preconditions:              - The target file is new
+ * 	Side effects:               Writes the configuration; profile values go to builder.written with their reason
+ * 	Post Conditions:            Containers first, then values, everything numbered in path order, so the same model
+ * 								gives the same file; the after-check of author() validates it against C3
+ * 	Synch/Asynch:               Synch.
+ * 	Throws:                     Error when the file isn't new, the ECU is unknown or has no frames
+ */
+export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { kind: 'configDerive' }>): Applied
+{
+	if (childElements(builder.file.doc.root).length > 0)
+	{
+		throw new Error(`${builder.file.name} already exists. "vgt config derive" writes a new file so it never overwrites your edits; delete it or pick another name.`);
+	}
+
+	const view = extractEcu(builder.model, action.ecuPath);
+	const ecu = lastName(action.ecuPath);
+	const pkg = `/${ecu}_Bsw`;
+
+	if (view.frames.length === 0)
+	{
+		throw new Error(`"${action.ecuPath}" sends and receives no frames, so there's no communication stack to configure. Its frames come from "vgt frame new ... --sender / --receivers" [TPS_SystemTemplate 14.4.1].`);
+	}
+
+	const adds: Extract<AuthorAction, { kind: 'configAdd' }>[] = [];
+	const sets: { action: Extract<AuthorAction, { kind: 'configSet' }>; note?: string }[] = [];
+	const add = (path: string, definition: string): void => { adds.push({ kind: 'configAdd', path, definition }); };
+	const set = (containerPath: string, name: string, value: string | number | undefined, note?: string, append = false): void =>
+	{
+		/*a value the model doesn't have stays missing, C3 reports it as a warning*/
+		if (value !== undefined)
+		{
+			sets.push({ action: { kind: 'configSet', containerPath, name, value: String(value), append }, ...((note === undefined) ? {} : { note }) });
+		}
+	};
+
+	const pdus = pdusOf(view.frames);
+	const channels = [...new Set(view.frames.map((frame) => frame.channelPath))].sort();
+	const anySent = pdus.some((item) => item.sent);
+	const anyReceived = pdus.some((item) => !item.sent);
+
+	const ecuc = `${pkg}/EcuC/EcucConfigSet/EcucPduCollection`;
+	const com = `${pkg}/Com/ComConfig`;
+	const routing = `${pkg}/PduR/PduRRoutingPaths`;
+	const canIfInit = `${pkg}/CanIf/CanIfInitCfg`;
+	const hoh = `${canIfInit}/Hoh`;
+	const canSet = `${pkg}/Can/CanConfigSet`;
+	const pduPath = (item: PduOnBus): string => `${ecuc}/${item.name}`;
+	const hwObject = (item: PduOnBus): string => `${canSet}/${lastName(item.frame.framePath)}_${item.sent ? 'Tx' : 'Rx'}`;
+	const controller = (item: PduOnBus): string => `${pkg}/CanIf/Can/${lastName(item.frame.channelPath)}`;
+
+	/*EcuC: one global PDU per I-PDU, every layer refers to it [ECUC_EcuC_00001, ECUC_EcuC_00003]*/
+	add(`${pkg}/EcuC`, 'EcuC');
+	add(`${pkg}/EcuC/EcucConfigSet`, 'EcucConfigSet');
+	add(ecuc, 'EcucPduCollection');
+
+	for (const item of pdus)
+	{
+		add(pduPath(item), 'Pdu');
+		set(pduPath(item), 'PduLength', item.pdu.length);
+	}
+
+	/*Com: the I-PDUs and signals, a main function per direction [ECUC_Com_00340, ECUC_Com_00344]*/
+	add(`${pkg}/Com`, 'Com');
+	add(`${pkg}/Com/ComGeneral`, 'ComGeneral');
+	add(com, 'ComConfig');
+
+	/*[ECUC_Com_00710] the extract has no I-PDU groups*/
+	set(`${pkg}/Com/ComGeneral`, 'ComSupportedIPduGroups', 0);
+
+	if (anySent)
+	{
+		add(`${com}/MainTx`, 'ComMainFunctionTx');
+		set(`${com}/MainTx`, 'ComMainTxTimeBase', '0.01', PERIOD);
+	}
+
+	if (anyReceived)
+	{
+		add(`${com}/MainRx`, 'ComMainFunctionRx');
+		set(`${com}/MainRx`, 'ComMainRxTimeBase', '0.01', PERIOD);
+	}
+
+	for (const item of pdus)
+	{
+		const ipdu = `${com}/${item.name}`;
+
+		add(ipdu, 'ComIPdu');
+
+		/*[ECUC_Com_00493] the frame's direction; [ECUC_Com_00761] a CAN I-PDU, not a TP one*/
+		set(ipdu, 'ComIPduDirection', item.sent ? 'SEND' : 'RECEIVE');
+		set(ipdu, 'ComIPduSignalProcessing', 'IMMEDIATE', 'signals are handled at once, no deferred notifications');
+		set(ipdu, 'ComIPduType', 'NORMAL');
+
+		/*[ECUC_Com_10012, ECUC_Com_00518, ECUC_Com_00711]*/
+		set(ipdu, 'ComIPduMainFunctionRef', `${com}/${item.sent ? 'MainTx' : 'MainRx'}`);
+		set(ipdu, 'ComPduIdRef', pduPath(item));
+
+		for (const signal of item.pdu.signals)
+		{
+			const name = lastName(signal.signalPath);
+			const container = `${com}/${name}`;
+
+			add(container, 'ComSignal');
+			set(ipdu, 'ComIPduSignalRef', container, undefined, true);
+
+			/*[ECUC_Com_00259, ECUC_Com_00158] position and size in the I-PDU, as the system's mapping places it*/
+			set(container, 'ComBitPosition', signal.startPosition);
+			set(container, 'ComBitSize', signal.length);
+
+			/*[ECUC_Com_00157] the mapping's packing byte order*/
+			const endianness = (signal.byteOrder === 'MOST-SIGNIFICANT-BYTE-FIRST') ? 'BIG_ENDIAN' : (signal.byteOrder === 'OPAQUE') ? 'OPAQUE' : 'LITTLE_ENDIAN';
+			set(container, 'ComSignalEndianness', endianness, (signal.byteOrder === undefined) ? 'the system gives no byte order, little endian assumed' : undefined);
+
+			/*[ECUC_Com_00127] the smallest unsigned type that holds the signal's bits*/
+			set(container, 'ComSignalType', (signal.length === undefined) ? undefined : unsignedType(signal.length));
+
+			/*[ECUC_Com_00002] the link back to the system description*/
+			set(container, 'ComSystemTemplateSystemSignalRef', signal.mappingPath);
+		}
+
+		if (item.sent)
+		{
+			const tx = `${ipdu}/${item.name}_Tx`;
+
+			add(tx, 'ComTxIPdu');
+			add(`${tx}/ComTxModeTrue`, 'ComTxModeTrue');
+			add(`${tx}/ComTxModeTrue/ComTxMode`, 'ComTxMode');
+			set(tx, 'ComTxIPduUnusedAreasDefault', 0, 'unused bits of the I-PDU are sent as 0');
+			set(`${tx}/ComTxModeTrue/ComTxMode`, 'ComTxModeMode', 'DIRECT', 'sent when the SWC writes it; the network model has no I-PDU timing yet');
+		}
+	}
+
+	/*PduR: Com above, CanIf below, one routing path per I-PDU [ECUC_PduR_00248]*/
+	add(`${pkg}/PduR`, 'PduR');
+	add(`${pkg}/PduR/PduRGeneral`, 'PduRGeneral');
+	set(`${pkg}/PduR/PduRGeneral`, 'PduRZeroCostOperation', 'false', 'routing tables are kept, so they can be inspected');
+
+	for (const module of ['CanIf', 'Com'] as const)
+	{
+		const container = `${pkg}/PduR/${module}`;
+
+		add(container, 'PduRBswModules');
+
+		/*[ECUC_PduR_00294] the module's configuration; the APIs follow from its role (upper or lower IF module)*/
+		set(container, 'PduRBswModuleRef', `${pkg}/${module}`);
+
+		for (const api of PDUR_ALL_APIS)
+		{
+			set(container, api, String(PDUR_APIS[module].includes(api)));
+		}
+	}
+
+	add(routing, 'PduRRoutingPaths');
+	set(routing, 'PduRConfigurationId', 0, 'one routing configuration');
+
+	pdus.forEach((item, index) =>
+	{
+		const [from, to] = item.sent ? ['Com', 'CanIf'] : ['CanIf', 'Com'];
+		const source = `${routing}/${item.name}_From${from}`;
+		const destination = `${routing}/${item.name}_To${to}`;
+		const route = `${routing}/${item.name}_Route`;
+
+		add(source, 'PduRSrcPdu');
+		add(destination, 'PduRDestPdu');
+		add(route, 'PduRRoutingPath');
+
+		/*[ECUC_PduR_00311] numbered in path order; [ECUC_PduR_00339] only a sent PDU gets a confirmation*/
+		set(source, 'PduRSourcePduHandleId', index);
+		set(source, 'PduRSrcPduRef', pduPath(item));
+		set(destination, 'PduRTransmissionConfirmation', String(item.sent));
+		set(destination, 'PduRDestPduRef', pduPath(item));
+		set(route, 'PduRSrcPduRRef', source);
+		set(route, 'PduRDestPduRRef', destination);
+	});
+
+	/*CanIf: one controller per CAN channel, a hardware object handle per frame, a Tx or Rx PDU per I-PDU*/
+	add(`${pkg}/CanIf`, 'CanIf');
+	add(`${pkg}/CanIf/CanIfPublicCfg`, 'CanIfPublicCfg');
+	add(`${pkg}/CanIf/CanIfPrivateCfg`, 'CanIfPrivateCfg');
+	add(`${pkg}/CanIf/CanIfDispatchCfg`, 'CanIfDispatchCfg');
+	add(canIfInit, 'CanIfInitCfg');
+	add(hoh, 'CanIfInitHohCfg');
+	add(`${pkg}/CanIf/Can`, 'CanIfCtrlDrvCfg');
+
+	set(`${pkg}/CanIf/CanIfPublicCfg`, 'CanIfGlobalTimeSupport', 'false', OFF);
+	set(`${pkg}/CanIf/CanIfPublicCfg`, 'CanIfPublicHandleTypeEnum', 'UINT8', 'fewer than 256 hardware objects');
+	set(`${pkg}/CanIf/CanIfPublicCfg`, 'CanIfPublicTxConfirmPollingSupport', 'false', OFF);
+	set(`${pkg}/CanIf/CanIfPrivateCfg`, 'CanIfPrivateSoftwareFilterType', 'LINEAR', 'a plain search, enough for a few frames');
+	set(`${pkg}/CanIf/CanIfDispatchCfg`, 'CanIfDispatchUserCtrlBusOffUL', 'CAN_SM', 'the standard CAN state manager gets bus-off');
+	set(`${pkg}/CanIf/CanIfDispatchCfg`, 'CanIfDispatchUserCtrlModeIndicationUL', 'CAN_SM', 'the standard CAN state manager gets mode changes');
+	set(canIfInit, 'CanIfInitCfgSet', `${ecu}_CanIfInit`, 'the name of the init structure');
+
+	/*[ECUC_CanIf_00638, ECUC_CanIf_00642] the driver and its hardware object handles*/
+	set(`${pkg}/CanIf/Can`, 'CanIfCtrlDrvNameRef', `${pkg}/Can/CanGeneral`);
+	set(`${pkg}/CanIf/Can`, 'CanIfCtrlDrvInitHohConfigRef', hoh);
+
+	channels.forEach((channel, index) =>
+	{
+		const container = `${pkg}/CanIf/Can/${lastName(channel)}`;
+
+		/*[ECUC_CanIf_00647, ECUC_CanIf_00636] numbered in path order, on the Can controller of the same channel*/
+		add(container, 'CanIfCtrlCfg');
+		set(container, 'CanIfCtrlId', index);
+		set(container, 'CanIfCtrlCanCtrlRef', `${canSet}/${lastName(channel)}`);
+	});
+
+	let txId = 0;
+	let rxId = 0;
+
+	for (const item of pdus)
+	{
+		const frame = lastName(item.frame.framePath);
+		const container = `${canIfInit}/${item.name}`;
+
+		if (item.sent)
+		{
+			const hth = `${hoh}/${frame}_Hth`;
+			const buffer = `${canIfInit}/${item.name}_Buffer`;
+
+			add(hth, 'CanIfHthCfg');
+			add(buffer, 'CanIfBufferCfg');
+			add(container, 'CanIfTxPduCfg');
+
+			/*[ECUC_CanIf_00625, ECUC_CanIf_00627, ECUC_CanIf_00833]*/
+			set(hth, 'CanIfHthCanCtrlIdRef', controller(item));
+			set(hth, 'CanIfHthIdSymRef', hwObject(item));
+			set(buffer, 'CanIfBufferHthRef', hth);
+
+			/*[ECUC_CanIf_00592] the frame's CAN id, [ECUC_CanIf_00591] numbered in path order*/
+			set(container, 'CanIfTxPduCanId', item.frame.identifier);
+			set(container, 'CanIfTxPduId', txId++);
+			set(container, 'CanIfTxPduType', 'STATIC', 'the CAN id is fixed by the system description');
+			set(container, 'CanIfTxPduBufferRef', buffer);
+			set(container, 'CanIfTxPduRef', pduPath(item));
+		}
+
+		else
+		{
+			const hrh = `${hoh}/${frame}_Hrh`;
+
+			add(hrh, 'CanIfHrhCfg');
+			add(container, 'CanIfRxPduCfg');
+
+			/*[ECUC_CanIf_00631, ECUC_CanIf_00634]*/
+			set(hrh, 'CanIfHrhCanCtrlIdRef', controller(item));
+			set(hrh, 'CanIfHrhIdSymRef', hwObject(item));
+
+			/*[ECUC_CanIf_00598, ECUC_CanIf_00596] id and its type from the frame triggering, [ECUC_CanIf_00599] the PDU's length*/
+			set(container, 'CanIfRxPduCanId', item.frame.identifier);
+			set(container, 'CanIfRxPduCanIdType', `${idType(item.frame)}_${item.frame.canFd ? 'FD' : 'NO_FD'}_CAN`);
+			set(container, 'CanIfRxPduDataLength', item.pdu.length);
+			set(container, 'CanIfRxPduId', rxId++);
+			set(container, 'CanIfRxPduHrhIdRef', hrh);
+			set(container, 'CanIfRxPduRef', pduPath(item));
+		}
+	}
+
+	/*Can: the controllers with their baudrate, one hardware object per frame*/
+	add(`${pkg}/Can`, 'Can');
+	add(`${pkg}/Can/CanGeneral`, 'CanGeneral');
+	add(canSet, 'CanConfigSet');
+
+	set(`${pkg}/Can/CanGeneral`, 'CanGlobalTimeSupport', 'false', OFF);
+	set(`${pkg}/Can/CanGeneral`, 'CanIndex', 0, 'the only CAN driver of the ECU');
+	set(`${pkg}/Can/CanGeneral`, 'CanMainFunctionModePeriod', '0.01', PERIOD);
+	set(`${pkg}/Can/CanGeneral`, 'CanMultiplexedTransmission', 'false', OFF);
+	set(`${pkg}/Can/CanGeneral`, 'CanTimeoutDuration', '0.01', 'a mode change may take one main function period');
+
+	/*[ECUC_Can_00430] our definition links the driver to CanIf's private configuration*/
+	set(`${pkg}/Can/CanGeneral`, 'CanSupportTTCANRef', `${pkg}/CanIf/CanIfPrivateCfg`);
+
+	channels.forEach((channel, index) =>
+	{
+		const container = `${canSet}/${lastName(channel)}`;
+		const baudrate = view.frames.find((frame) => frame.channelPath === channel)?.baudrate;
+		const kbps = (baudrate === undefined) ? undefined : baudrate / 1000;
+		const config = `${container}/Baudrate_${kbps ?? 'Default'}k`;
+
+		add(container, 'CanController');
+		add(config, 'CanControllerBaudrateConfig');
+
+		/*[ECUC_Can_00316] numbered in path order, the same order CanIf uses*/
+		set(container, 'CanControllerId', index);
+
+		for (const name of ['CanBusoffProcessing', 'CanRxProcessing', 'CanTxProcessing', 'CanWakeupProcessing'])
+		{
+			set(container, name, 'POLLING', POLLING);
+		}
+
+		set(container, 'CanControllerActivation', 'true', 'the controller is used');
+		set(container, 'CanControllerBaseAddress', 0, 'the virtual controller has no registers');
+		set(container, 'CanWakeupSupport', 'false', OFF);
+		set(container, 'CanControllerDefaultBaudrate', config);
+
+		/*[ECUC_Can_00005] the cluster's baudrate, in kbit/s*/
+		set(config, 'CanControllerBaudRate', kbps);
+
+		/*16 time quanta: sync 1 + prop 5 + seg1 8 = 14 before the sample point (87.5 %), seg2 2*/
+		set(config, 'CanControllerPropSeg', 5, 'bit timing: 16 time quanta, sample point at 87.5 %');
+		set(config, 'CanControllerSeg1', 8, 'bit timing: 16 time quanta, sample point at 87.5 %');
+		set(config, 'CanControllerSeg2', 2, 'bit timing: 16 time quanta, sample point at 87.5 %');
+		set(config, 'CanControllerSyncJumpWidth', 1, 'bit timing: resynchronize by one time quantum');
+	});
+
+	/*receive objects first, then transmit, each in path order, numbered [ECUC_Can_00326]*/
+	[...pdus.filter((item) => !item.sent), ...pdus.filter((item) => item.sent)].forEach((item, index) =>
+	{
+		const container = hwObject(item);
+
+		add(container, 'CanHardwareObject');
+
+		/*[ECUC_Can_00323] one frame per object, [ECUC_Can_00065] the triggering's addressing mode, [ECUC_Can_00327] its direction*/
+		set(container, 'CanHandleType', 'FULL');
+		set(container, 'CanIdType', idType(item.frame));
+		set(container, 'CanObjectId', index);
+		set(container, 'CanObjectType', item.sent ? 'TRANSMIT' : 'RECEIVE');
+		set(container, 'CanControllerRef', `${canSet}/${lastName(item.frame.channelPath)}`);
+	});
+
+	/*every container first (parents come before children in the list), then the values, so references go either way*/
+	for (const item of adds)
+	{
+		configAdd(builder, item);
+	}
+
+	for (const item of sets)
+	{
+		configSet(builder, item.action);
+
+		if (item.note !== undefined)
+		{
+			builder.written.push({ tag: 'profile', path: `${item.action.containerPath}/${item.action.name}`, value: item.action.value, note: item.note });
+		}
+	}
+
+	return { tag: 'AR-PACKAGE', path: pkg, verb: 'Derived' };
+}
+
+
+/******************* Helpers *******************/
+
+/*every PDU of the ECU's frames, by PDU path; CanIf maps one PDU onto one CAN frame*/
+function pdusOf(frames: readonly EcuViewFrame[]): PduOnBus[]
+{
+	return frames.flatMap((frame) =>
+	{
+		if (frame.pdus.length !== 1)
+		{
+			throw new Error(`"${frame.framePath}" carries ${frame.pdus.length} PDUs, but CanIf sends exactly one PDU per CAN frame. Map one I-PDU onto it with "vgt frame new ... --pdu".`);
+		}
+
+		return frame.pdus.map((pdu) => ({ name: lastName(pdu.pduPath), sent: frame.direction === 'sent', frame, pdu }));
+	}).sort((a, b) => ((a.pdu.pduPath < b.pdu.pduPath) ? -1 : (a.pdu.pduPath > b.pdu.pduPath) ? 1 : 0));
+}
+
+
+/*STANDARD or EXTENDED from the frame triggering's addressing mode (standard when it isn't given)*/
+function idType(frame: EcuViewFrame): string
+{
+	return (frame.addressingMode === 'EXTENDED') ? 'EXTENDED' : 'STANDARD';
+}
+
+
+/*the smallest of UINT8/16/32/64 that holds bits*/
+function unsignedType(bits: number): string
+{
+	return (bits <= 8) ? 'UINT8' : (bits <= 16) ? 'UINT16' : (bits <= 32) ? 'UINT32' : 'UINT64';
+}
