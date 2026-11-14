@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:33 PM, Saturday, November 7, 2026
+ * Last Update:     08:31 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -348,6 +348,11 @@ describe('vgt authoring commands (argument handling, no schema needed)', () =>
 		[['signal', 'new', 'N.arxml', '/N/S', '--length', 'x'], 'vgt signal new <file.arxml> </Package/Name> --length <bits>'],
 		[['pdu', 'new', 'N.arxml', '/N/P', '--length', '2', '--signal', '/N/S'], 'vgt pdu new'],
 		[['frame', 'new', 'N.arxml', '/N/F', '--can', '/N/Bus', '--id', '0x100', '--pdu', '/N/P', '--sender', '/E/A'], 'vgt frame new'],
+		[['config', 'add', 'B.arxml', '/B/Com'], 'vgt config add <file.arxml> </Path/To/New> --def <Definition>'],
+		[['config', 'add', 'B.arxml', '/B/Com', '--def', 'Com', '--def', 'PduR'], 'vgt config add'],
+		[['config', 'set', 'B.arxml', '/B/Com/ComGeneral', 'NoEquals'], 'vgt config set <file.arxml> </Path/To/Container> <Parameter>=<value> [--append]'],
+		[['config', 'set', 'B.arxml', '/B/Com/ComGeneral', '=1'], 'vgt config set'],
+		[['config', 'remove', 'B.arxml', '/B/Com', '--value'], 'vgt config remove <file.arxml> </Path/To/Module-or-Container> [--value <Parameter>]'],
 	];
 
 
@@ -365,7 +370,7 @@ describe('vgt authoring commands (argument handling, no schema needed)', () =>
 	{
 		const { output } = await run(['--bogus'], NO_FILES);
 
-		for (const command of ['datatype new', 'interface new', 'swc new', 'port add', 'runnable add', 'event add', 'composition new', 'component add', 'connector add', 'system new', 'ecu new', 'can new', 'signal new', 'pdu new', 'frame new'])
+		for (const command of ['datatype new', 'interface new', 'swc new', 'port add', 'runnable add', 'event add', 'composition new', 'component add', 'connector add', 'system new', 'ecu new', 'can new', 'signal new', 'pdu new', 'frame new', 'config add', 'config set', 'config remove'])
 		{
 			expect(output).toContain(`vgt ${command} <file.arxml>`);
 		}

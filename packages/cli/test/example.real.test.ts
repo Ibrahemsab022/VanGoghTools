@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     08:24 PM, Tuesday, November 10, 2026
+ * Last Update:     08:31 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -16,7 +16,8 @@ import { basename, dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
-	checkBehaviors, checkReferences, findSchema, loadModel, loadSchemaIndex, loadSubtypes, schemaCacheDir, validateAgainstSchema,
+	checkBehaviors, checkEcucValues, checkReferences, findSchema, loadBundledDefinitions, loadModel, loadSchemaIndex, loadSubtypes, schemaCacheDir,
+	validateAgainstSchema,
 } from '@vangoghtools/core';
 
 import { run } from '../src/cli.js';
@@ -40,7 +41,7 @@ if (xsdPath === undefined)
 }
 
 const EXAMPLE_URL = new URL('../../../examples/vehicle-speed/', import.meta.url);
-const NAMES = ['DataTypes.arxml', 'Interfaces.arxml', 'SpeedSensor.arxml', 'Dashboard.arxml', 'Composition.arxml', 'Network.arxml'];
+const NAMES = ['DataTypes.arxml', 'Interfaces.arxml', 'SpeedSensor.arxml', 'Dashboard.arxml', 'Composition.arxml', 'Network.arxml', 'SensorEcu_Bsw.arxml'];
 
 /*the vgt lines of commands.txt as argument lists, comments and blank lines skipped*/
 const COMMANDS = readFileSync(new URL('commands.txt', EXAMPLE_URL), 'utf8').split('\n')
@@ -128,6 +129,9 @@ describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - re
 
 		expect(await validateAgainstSchema(inputs, { xsdPath: xsdPath ?? '', preload: [join(dirname(xsdPath ?? ''), 'xml.xsd')] })).toEqual([]);
 		expect([...issues, ...checkReferences(model, loadSubtypes(xsdPath ?? '')), ...checkBehaviors(model)]).toEqual([]);
+
+		/*the hand-made BSW configuration is complete: no errors and no missing values either*/
+		expect(checkEcucValues(model, loadBundledDefinitions())).toEqual([]);
 	});
 
 
@@ -147,5 +151,25 @@ describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - re
 		expect(wrongWay.output).toContain('is a R port');
 		expect(missing.output).toBe('error: "/Interfaces/Nope" doesn\'t exist in any .arxml file of this folder. References use absolute short-name paths like /Package/Element [TPS_GST_00169].');
 		expect(files).toEqual(before);
+	});
+
+
+	it('says what a config command did: the defaults it wrote, the value it set, what it removed', async () =>
+	{
+		const files = new Map(NAMES.map((name) => [name, committedWithoutComments(name)]));
+		const io = memoryFolder(files);
+		const paths = '/SensorEcu_Bsw/PduR/PduRRoutingPaths';
+
+		expect((await run(['config', 'add', 'SensorEcu_Bsw.arxml', `${paths}/Spare`, '--def', 'PduRSrcPdu'], io)).output).toBe([
+			`Added ECUC-CONTAINER-VALUE ${paths}/Spare to SensorEcu_Bsw.arxml`,
+			`  default ${paths}/Spare/PduRSrcPduUpTxConf = true`,
+		].join('\n'));
+		expect((await run(['config', 'set', 'SensorEcu_Bsw.arxml', `${paths}/Spare`, 'PduRSourcePduHandleId=1'], io)).output)
+			.toBe(`Set ECUC-NUMERICAL-PARAM-VALUE ${paths}/Spare/PduRSourcePduHandleId = 1 in SensorEcu_Bsw.arxml`);
+		expect((await run(['config', 'remove', 'SensorEcu_Bsw.arxml', `${paths}/Spare`, '--value', 'PduRSrcPduUpTxConf'], io)).output)
+			.toBe(`Removed ECUC-NUMERICAL-PARAM-VALUE ${paths}/Spare/PduRSrcPduUpTxConf from SensorEcu_Bsw.arxml`);
+		expect((await run(['config', 'remove', 'SensorEcu_Bsw.arxml', `${paths}/Spare`], io)).output)
+			.toBe(`Removed ECUC-CONTAINER-VALUE ${paths}/Spare from SensorEcu_Bsw.arxml`);
+		expect(files.get('SensorEcu_Bsw.arxml')).toBe(committedWithoutComments('SensorEcu_Bsw.arxml'));
 	});
 }, 120_000);

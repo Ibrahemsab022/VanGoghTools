@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     11:17 AM, Saturday, November 7, 2026
+ * Last Update:     08:25 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -57,6 +57,8 @@ const LINE_START = /(\r?\n)([ \t]*)$/;
  * 								- parent: the element that gets the new child
  * 								- spec: what to add, nested children included
  * 								- schema: from loadSchemaIndex(), decides the order and what's allowed
+ * 								- before: optional child of parent with the same rank, the new element goes in front of
+ * 								  it (for orders the schema doesn't know, like ECUC values sorted by name)
  * 	Returns:                    - XmlElement: the new element, so more can be added inside it
  * 	Preconditions:              - parent is part of doc
  * 	Side effects:               Changes parent's children (and opens it up if it was self-closing)
@@ -67,7 +69,7 @@ const LINE_START = /(\r?\n)([ \t]*)$/;
  * 	Synch/Asynch:               Synch.
  * 	Throws:                     Error if the schema doesn't allow spec (or one of its children) there, before anything changes
  */
-export function insertElement(doc: XmlDocument, parent: XmlElement, spec: ElementSpec, schema: SchemaIndex): XmlElement
+export function insertElement(doc: XmlDocument, parent: XmlElement, spec: ElementSpec, schema: SchemaIndex, before?: XmlElement): XmlElement
 {
 	const ancestors = ancestorsOf(doc, parent);
 	const path = ancestors.map((ancestor) => ancestor.name);
@@ -97,7 +99,12 @@ export function insertElement(doc: XmlDocument, parent: XmlElement, spec: Elemen
 		}
 	});
 
-	if (after !== -1)
+	if ((before !== undefined) && siblings.includes(before))
+	{
+		siblings.splice(siblings.indexOf(before), 0, element, lead);
+	}
+
+	else if (after !== -1)
 	{
 		siblings.splice(after + 1, 0, lead, element);
 	}

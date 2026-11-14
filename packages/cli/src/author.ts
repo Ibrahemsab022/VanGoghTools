@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           author.ts
- * @brief:          The authoring commands (model, composition, network and mapping: ... new / ... add / map ...): parse, run, write
+ * @brief:          The authoring commands (model, composition, network, mapping, config: ... new / ... add / map / config ...): parse, run, write
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     05:19 PM, Tuesday, November 10, 2026
+ * Last Update:     08:25 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -327,6 +327,47 @@ const COMMANDS: Readonly<Record<string, Command>> = {
 			return { kind: 'mapData', systemPath, component: match[1] ?? '', port: match[2] ?? '', data: match[3] ?? '', signalPath };
 		},
 	},
+
+	'config add': {
+		usage: 'vgt config add <file.arxml> </Path/To/New> --def <Definition>',
+		positional: 2,
+		flags: { '--def': true },
+		build: ([, path = ''], flags) =>
+		{
+			const definition = single(flags, '--def');
+			return (definition === undefined) ? undefined : { kind: 'configAdd', path, definition };
+		},
+	},
+
+	'config set': {
+		usage: 'vgt config set <file.arxml> </Path/To/Container> <Parameter>=<value> [--append]',
+		positional: 3,
+		flags: { '--append': false },
+		build: ([, containerPath = '', item = ''], flags) =>
+		{
+			const match = /^([^=]+)=(.*)$/.exec(item);
+			const append = flags.get('--append') ?? [];
+
+			return ((match === null) || (append.length > 1)) ? undefined : { kind: 'configSet', containerPath, name: match[1] ?? '', value: match[2] ?? '', append: append.length === 1 };
+		},
+	},
+
+	'config remove': {
+		usage: 'vgt config remove <file.arxml> </Path/To/Module-or-Container> [--value <Parameter>]',
+		positional: 2,
+		flags: { '--value': true },
+		build: ([, path = ''], flags) =>
+		{
+			const values = flags.get('--value') ?? [];
+
+			if (values.length > 1)
+			{
+				return undefined;
+			}
+
+			return (values[0] === undefined) ? { kind: 'configRemove', path } : { kind: 'configRemove', path, value: values[0] };
+		},
+	},
 };
 
 
@@ -387,10 +428,14 @@ export function runAuthor(args: readonly string[], io: CliIo): CliResult | undef
 
 		io.writeFile(target, result.text);
 
-		/*a network command writes a lot more than its one element, show all of it so the structure stays visible*/
-		const also = result.written.filter((item) => item.path !== result.added.path).map((item) => `  also ${item.tag} ${item.path}`);
+		/*a network command writes a lot more than its one element, show all of it so the structure stays visible;
+		  ECUC defaults come with their value*/
+		const also = result.written.filter((item) => item.path !== result.added.path)
+			.map((item) => ((item.value === undefined) ? `  also ${item.tag} ${item.path}` : `  default ${item.path} = ${item.value}`));
+		const what = `${result.added.tag} ${result.added.path}${(result.value === undefined) ? '' : ` = ${result.value}`}`;
+		const where = { Added: 'to', Set: 'in', Removed: 'from' }[result.verb];
 
-		return { exitCode: 0, output: [`Added ${result.added.tag} ${result.added.path} to ${target}`, ...also].join('\n') };
+		return { exitCode: 0, output: [`${result.verb} ${what} ${where} ${target}`, ...also].join('\n') };
 	}
 
 	catch (error)

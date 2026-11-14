@@ -1,21 +1,22 @@
 /***************************************************************************************************
  * @file:           author.ts
- * @brief:          Builds new model elements (data types, interfaces, SWCs, ports, runnables, events, compositions) into a file
+ * @brief:          Builds new model elements (data types, interfaces, SWCs, ports, ..., ECUC values) into a file
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     06:26 PM, Saturday, November 14, 2026
+ * Last Update:     08:25 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { ancestorsOf, type SchemaIndex } from '../schema/order.js';
-import { insertElement, type ElementSpec } from '../xml/edit.js';
+import { insertElement, removeElement, type ElementSpec } from '../xml/edit.js';
 import { childElements, findChild, serializeXml } from '../xml/serialize.js';
 import type { XmlDocument, XmlElement } from '../xml/types.js';
 import { checkBehaviors, readInternalBehaviors } from './behavior.js';
 import { checkCompositions, readCompositions } from './composition.js';
+import { configAdd, configRemove, configSet } from './config.js';
 import { checkEcucValues, loadBundledDefinitions } from './ecuc.js';
 import { checkSystem, readCanClusters, readEcuInstances, readISignalIPdus, readSystems } from './system.js';
 import { AUTOSAR_NAMESPACE, loadModel } from './load.js';
@@ -66,7 +67,10 @@ export type AuthorAction =
 	| { kind: 'pdu'; path: string; length: number; signals: readonly { path: string; startBit: number }[] }
 	| { kind: 'frame'; path: string; canPath: string; id: number; pduPath: string; senderPath: string; receiverPaths: readonly string[] }
 	| { kind: 'mapSwc'; systemPath: string; component: string; ecuPath: string }
-	| ({ kind: 'mapData'; systemPath: string; component: string; signalPath: string } & PortData);
+	| ({ kind: 'mapData'; systemPath: string; component: string; signalPath: string } & PortData)
+	| { kind: 'configAdd'; path: string; definition: string }
+	| { kind: 'configSet'; containerPath: string; name: string; value: string; append: boolean }
+	| { kind: 'configRemove'; path: string; value?: string };
 
 /** Component + port inside a composition, as a student writes it: --provider Sensor/SpeedOut */
 export interface ComponentPort
@@ -80,14 +84,29 @@ export type AccessRole = 'sends' | 'receives' | 'reads' | 'writes';
 export type EventTrigger = { kind: 'init' } | { kind: 'timing'; period: string } | ({ kind: 'dataReceived' } & PortData);
 
 
+/** What one action did: the element it's about, and how (added unless it says otherwise) */
+export interface Applied
+{
+	tag: string;
+	path: string;
+	verb?: 'Set' | 'Removed';
+
+	/*the value of a set ECUC parameter or reference*/
+	value?: string;
+}
+
+
 /** The edited file and what the edit would break */
 export interface AuthorResult
 {
 	text: string;
 	added: { tag: string; path: string };
+	verb: 'Added' | 'Set' | 'Removed';
+	value?: string;
 
-	/*every identifiable element written, the added one first (a frame also writes triggerings and ports)*/
-	written: { tag: string; path: string }[];
+	/*every identifiable element written, the added one first (a frame also writes triggerings and ports);
+	  ECUC values have no short name, they're listed under their container's path with their value*/
+	written: { tag: string; path: string; value?: string }[];
 
 	/*errors the edit introduces (ones already there before don't count), empty = safe to write*/
 	issues: ModelIssue[];
@@ -151,7 +170,8 @@ export function author(context: AuthorContext, action: AuthorAction): AuthorResu
 	}
 
 	const builder = new Builder(model, file, context);
-	const added = apply(builder, action);
+	const done = apply(builder, action);
+	const added = { tag: done.tag, path: done.path };
 	const text = serializeXml(file.doc);
 	const after = errorsOf(inputs.map((input) => ((input.name === context.target) ? { name: input.name, text } : input)), context.subtypes);
 
@@ -169,7 +189,7 @@ export function author(context: AuthorContext, action: AuthorAction): AuthorResu
 		return index === -1;
 	});
 
-	return { text, added, written: builder.written, issues };
+	return { text, added, verb: done.verb ?? 'Added', ...((done.value === undefined) ? {} : { value: done.value }), written: builder.written, issues };
 }
 
 
@@ -195,7 +215,7 @@ function errorsOf(inputs: readonly { name: string; text: string }[], subtypes: R
  * 	Synch/Asynch:               Synch.
  * 	Throws:                     Error with an explanation when something referenced doesn't fit
  */
-function apply(builder: Builder, action: AuthorAction): { tag: string; path: string }
+function apply(builder: Builder, action: AuthorAction): Applied
 {
 	switch (action.kind)
 	{
@@ -518,6 +538,21 @@ function apply(builder: Builder, action: AuthorAction): { tag: string; path: str
 			return { tag: 'SENDER-RECEIVER-TO-SIGNAL-MAPPING', path: target.path };
 		}
 
+		case 'configAdd':
+		{
+			return configAdd(builder, action);
+		}
+
+		case 'configSet':
+		{
+			return configSet(builder, action);
+		}
+
+		case 'configRemove':
+		{
+			return configRemove(builder, action);
+		}
+
 		default:
 		{
 			return action;
@@ -687,14 +722,14 @@ function eventParts(builder: Builder, swc: SwComponentType, trigger: EventTrigge
 
 
 /*'an' before a vowel, so messages read like English*/
-function article(word: string): string
+export function article(word: string): string
 {
 	return /^[AEIOU]/.test(word) ? 'an' : 'a';
 }
 
 
 /*a short name, checked against the GST Identifier type*/
-function identifier(name: string): string
+export function identifier(name: string): string
 {
 	if (!IDENTIFIER.test(name))
 	{
@@ -708,14 +743,14 @@ function identifier(name: string): string
 /******************* Builder *******************/
 
 /*lookups in the folder's model and insertion into the target file, kept together because they share the model*/
-class Builder
+export class Builder
 {
 	readonly model: ArModel;
-	private readonly file: ModelFile;
+	readonly file: ModelFile;
 	private readonly context: AuthorContext;
 
 	/*every identifiable element this builder wrote, for the command's output*/
-	readonly written: { tag: string; path: string }[] = [];
+	readonly written: { tag: string; path: string; value?: string }[] = [];
 
 	constructor(model: ArModel, file: ModelFile, context: AuthorContext)
 	{
@@ -921,12 +956,13 @@ class Builder
 	}
 
 
-	/*inserts spec into parent's wrapper (PORTS, RUNNABLES...), creating the wrapper first if it's missing*/
-	insertInto(parent: XmlElement, wrapperName: string, spec: ElementSpec): XmlElement
+	/*inserts spec into parent's wrapper (PORTS, RUNNABLES...), creating the wrapper first if it's missing;
+	  before (a child of the wrapper) puts it in front of that sibling instead of last among its kind*/
+	insertInto(parent: XmlElement, wrapperName: string, spec: ElementSpec, before?: XmlElement): XmlElement
 	{
 		const doc: XmlDocument = this.file.doc;
 		const wrapper = findChild(parent, wrapperName) ?? insertElement(doc, parent, { name: wrapperName }, this.context.schema);
-		const element = insertElement(doc, wrapper, spec, this.context.schema);
+		const element = insertElement(doc, wrapper, spec, this.context.schema, before);
 
 		/*the parent's short-name path, then every identifiable element of the new subtree*/
 		const base = ancestorsOf(doc, parent).map((ancestor) => shortNameOf(ancestor)).filter((name) => name !== '').map((name) => `/${name}`).join('');
@@ -945,6 +981,13 @@ class Builder
 
 		record(element, base);
 		return element;
+	}
+
+
+	/*takes an element out of the target file, and a wrapper it leaves empty [TPS_ASR_00016]*/
+	remove(element: XmlElement): void
+	{
+		removeElement(this.file.doc, element, this.context.schema);
 	}
 
 

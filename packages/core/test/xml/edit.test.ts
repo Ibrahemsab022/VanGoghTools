@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     11:17 AM, Saturday, November 7, 2026
+ * Last Update:     08:25 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -107,6 +107,17 @@ describe('insertElement', () =>
 		insertElement(doc, at(doc, ...ELEMENTS), { name: 'THING', children: [{ name: 'SHORT-NAME', text: 'T2' }] }, schema);
 
 		expect(serializeXml(doc)).toBe(insertedAfter(SOURCE, '        </GADGET>',
+			'\n        <THING>\n          <SHORT-NAME>T2</SHORT-NAME>\n        </THING>'));
+	});
+
+
+	it('goes in front of a given same-rank sibling, for orders the schema doesn\'t know [TPS_ECUC_06066]', () =>
+	{
+		const doc = parseXml(SOURCE);
+		const gadget = childElements(at(doc, ...ELEMENTS)).find((element) => element.name === 'GADGET');
+		insertElement(doc, at(doc, ...ELEMENTS), { name: 'THING', children: [{ name: 'SHORT-NAME', text: 'T2' }] }, schema, gadget);
+
+		expect(serializeXml(doc)).toBe(insertedAfter(SOURCE, '        </THING>',
 			'\n        <THING>\n          <SHORT-NAME>T2</SHORT-NAME>\n        </THING>'));
 	});
 

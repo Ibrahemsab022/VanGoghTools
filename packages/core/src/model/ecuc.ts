@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     06:26 PM, Saturday, November 14, 2026
+ * Last Update:     08:25 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -29,7 +29,7 @@ const DEFS_FOLDER = new URL('../../defs/R22-11/', import.meta.url);
 const STANDARD_PREFIX = '/AUTOSAR/EcucDefs/';
 
 /*[TPS_ECUC_02126] enumerations and strings are textual values, the rest numerical*/
-const TEXTUAL_DEFS: ReadonlySet<string> = new Set(['ECUC-ENUMERATION-PARAM-DEF', 'ECUC-STRING-PARAM-DEF', 'ECUC-MULTILINE-STRING-PARAM-DEF', 'ECUC-FUNCTION-NAME-DEF', 'ECUC-LINKER-SYMBOL-DEF']);
+export const TEXTUAL_DEFS: ReadonlySet<string> = new Set(['ECUC-ENUMERATION-PARAM-DEF', 'ECUC-STRING-PARAM-DEF', 'ECUC-MULTILINE-STRING-PARAM-DEF', 'ECUC-FUNCTION-NAME-DEF', 'ECUC-LINKER-SYMBOL-DEF']);
 
 /*[TPS_ECUC_06034] notation of the special float values*/
 const FLOAT_TEXT = /^([+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?|NaN|INF|-INF)$/;
@@ -149,6 +149,22 @@ export function checkEcucValues(model: ArModel, definitions: ArModel): ModelIssu
 	}
 
 	return context.issues;
+}
+
+
+/**
+ * 	Description:                This Function is used to find an ECUC definition, the user's files first, then ours
+ * 	Parameters:                 - model: a model from loadModel()
+ * 								- path: the definition's absolute path
+ * 	Returns:                    - ModelEntry, or undefined when neither has it
+ * 	Preconditions:              - None
+ * 	Side effects:               Loads the bundled definitions on first use
+ * 	Post Conditions:            Same precedence as checkEcucValues()
+ * 	Synch/Asynch:               Synch.
+ */
+export function findEcucDefinition(model: ArModel, path: string): ModelEntry | undefined
+{
+	return lookup({ model, definitions: loadBundledDefinitions(), issues: [] }, path);
 }
 
 
