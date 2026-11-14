@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     09:03 PM, Tuesday, November 10, 2026
+ * Last Update:     06:26 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -16,6 +16,7 @@ import { childElements, findChild, serializeXml } from '../xml/serialize.js';
 import type { XmlDocument, XmlElement } from '../xml/types.js';
 import { checkBehaviors, readInternalBehaviors } from './behavior.js';
 import { checkCompositions, readCompositions } from './composition.js';
+import { checkEcucValues, loadBundledDefinitions } from './ecuc.js';
 import { checkSystem, readCanClusters, readEcuInstances, readISignalIPdus, readSystems } from './system.js';
 import { AUTOSAR_NAMESPACE, loadModel } from './load.js';
 import { checkMappings } from './mapping.js';
@@ -179,7 +180,7 @@ function errorsOf(inputs: readonly { name: string; text: string }[], subtypes: R
 {
 	const { model, issues } = loadModel(inputs);
 
-	return [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model)].filter((issue) => issue.severity === 'error');
+	return [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model), ...checkEcucValues(model, loadBundledDefinitions())].filter((issue) => issue.severity === 'error');
 }
 
 

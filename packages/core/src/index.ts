@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     09:03 PM, Tuesday, November 10, 2026
+ * Last Update:     06:25 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -34,6 +34,7 @@ export { checkCompositions, readCompositions } from './model/composition.js';
 export { checkMappings, readSystemMappings } from './model/mapping.js';
 export { checkSystem, parseInteger, readCanClusters, readCanFrames, readEcuInstances, readISignalIPdus, readISignals, readSystems } from './model/system.js';
 export { checkReferences } from './model/references.js';
+export { checkEcucValues, loadBundledDefinitions } from './model/ecuc.js';
 export { author } from './model/author.js';
 export type { AccessRole, AuthorAction, AuthorContext, AuthorResult, EventTrigger, PortData } from './model/author.js';
 export { readEcucModuleValues, readImplementationDataTypes, readSenderReceiverInterfaces, readSwComponentTypes } from './model/views.js';

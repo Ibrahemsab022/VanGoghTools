@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     07:34 PM, Friday, November 6, 2026
+ * Last Update:     06:25 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -88,7 +88,7 @@ function checkOne(element: XmlElement, file: ModelFile, lookup: Lookup, issues: 
 {
 	const dest = element.attributes.find((attribute) => attribute.name === 'DEST')?.value;
 
-	/*DEFINITION-REF points into the standardized ECUC definitions (/AUTOSAR/EcucDefs/...), we don't ship those yet*/
+	/*DEFINITION-REF points at an ECUC definition, checkEcucValues() resolves those against the definitions*/
 	if ((dest === undefined) || (element.name === 'DEFINITION-REF'))
 	{
 		return;

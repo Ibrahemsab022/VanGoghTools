@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     09:03 PM, Tuesday, November 10, 2026
+ * Last Update:     06:25 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { dirname, join } from 'node:path';
 
-import { checkBehaviors, checkCompositions, checkMappings, checkReferences, checkSystem, generateContract, generateEcuExtract, generateEcuView, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
+import { checkBehaviors, checkCompositions, checkEcucValues, checkMappings, checkReferences, checkSystem, generateContract, generateEcuExtract, generateEcuView, loadBundledDefinitions, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
 import type { fetchSchema, ModelIssue, SchemaIndex, validateAgainstSchema } from '@vangoghtools/core';
 
 import { AUTHOR_USAGE, runAuthor } from './author.js';
@@ -361,12 +361,12 @@ function extract(folder: string, ecuPath: string, out: string, io: CliIo): CliRe
 }
 
 
-/*loads the model, checks references, internal behavior, compositions and the system description, returns the issues and which files loaded cleanly*/
+/*loads the model, checks references, internal behavior, compositions, the system description and ECUC values, returns the issues and which files loaded cleanly*/
 function checkModel(inputs: readonly { name: string; text: string }[], subtypes: ReadonlyMap<string, ReadonlySet<string>> | undefined): { issues: ModelIssue[]; cleanFiles: string[] }
 {
 	const { model, issues } = loadModel(inputs);
 
-	return { issues: [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model)], cleanFiles: model.files.map((file) => file.name) };
+	return { issues: [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model), ...checkEcucValues(model, loadBundledDefinitions())], cleanFiles: model.files.map((file) => file.name) };
 }
 
 

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     08:22 PM, Wednesday, November 11, 2026
+ * Last Update:     06:25 PM, Saturday, November 14, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -48,7 +48,7 @@ if (xsdPath === undefined)
 }
 
 const SCHEMA = { xsdPath: xsdPath ?? '', preload: [join(dir, 'xml.xsd')] };
-const MODEL_FIXTURES = ['swc-sender-receiver.arxml', 'ecuc-can.arxml', 'split-a.arxml', 'split-b.arxml', 'broken-refs.arxml', 'mapping.arxml'];
+const MODEL_FIXTURES = ['swc-sender-receiver.arxml', 'ecuc-can.arxml', 'split-a.arxml', 'split-b.arxml', 'broken-refs.arxml', 'mapping.arxml', 'ecuc-values.arxml'];
 
 const EXAMPLE = ['DataTypes', 'Interfaces', 'SpeedSensor', 'Dashboard'].map((name) =>
 	({ name, text: readFileSync(new URL(`../../../../examples/vehicle-speed/${name}.arxml`, import.meta.url), 'utf8') }));
