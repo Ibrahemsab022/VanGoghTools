@@ -2,7 +2,7 @@
 #
 # VanGoghTools running example "vehicle-speed", built only with vgt commands.
 # Run them one by one inside an empty folder (after "vgt schema fetch" once). The result is exactly
-# the .arxml files next to this one (minus the comment lines at their top) and the headers in gen/.
+# the .arxml files next to this one (minus the comment lines at their top) and the headers in gen/ and bsw/.
 # A CI test replays this file and compares, so it can't drift from the example.
 
 # 1. The data types: uint16 comes from Platform_Types.h, VehicleSpeed_T is our own name for it
@@ -70,3 +70,9 @@ vgt config derive DashboardEcu_Bsw.arxml --ecu /Ecus/DashboardEcu
 
 # 10. The RTE contract-phase headers: what src/SpeedSensor.c and src/Dashboard.c compile against.
 vgt generate contract . --out gen
+
+# 11. The BSW pre-compile configuration of each ECU as C: one <Module>_Cfg.h per module, with the module-wide
+#     switches (STD_ON/STD_OFF) and the symbolic names of the handles (e.g. CanIfConf_CanIfTxPduCfg_SpeedPdu).
+#     The configuration tables (.c) come with the BSW runtime.
+vgt generate config . --package /SensorEcu_Bsw --out bsw/SensorEcu
+vgt generate config . --package /DashboardEcu_Bsw --out bsw/DashboardEcu

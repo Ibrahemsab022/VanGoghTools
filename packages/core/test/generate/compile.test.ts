@@ -1,22 +1,23 @@
 /***************************************************************************************************
  * @file:           compile.test.ts
- * @brief:          Compiles the example's C code against freshly generated contract headers with gcc
+ * @brief:          Compiles the example's C code and its generated headers (contract, BSW config) with gcc
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     05:56 PM, Tuesday, November 10, 2026
+ * Last Update:     10:01 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { generateConfig } from '../../src/generate/config.js';
 import { generateContract } from '../../src/generate/contract.js';
 import { VERSION } from '../../src/index.js';
 
@@ -105,6 +106,30 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 		writeFileSync(path, '#include "Rte_SpeedSensor.h"\n#include "Rte_Dashboard.h"\n');
 
 		expect(compile(path).output).toContain('Multiple application header files included.');
+	});
+
+
+	/*C6: every <Module>_Cfg.h of an ECU, each included twice to prove its guard [SWS_BSW_00249], uses a switch in #if [SWS_BSW_00183]*/
+	it.each(['SensorEcu', 'DashboardEcu'])('compiles every generated <Module>_Cfg.h of %s', (ecu) =>
+	{
+		const result = generateConfig(readdirSync(EXAMPLE_URL).filter((name) => name.endsWith('.arxml')).map((name) => ({ name, text: readFileSync(new URL(name, EXAMPLE_URL), 'utf8') })), `/${ecu}_Bsw`, VERSION);
+		const folder = join(work, ecu);
+
+		expect(result.issues).toEqual([]);
+		mkdirSync(folder);
+
+		for (const file of result.files)
+		{
+			writeFileSync(join(folder, file.name), file.text);
+		}
+
+		const includes = result.files.map((file) => `#include "${file.name}"\n#include "${file.name}"\n`).join('');
+		const source = join(work, `${ecu}_Cfg.c`);
+		writeFileSync(source, `${includes}#if (CanIfDevErrorDetect == STD_OFF)\nconst uint8 ${ecu}_CanController = (uint8)CanIfConf_CanIfCtrlCfg_VehicleCan_Channel;\n#endif\n`);
+
+		const output = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-I', folder, '-c', source, '-o', join(work, 'cfg.o')], { encoding: 'utf8' });
+
+		expect({ status: output.status, output: `${output.stdout}${output.stderr}` }).toEqual({ status: 0, output: '' });
 	});
 
 }, 30_000);

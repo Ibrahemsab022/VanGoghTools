@@ -1,0 +1,260 @@
+/***************************************************************************************************
+ * @file:           config.test.ts
+ * @brief:          Tests for the BSW pre-compile configuration header generator (<Module>_Cfg.h)
+ * @author:         Ibrahim Saber
+ * @version:        1.0
+ * @date:           17-11-2026
+ * Last Update:     10:01 PM, Tuesday, November 17, 2026
+ ****************************************************************************************************/
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/******************* Includes *******************/
+
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+import { generateConfig } from '../../src/generate/config.js';
+import { fileHeader } from '../../src/generate/templates.js';
+import { VERSION } from '../../src/index.js';
+
+
+/******************* Helpers *******************/
+
+const EXAMPLE_URL = new URL('../../../../examples/vehicle-speed/', import.meta.url);
+const EXAMPLE = readdirSync(EXAMPLE_URL).filter((name) => name.endsWith('.arxml')).sort().map((name) => ({ name, text: readFileSync(new URL(name, EXAMPLE_URL), 'utf8') }));
+
+/*a small module of our own: module-wide values, a multi-instance container with a symbolic name, one sub-container*/
+const MINI_DEFS = `<AUTOSAR xmlns="http://autosar.org/schema/r4.0"><AR-PACKAGES><AR-PACKAGE><SHORT-NAME>MiniDefs</SHORT-NAME><ELEMENTS>
+<ECUC-MODULE-DEF><SHORT-NAME>Mini</SHORT-NAME><CONTAINERS>
+  <ECUC-PARAM-CONF-CONTAINER-DEF><SHORT-NAME>MiniGeneral</SHORT-NAME><LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY><PARAMETERS>
+    <!-- [ECUC_Mini_00001] -->
+    <ECUC-BOOLEAN-PARAM-DEF><SHORT-NAME>MiniDevErrorDetect</SHORT-NAME><LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY></ECUC-BOOLEAN-PARAM-DEF>
+    <!-- [ECUC_Mini_00002] -->
+    <ECUC-INTEGER-PARAM-DEF><SHORT-NAME>MiniCount</SHORT-NAME><LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY><MAX>100</MAX><MIN>-10</MIN></ECUC-INTEGER-PARAM-DEF>
+    <ECUC-FLOAT-PARAM-DEF><SHORT-NAME>MiniPeriod</SHORT-NAME><LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY></ECUC-FLOAT-PARAM-DEF>
+    <ECUC-FLOAT-PARAM-DEF><SHORT-NAME>MiniRatio</SHORT-NAME><LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY></ECUC-FLOAT-PARAM-DEF>
+    <ECUC-ENUMERATION-PARAM-DEF><SHORT-NAME>MiniMode</SHORT-NAME><LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY><LITERALS><ECUC-ENUMERATION-LITERAL-DEF><SHORT-NAME>FAST</SHORT-NAME></ECUC-ENUMERATION-LITERAL-DEF></LITERALS></ECUC-ENUMERATION-PARAM-DEF>
+  </PARAMETERS></ECUC-PARAM-CONF-CONTAINER-DEF>
+  <ECUC-PARAM-CONF-CONTAINER-DEF><SHORT-NAME>MiniChannel</SHORT-NAME><LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE><PARAMETERS>
+    <ECUC-INTEGER-PARAM-DEF><SHORT-NAME>MiniChannelGain</SHORT-NAME><LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY></ECUC-INTEGER-PARAM-DEF>
+    <!-- [ECUC_Mini_00010] -->
+    <ECUC-INTEGER-PARAM-DEF><SHORT-NAME>MiniChannelId</SHORT-NAME><LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY><SYMBOLIC-NAME-VALUE>true</SYMBOLIC-NAME-VALUE><MAX>255</MAX><MIN>0</MIN></ECUC-INTEGER-PARAM-DEF>
+  </PARAMETERS><SUB-CONTAINERS>
+    <ECUC-PARAM-CONF-CONTAINER-DEF><SHORT-NAME>MiniSub</SHORT-NAME><LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY><PARAMETERS>
+      <ECUC-BOOLEAN-PARAM-DEF><SHORT-NAME>MiniSubFlag</SHORT-NAME><LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY></ECUC-BOOLEAN-PARAM-DEF>
+    </PARAMETERS></ECUC-PARAM-CONF-CONTAINER-DEF>
+  </SUB-CONTAINERS></ECUC-PARAM-CONF-CONTAINER-DEF>
+</CONTAINERS></ECUC-MODULE-DEF>
+</ELEMENTS></AR-PACKAGE></AR-PACKAGES></AUTOSAR>
+`;
+
+const D = '/MiniDefs/Mini';
+
+/*one parameter value, numerical or textual*/
+function param(tag: string, name: string, value: string, container = 'MiniGeneral'): string
+{
+	const kind = (tag === 'ECUC-ENUMERATION-PARAM-DEF') ? 'TEXTUAL' : 'NUMERICAL';
+
+	return `<ECUC-${kind}-PARAM-VALUE><DEFINITION-REF DEST="${tag}">${D}/${container}/${name}</DEFINITION-REF><VALUE>${value}</VALUE></ECUC-${kind}-PARAM-VALUE>`;
+}
+
+/*a channel container with its symbolic name id, a gain and a sub-container that must not show up*/
+function channel(name: string, id: number): string
+{
+	return `<ECUC-CONTAINER-VALUE><SHORT-NAME>${name}</SHORT-NAME><DEFINITION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">${D}/MiniChannel</DEFINITION-REF>
+<PARAMETER-VALUES>${param('ECUC-INTEGER-PARAM-DEF', 'MiniChannelGain', '7', 'MiniChannel')}${param('ECUC-INTEGER-PARAM-DEF', 'MiniChannelId', String(id), 'MiniChannel')}</PARAMETER-VALUES>
+<SUB-CONTAINERS><ECUC-CONTAINER-VALUE><SHORT-NAME>Sub</SHORT-NAME><DEFINITION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">${D}/MiniChannel/MiniSub</DEFINITION-REF>
+<PARAMETER-VALUES>${param('ECUC-BOOLEAN-PARAM-DEF', 'MiniSubFlag', 'true', 'MiniChannel/MiniSub')}</PARAMETER-VALUES></ECUC-CONTAINER-VALUE></SUB-CONTAINERS></ECUC-CONTAINER-VALUE>`;
+}
+
+/*the module-wide values every mini test starts from*/
+const GENERAL = [
+	param('ECUC-BOOLEAN-PARAM-DEF', 'MiniDevErrorDetect', '1'),
+	param('ECUC-INTEGER-PARAM-DEF', 'MiniCount', '-3'),
+	param('ECUC-FLOAT-PARAM-DEF', 'MiniPeriod', '2'),
+	param('ECUC-FLOAT-PARAM-DEF', 'MiniRatio', '5e-3'),
+	param('ECUC-ENUMERATION-PARAM-DEF', 'MiniMode', 'FAST'),
+].join('');
+
+/*a package MiniEcu with one or more module configurations of Mini*/
+function miniValues(general = GENERAL, variant = 'VARIANT-PRE-COMPILE', modules = ['MiniCfg']): { name: string; text: string }
+{
+	const module = (name: string): string => `<ECUC-MODULE-CONFIGURATION-VALUES><SHORT-NAME>${name}</SHORT-NAME><DEFINITION-REF DEST="ECUC-MODULE-DEF">${D}</DEFINITION-REF>
+<IMPLEMENTATION-CONFIG-VARIANT>${variant}</IMPLEMENTATION-CONFIG-VARIANT><CONTAINERS>
+<ECUC-CONTAINER-VALUE><SHORT-NAME>MiniGeneral</SHORT-NAME><DEFINITION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">${D}/MiniGeneral</DEFINITION-REF><PARAMETER-VALUES>${general}</PARAMETER-VALUES></ECUC-CONTAINER-VALUE>
+${channel('ChB', 1)}${channel('ChA', 0)}</CONTAINERS></ECUC-MODULE-CONFIGURATION-VALUES>`;
+
+	return { name: 'mini.arxml', text: `<AUTOSAR xmlns="http://autosar.org/schema/r4.0"><AR-PACKAGES>
+<AR-PACKAGE><SHORT-NAME>MiniEcu</SHORT-NAME><ELEMENTS>${modules.map(module).join('\n')}</ELEMENTS></AR-PACKAGE>
+<AR-PACKAGE><SHORT-NAME>Empty</SHORT-NAME></AR-PACKAGE>
+</AR-PACKAGES></AUTOSAR>
+` };
+}
+
+function generateMini(values = miniValues()): ReturnType<typeof generateConfig>
+{
+	return generateConfig([{ name: 'mini-defs.arxml', text: MINI_DEFS }, values], '/MiniEcu', VERSION);
+}
+
+
+/******************* Tests *******************/
+
+describe('generateConfig: <Module>_Cfg.h of every module configuration in a package', () =>
+{
+	it('writes the module-wide values and the symbolic names, sorted, each with its ECUC ID', () =>
+	{
+		const result = generateMini();
+
+		expect(result.issues).toEqual([]);
+		expect(result.files).toEqual([{ name: 'Mini_Cfg.h', text: `${fileHeader('Mini_Cfg.h', VERSION)}/*[SWS_BSW_00249] protected against multiple inclusion*/
+#ifndef MINI_CFG_H
+#define MINI_CFG_H
+
+
+/******************* Includes *******************/
+
+/*STD_ON and STD_OFF [SWS_Std_00010]*/
+#include "Std_Types.h"
+
+
+/******************* Pre-compile values *******************/
+
+/*[SWS_BSW_00183, SWS_BSW_00126] the module-wide values of /MiniEcu/MiniCfg, named like their parameter*/
+#define MiniCount (-3) /* [ECUC_Mini_00002] */
+#define MiniDevErrorDetect STD_ON /* [ECUC_Mini_00001] */
+#define MiniPeriod 2.0
+#define MiniRatio 0.005
+
+
+/******************* Symbolic names *******************/
+
+/*[TPS_ECUC_02108, SWS_BSW_00200] <Mip>Conf_<container definition>_<container>, for the modules using these handles*/
+#define MiniConf_MiniChannel_ChA 0u /* [ECUC_Mini_00010] MiniChannelId */
+#define MiniConf_MiniChannel_ChB 1u /* [ECUC_Mini_00010] MiniChannelId */
+
+
+#endif /* MINI_CFG_H */
+` }]);
+	});
+
+
+	it('leaves out enumerations, values of multi-instance containers and everything below them', () =>
+	{
+		const text = generateMini().files[0]?.text ?? '';
+
+		expect(text).not.toContain('MiniMode');
+		expect(text).not.toContain('MiniChannelGain');
+		expect(text).not.toContain('MiniSubFlag');
+	});
+
+
+	it('writes false/0 as STD_OFF [TPS_ECUC_02127], hex integers in decimal and negative floats in parentheses', () =>
+	{
+		const general = [
+			param('ECUC-BOOLEAN-PARAM-DEF', 'MiniDevErrorDetect', 'false'),
+			param('ECUC-INTEGER-PARAM-DEF', 'MiniCount', '0x1F'),
+			param('ECUC-FLOAT-PARAM-DEF', 'MiniPeriod', '-0.5'),
+		].join('');
+		const text = generateMini(miniValues(general)).files[0]?.text ?? '';
+
+		expect(text).toContain('#define MiniDevErrorDetect STD_OFF /* [ECUC_Mini_00001] */\n');
+		expect(text).toContain('#define MiniCount 31u /* [ECUC_Mini_00002] */\n');
+		expect(text).toContain('#define MiniPeriod (-0.5)\n');
+	});
+
+
+	it('says "none" for an empty section', () =>
+	{
+		const text = generateMini(miniValues(param('ECUC-BOOLEAN-PARAM-DEF', 'MiniDevErrorDetect', 'true'))).files[0]?.text ?? '';
+
+		expect(text).toContain('/******************* Pre-compile values *******************/\n\n/*[SWS_BSW_00183, SWS_BSW_00126] the module-wide values of /MiniEcu/MiniCfg, named like their parameter*/\n#define MiniDevErrorDetect STD_ON /* [ECUC_Mini_00001] */\n');
+
+		const noSymbols = generateConfig([{ name: 'mini-defs.arxml', text: MINI_DEFS }, { name: 'mini.arxml', text: miniValues().text.replace(/<ECUC-CONTAINER-VALUE><SHORT-NAME>Ch[AB][\s\S]*?<\/SUB-CONTAINERS><\/ECUC-CONTAINER-VALUE>/g, '') }], '/MiniEcu', VERSION);
+
+		expect(noSymbols.issues).toEqual([]);
+		expect(noSymbols.files[0]?.text).toContain('/******************* Symbolic names *******************/\n\n/*none in this configuration*/\n');
+	});
+
+
+	it('refuses a missing mandatory value: a warning while editing, but code can\'t be generated without it [TPS_ECUC_06010]', () =>
+	{
+		const result = generateMini(miniValues(param('ECUC-INTEGER-PARAM-DEF', 'MiniCount', '1')));
+
+		expect(result.files).toEqual([]);
+		expect(result.issues).toMatchObject([{ severity: 'error', file: 'mini.arxml', message: expect.stringContaining('MiniDevErrorDetect is missing') }]);
+		expect(result.issues[0]?.message).toContain('TPS_ECUC_06010');
+	});
+
+
+	it('refuses a model with errors, e.g. a value out of its range [TPS_ECUC_02027]', () =>
+	{
+		const result = generateMini(miniValues(GENERAL.replace('<VALUE>-3</VALUE>', '<VALUE>500</VALUE>')));
+
+		expect(result.files).toEqual([]);
+		expect(result.issues).toMatchObject([{ severity: 'error', message: expect.stringContaining('[TPS_ECUC_02027]') }]);
+	});
+
+
+	it('refuses a configuration that isn\'t VARIANT-PRE-COMPILE: only pre-compile values become #defines [TPS_ECUC_02108]', () =>
+	{
+		const result = generateMini(miniValues(GENERAL, 'VARIANT-POST-BUILD'));
+
+		expect(result.files).toEqual([]);
+		expect(result.issues).toMatchObject([{ severity: 'error', file: 'mini.arxml', message: expect.stringContaining('VARIANT-POST-BUILD') }]);
+		expect(result.issues[0]?.message).toContain('[TPS_ECUC_02108]');
+	});
+
+
+	it('refuses two configurations of the same module, both would be Mini_Cfg.h [SWS_BSW_00249]', () =>
+	{
+		const result = generateMini(miniValues(GENERAL, 'VARIANT-PRE-COMPILE', ['MiniCfg', 'MiniCfg2']));
+
+		expect(result.files).toEqual([]);
+		expect(result.issues).toMatchObject([{ severity: 'error', file: 'mini.arxml', message: expect.stringContaining('/MiniEcu/MiniCfg2') }]);
+		expect(result.issues[0]?.message).toContain('[SWS_BSW_00249]');
+	});
+
+
+	it('refuses INF and NaN, C has no literal for them [TPS_ECUC_06034]', () =>
+	{
+		const result = generateMini(miniValues(GENERAL.replace('<VALUE>2</VALUE>', '<VALUE>INF</VALUE>')));
+
+		expect(result.files).toEqual([]);
+		expect(result.issues).toMatchObject([{ severity: 'error', message: expect.stringContaining('MiniPeriod = INF') }]);
+		expect(result.issues[0]?.message).toContain('[TPS_ECUC_06034]');
+	});
+
+
+	it('explains an unknown package and a package without module configurations', () =>
+	{
+		expect(() => generateConfig([{ name: 'mini-defs.arxml', text: MINI_DEFS }, miniValues()], '/Nope', VERSION))
+			.toThrow('"/Nope" isn\'t a package of this folder. Give the package that holds the ECU\'s module configurations, e.g. /SensorEcu_Bsw (what "vgt config derive" writes).');
+		expect(() => generateConfig([{ name: 'mini-defs.arxml', text: MINI_DEFS }, miniValues()], '/Empty', VERSION))
+			.toThrow('"/Empty" has no ECUC-MODULE-CONFIGURATION-VALUES, so there\'s nothing to generate. Add one with "vgt config add" or "vgt config derive".');
+	});
+});
+
+
+describe('generateConfig: the vehicle-speed example (golden files)', () =>
+{
+	it.each(['SensorEcu', 'DashboardEcu'])('%s: exactly the committed headers in bsw/, one per module', (ecu) =>
+	{
+		const result = generateConfig(EXAMPLE, `/${ecu}_Bsw`, VERSION);
+		const golden = readdirSync(new URL(`bsw/${ecu}/`, EXAMPLE_URL)).sort();
+
+		expect(result.issues).toEqual([]);
+		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.h', 'Can_Cfg.h', 'Com_Cfg.h', 'EcuC_Cfg.h', 'PduR_Cfg.h']);
+		expect(golden).toEqual(['CanIf_Cfg.h', 'Can_Cfg.h', 'Com_Cfg.h', 'EcuC_Cfg.h', 'PduR_Cfg.h']);
+
+		for (const file of result.files)
+		{
+			expect(file.text, file.name).toBe(readFileSync(new URL(`bsw/${ecu}/${file.name}`, EXAMPLE_URL), 'utf8'));
+		}
+	});
+
+
+	it('gives byte-identical files on every run (rule 11)', () =>
+	{
+		expect(generateConfig(EXAMPLE, '/SensorEcu_Bsw', VERSION)).toEqual(generateConfig(EXAMPLE, '/SensorEcu_Bsw', VERSION));
+	});
+});

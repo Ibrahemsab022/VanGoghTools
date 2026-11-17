@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     09:20 PM, Saturday, November 14, 2026
+ * Last Update:     10:01 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -115,22 +115,24 @@ describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - re
 			expect(await run(args, io), args.join(' ')).toMatchObject({ exitCode: 0 });
 		}
 
-		/*the model files, the ECU views in extract/, plus the headers the last command wrote into gen/*/
+		/*the model files, the ECU views in extract/, the contract headers in gen/ and each ECU's config headers in bsw/<Ecu>/*/
 		const generated = [...files.keys()].filter((path) => dirname(path) === 'gen');
 		const views = [...files.keys()].filter((path) => dirname(path) === 'extract');
+		const configs = [...files.keys()].filter((path) => dirname(dirname(path)) === 'bsw');
 
 		expect([...files.keys()].filter((path) => dirname(path) === '.').sort()).toEqual([...NAMES].sort());
 		expect(generated.map((path) => basename(path)).sort()).toEqual(readdirSync(new URL('gen/', EXAMPLE_URL)).sort());
 		expect(views.map((path) => basename(path)).sort()).toEqual(readdirSync(new URL('extract/', EXAMPLE_URL)).sort());
+		expect(configs.map((path) => path.split(sep).join('/')).sort()).toEqual(['DashboardEcu', 'SensorEcu'].flatMap((ecu) => readdirSync(new URL(`bsw/${ecu}/`, EXAMPLE_URL)).map((name) => `bsw/${ecu}/${name}`)).sort());
 
 		for (const name of NAMES)
 		{
 			expect(files.get(name), name).toBe(committedWithoutComments(name));
 		}
 
-		for (const path of [...generated, ...views])
+		for (const path of [...generated, ...views, ...configs])
 		{
-			expect(files.get(path), path).toBe(readFileSync(new URL(`${dirname(path)}/${basename(path)}`, EXAMPLE_URL), 'utf8'));
+			expect(files.get(path), path).toBe(readFileSync(new URL(path.split(sep).join('/'), EXAMPLE_URL), 'utf8'));
 		}
 
 		const inputs = NAMES.map((name) => ({ name, text: files.get(name) ?? '' }));

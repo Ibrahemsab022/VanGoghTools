@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     09:20 PM, Saturday, November 14, 2026
+ * Last Update:     10:01 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -419,5 +419,38 @@ describe('vgt generate contract', () =>
 	{
 		expect((await run(['generate', 'contract', 'empty', '--out', 'gen'], NO_FILES)).output).toBe('error: empty has no .arxml files, there\'s no model to generate from.');
 		expect((await run(['generate', 'contract', '.'], NO_FILES)).output).toContain('vgt generate contract <folder> --out <dir>');
+	});
+});
+
+
+describe('vgt generate config', () =>
+{
+	const EXAMPLE = ['DataTypes', 'Interfaces', 'SpeedSensor', 'Dashboard', 'Composition', 'Network', 'SensorEcu_Bsw', 'DashboardEcu_Bsw'].map((name) => `examples/vehicle-speed/${name}.arxml`);
+
+
+	it('writes one <Module>_Cfg.h per module configuration of the package into --out and lists them', async () =>
+	{
+		const result = await run(['generate', 'config', 'examples/vehicle-speed', '--package', '/SensorEcu_Bsw', '--out', 'bsw'], filesFrom(EXAMPLE));
+
+		expect(result).toEqual({ exitCode: 0, output: 'Generated 5 configuration headers of /SensorEcu_Bsw in bsw: CanIf_Cfg.h, Can_Cfg.h, Com_Cfg.h, EcuC_Cfg.h, PduR_Cfg.h' });
+		expect(written.map((file) => file.path)).toContain(join('bsw', 'Com_Cfg.h'));
+	});
+
+
+	it('writes nothing for an unknown package or a broken model, and says why', async () =>
+	{
+		const unknown = await run(['generate', 'config', '.', '--package', '/Nope', '--out', 'bsw'], filesFrom(EXAMPLE));
+		const broken = await run(['generate', 'config', '.', '--package', '/Nope', '--out', 'bsw'], filesFrom(['broken-refs.arxml']));
+
+		expect(unknown).toMatchObject({ exitCode: 1, output: expect.stringContaining('error: "/Nope" isn\'t a package of this folder.') });
+		expect(broken.exitCode).toBe(1);
+		expect(written).toEqual([]);
+	});
+
+
+	it('explains an empty folder, and shows the usage for missing arguments', async () =>
+	{
+		expect((await run(['generate', 'config', 'empty', '--package', '/P', '--out', 'bsw'], NO_FILES)).output).toBe('error: empty has no .arxml files, there\'s no model to generate from.');
+		expect((await run(['generate', 'config', '.', '--out', 'bsw'], NO_FILES)).output).toContain('vgt generate config <folder> --package </Ecu_Bsw> --out <dir>');
 	});
 });

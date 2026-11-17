@@ -1,0 +1,325 @@
+/***************************************************************************************************
+ * @file:           config.ts
+ * @brief:          BSW configuration generator: one pre-compile <Module>_Cfg.h per module configuration
+ * @author:         Ibrahim Saber
+ * @version:        1.0
+ * @date:           17-11-2026
+ * Last Update:     10:01 PM, Tuesday, November 17, 2026
+ ****************************************************************************************************/
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/******************* Includes *******************/
+
+import { findChild } from '../xml/serialize.js';
+import type { XmlElement } from '../xml/types.js';
+import { checkBehaviors } from '../model/behavior.js';
+import { checkCompositions } from '../model/composition.js';
+import { checkEcucValues, findEcucDefinition, loadBundledDefinitions } from '../model/ecuc.js';
+import { issueAt, loadModel } from '../model/load.js';
+import { checkMappings } from '../model/mapping.js';
+import { checkReferences } from '../model/references.js';
+import { checkSystem, parseInteger } from '../model/system.js';
+import type { ArModel, EcucContainerValue, EcucModuleValues, ModelFile, ModelIssue } from '../model/types.js';
+import { childText, lastName, readEcucModuleValues, shortNameOf } from '../model/views.js';
+import type { ContractResult } from './contract.js';
+import { fileHeader } from './templates.js';
+
+
+/******************* Types *******************/
+
+/*one #define line before formatting: its name, its C value and what the trailing comment says*/
+interface Define
+{
+	name: string;
+	value: string;
+	note: string;
+}
+
+
+/*what one module's walk finds*/
+interface ModuleDefines
+{
+	values: Define[];
+	symbols: Define[];
+	issues: ModelIssue[];
+}
+
+
+/******************* Constants *******************/
+
+/*the only variant VanGoghTools writes [constr_3590], where every value is a pre-compile value*/
+const PRE_COMPILE = 'VARIANT-PRE-COMPILE';
+
+/*the parameter kinds that have an obvious C constant; enumerations and strings wait for the BSW runtime (X3)*/
+const NUMERIC_DEFS: ReadonlySet<string> = new Set(['ECUC-BOOLEAN-PARAM-DEF', 'ECUC-INTEGER-PARAM-DEF', 'ECUC-FLOAT-PARAM-DEF']);
+
+
+/******************* Public API *******************/
+
+/**
+ * 	Description:                This Function is used to generate <Module>_Cfg.h for every module configuration of one package
+ * 	Parameters:                 - inputs: every .arxml of the project
+ * 								- packagePath: the package with one ECU's module configurations, e.g. /SensorEcu_Bsw
+ * 								- version: the tool version, written into each file's header
+ * 	Returns:                    - ContractResult: the files sorted by name, or the issues that prevent them
+ * 	Preconditions:              - None
+ * 	Side effects:               No side effects, the caller writes the files
+ * 	Post Conditions:            The same input gives byte-identical files (rule 11)
+ * 	Synch/Asynch:               Synch.
+ * 	Throws:                     Error with an explanation for an unknown package, or one without module configurations
+ */
+export function generateConfig(inputs: readonly { name: string; text: string }[], packagePath: string, version: string): ContractResult
+{
+	const { model, issues: loadIssues } = loadModel(inputs);
+
+	if (model.byPath.get(packagePath)?.[0]?.element.name !== 'AR-PACKAGE')
+	{
+		throw new Error(`"${packagePath}" isn't a package of this folder. Give the package that holds the ECU's module configurations, e.g. /SensorEcu_Bsw (what "vgt config derive" writes).`);
+	}
+
+	const modules = readEcucModuleValues(model).filter((module) => module.path === `${packagePath}/${module.shortName}`);
+
+	if (modules.length === 0)
+	{
+		throw new Error(`"${packagePath}" has no ECUC-MODULE-CONFIGURATION-VALUES, so there's nothing to generate. Add one with "vgt config add" or "vgt config derive".`);
+	}
+
+	/*[constr_3594, constr_3595, constr_3599, TPS_ECUC_06010] a missing value is fine while editing, not now: in this package's files it's an error*/
+	const ourFiles = new Set(modules.map((module) => model.byPath.get(module.path)?.[0]?.file.name));
+	const ecucIssues = checkEcucValues(model, loadBundledDefinitions()).map((issue) => (ourFiles.has(issue.file) ? { ...issue, severity: 'error' as const } : issue));
+	const errors = [...loadIssues, ...checkReferences(model), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model), ...ecucIssues].filter((issue) => issue.severity === 'error');
+
+	if (errors.length > 0)
+	{
+		return { files: [], issues: errors };
+	}
+
+	const issues: ModelIssue[] = [];
+	const files = new Map<string, string>();
+
+	for (const module of modules)
+	{
+		const file = model.byPath.get(module.path)?.[0]?.file;
+		const mip = lastName(module.definitionPath ?? '');
+		const name = `${mip}_Cfg.h`;
+
+		if (file === undefined)
+		{
+			continue;
+		}
+
+		/*[TPS_ECUC_02108] only values of effective configuration class PreCompile become #defines*/
+		if (childText(module.element, 'IMPLEMENTATION-CONFIG-VARIANT') !== PRE_COMPILE)
+		{
+			issues.push(issueAt(file, module.element, 'error', `"${module.path}" is ${childText(module.element, 'IMPLEMENTATION-CONFIG-VARIANT') ?? 'without an IMPLEMENTATION-CONFIG-VARIANT'}, but VanGoghTools only generates pre-compile configurations: values become #defines in ${name} only when they're PreCompile [TPS_ECUC_02108]. Set it to ${PRE_COMPILE} (what "vgt config add" writes).`));
+			continue;
+		}
+
+		/*[SWS_BSW_00249] two configurations of one module would both be <Mip>_Cfg.h, with the same include guard*/
+		if (files.has(name))
+		{
+			issues.push(issueAt(file, module.element, 'error', `"${module.path}" is a second configuration of ${mip} in ${packagePath}, and both would be generated as ${name} with the same include guard, which must be unique [SWS_BSW_00249]. Keep one ${mip} configuration per ECU package.`));
+			continue;
+		}
+
+		const found = moduleDefines(model, module, file);
+
+		issues.push(...found.issues);
+		files.set(name, headerText(name, module.path, found, version));
+	}
+
+	if (issues.length > 0)
+	{
+		return { files: [], issues };
+	}
+
+	/*sorted by plain code units, so the order never depends on the locale*/
+	return { files: [...files].map(([name, text]) => ({ name, text })).sort((a, b) => ((a.name < b.name) ? -1 : 1)), issues: [] };
+}
+
+
+/******************* Walk *******************/
+
+/**
+ * 	Description:                This Function is used to collect the #defines of one module configuration
+ * 	Parameters:                 - model: the loaded model (definitions come from it first, then ours)
+ * 								- module: the module configuration
+ * 								- file: the file it's in, for the issues
+ * 	Returns:                    - ModuleDefines: the module-wide values, the symbolic names, and values C can't express
+ * 	Preconditions:              - checkEcucValues found no errors, so every DEFINITION-REF resolves
+ * 	Side effects:               No side effects
+ * 	Post Conditions:            Both lists sorted by macro name
+ * 	Synch/Asynch:               Synch.
+ */
+function moduleDefines(model: ArModel, module: EcucModuleValues, file: ModelFile): ModuleDefines
+{
+	const mip = lastName(module.definitionPath ?? '');
+	const found: ModuleDefines = { values: [], symbols: [], issues: [] };
+
+	/*module-wide means every container on the way down occurs at most once (upperMultiplicity 1)*/
+	const walk = (container: EcucContainerValue, moduleWide: boolean): void =>
+	{
+		const definition = findEcucDefinition(model, container.definitionPath ?? '');
+		const once = moduleWide && (definition !== undefined) && (childText(definition.element, 'UPPER-MULTIPLICITY') === '1') && (childText(definition.element, 'UPPER-MULTIPLICITY-INFINITE') !== 'true');
+		const ids = (definition === undefined) ? new Map<string, string>() : idComments(findChild(definition.element, 'PARAMETERS'));
+
+		for (const parameter of container.parameters)
+		{
+			const parameterDefinition = findEcucDefinition(model, parameter.definitionPath ?? '')?.element;
+			const name = lastName(parameter.definitionPath ?? '');
+			const id = ids.get(name);
+			const symbolic = (parameterDefinition !== undefined) && (childText(parameterDefinition, 'SYMBOLIC-NAME-VALUE') === 'true');
+
+			if ((parameterDefinition === undefined) || (parameter.value === undefined) || !NUMERIC_DEFS.has(parameterDefinition.name) || (!symbolic && !once))
+			{
+				continue;
+			}
+
+			const value = cValue(parameterDefinition.name, parameter.value);
+
+			if (value === undefined)
+			{
+				found.issues.push(issueAt(file, parameter.element, 'error', `${name} = ${parameter.value} can't be written as a C constant in ${mip}_Cfg.h, C has no literal for INF or NaN [TPS_ECUC_06034]. Give it a finite value.`));
+				continue;
+			}
+
+			/*[TPS_ECUC_02108, SWS_BSW_00200] <Mip>Conf_<container definition>_<container value>*/
+			if (symbolic)
+			{
+				found.symbols.push({ name: `${mip}Conf_${lastName(container.definitionPath ?? '')}_${container.shortName}`, value, note: (id === undefined) ? name : `[${id}] ${name}` });
+			}
+
+			/*[SWS_BSW_00126] the camel case name <Ma><Pn> is the parameter's own short name*/
+			else
+			{
+				found.values.push({ name, value, note: (id === undefined) ? '' : `[${id}]` });
+			}
+		}
+
+		for (const sub of container.subContainers)
+		{
+			walk(sub, once);
+		}
+	};
+
+	for (const container of module.containers)
+	{
+		walk(container, true);
+	}
+
+	const byName = (a: Define, b: Define): number => ((a.name < b.name) ? -1 : 1);
+	found.values.sort(byName);
+	found.symbols.sort(byName);
+
+	return found;
+}
+
+
+/******************* Helpers *******************/
+
+/**
+ * 	Description:                This Function is used to turn an ECUC value into a C constant
+ * 	Parameters:                 - definitionTag: ECUC-BOOLEAN-PARAM-DEF, ECUC-INTEGER-PARAM-DEF or ECUC-FLOAT-PARAM-DEF
+ * 								- text: the value as written in the ARXML (already checked by checkEcucValues)
+ * 	Returns:                    - string, or undefined for INF and NaN
+ * 	Preconditions:              - None
+ * 	Side effects:               No side effects
+ * 	Post Conditions:            Negative numbers in parentheses, so a macro never changes the expression around it
+ * 	Synch/Asynch:               Synch.
+ */
+function cValue(definitionTag: string, text: string): string | undefined
+{
+	switch (definitionTag)
+	{
+		case 'ECUC-BOOLEAN-PARAM-DEF':
+		{
+			/*[TPS_ECUC_02127] 1 and 0 stand for true and false; STD_ON/STD_OFF come from Std_Types.h [SWS_Std_00010]*/
+			return ((text === 'true') || (text === '1')) ? 'STD_ON' : 'STD_OFF';
+		}
+
+		case 'ECUC-INTEGER-PARAM-DEF':
+		{
+			/*hex, binary or octal input written in decimal; unsigned ones get the u suffix (MISRA C:2012 rule 7.2)*/
+			const value = parseInteger(text.startsWith('+') ? text.slice(1) : text) ?? 0;
+
+			return (value < 0) ? `(${value})` : `${value}u`;
+		}
+
+		default:
+		{
+			const value = Number(text);
+
+			if (!Number.isFinite(value))
+			{
+				return undefined;
+			}
+
+			/*a whole number still has to read as a floating constant in C, 2 becomes 2.0*/
+			const written = /^-?[0-9]+$/.test(String(value)) ? `${value}.0` : String(value);
+
+			return (value < 0) ? `(${written})` : written;
+		}
+	}
+}
+
+
+/*the <!-- [ECUC_X_n] --> comment right before each definition in a wrapper, by short name (how defs/R22-11 cites IDs)*/
+function idComments(wrapper: XmlElement | undefined): Map<string, string>
+{
+	const ids = new Map<string, string>();
+	let comment: string | undefined;
+
+	for (const node of wrapper?.children ?? [])
+	{
+		if (node.kind === 'comment')
+		{
+			comment = /^<!-- \[(ECUC_[A-Za-z]+_\d+)\] -->$/.exec(node.raw)?.[1];
+		}
+
+		else if (node.kind === 'element')
+		{
+			if (comment !== undefined)
+			{
+				ids.set(shortNameOf(node), comment);
+			}
+
+			comment = undefined;
+		}
+	}
+
+	return ids;
+}
+
+
+/*one section of #define lines, "none" when it's empty*/
+function section(title: string, intro: string, defines: readonly Define[]): string
+{
+	const lines = defines.map((define) => `#define ${define.name} ${define.value}${(define.note === '') ? '' : ` /* ${define.note} */`}`);
+
+	return `/******************* ${title} *******************/\n\n${(lines.length === 0) ? '/*none in this configuration*/' : [intro, ...lines].join('\n')}\n`;
+}
+
+
+/*the whole header: guard, Std_Types.h, the module-wide values, the symbolic names*/
+function headerText(name: string, modulePath: string, found: ModuleDefines, version: string): string
+{
+	const guard = name.replace('.', '_').toUpperCase();
+
+	return `${fileHeader(name, version)}/*[SWS_BSW_00249] protected against multiple inclusion*/
+#ifndef ${guard}
+#define ${guard}
+
+
+/******************* Includes *******************/
+
+/*STD_ON and STD_OFF [SWS_Std_00010]*/
+#include "Std_Types.h"
+
+
+${section('Pre-compile values', `/*[SWS_BSW_00183, SWS_BSW_00126] the module-wide values of ${modulePath}, named like their parameter*/`, found.values)}
+
+${section('Symbolic names', '/*[TPS_ECUC_02108, SWS_BSW_00200] <Mip>Conf_<container definition>_<container>, for the modules using these handles*/', found.symbols)}
+
+#endif /* ${guard} */
+`;
+}
