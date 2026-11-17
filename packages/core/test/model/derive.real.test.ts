@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     09:20 PM, Saturday, November 14, 2026
+ * Last Update:     10:31 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -17,6 +17,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { author, type AuthorAction, type AuthorResult } from '../../src/model/author.js';
 import { checkEcucValues, loadBundledDefinitions } from '../../src/model/ecuc.js';
 import { loadModel } from '../../src/model/load.js';
+import { checkRteConfig } from '../../src/model/rte.js';
 import { childrenOf, childText, lastName } from '../../src/model/views.js';
 import { findSchema, schemaCacheDir } from '../../src/schema/fetch.js';
 import { loadSchemaIndex, type SchemaIndex } from '../../src/schema/order.js';
@@ -61,6 +62,21 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 	function derive(ecuPath: string, files = EXAMPLE, target = 'Bsw.arxml'): AuthorResult
 	{
 		return author({ files, target, schema, subtypes }, { kind: 'configDerive', ecuPath });
+	}
+
+	/*the example with one text replaced in one of its files*/
+	function withChange(name: string, from: string, to: string): { name: string; text: string }[]
+	{
+		return EXAMPLE.map((file) =>
+		{
+			if (file.name !== name)
+			{
+				return file;
+			}
+
+			expect(file.text).toContain(from);
+			return { name: file.name, text: file.text.replace(from, to) };
+		});
 	}
 
 	/*the example with one text replaced in Network.arxml*/
@@ -136,6 +152,64 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 		expect(at('Com/ComConfig/SpeedPdu', 'ComIPduDirection')).toEqual(['RECEIVE']);
 		expect(at('Com/ComConfig/SpeedPdu', 'ComIPduMainFunctionRef')).toEqual(['/DashboardEcu_Bsw/Com/ComConfig/MainRx']);
 		expect(result.text).not.toContain('MainTx');
+	});
+
+
+	it('maps the sensor\'s init event onto Task_Init and its 10 ms event onto Task_10ms with a cyclic 10 ms alarm', () =>
+	{
+		const result = derive('/Ecus/SensorEcu');
+		const at = (path: string, name: string): string[] => valuesIn(result.text, `/SensorEcu_Bsw/${path}`, name);
+		const os = '/SensorEcu_Bsw/Os';
+
+		expect(result.issues).toEqual([]);
+		expect(checkRteConfig(loadModel([...EXAMPLE, { name: 'Bsw.arxml', text: result.text }]).model)).toEqual([]);
+
+		/*[ECUC_Os_00075] init above the periodic task; [ECUC_Os_00404] the period for the RTE; [ECUC_Os_00081] autostart*/
+		expect(at('Os/Task_Init', 'OsTaskPriority')).toEqual(['1']);
+		expect(at('Os/Task_10ms', 'OsTaskPriority')).toEqual(['0']);
+		expect(at('Os/Task_10ms', 'OsTaskPeriod')).toEqual(['0.01']);
+		expect(at('Os/Task_Init/OsTaskAutostart', 'OsTaskAppModeRef')).toEqual([`${os}/OSDEFAULTAPPMODE`]);
+		expect(at('Os/SystemTimer', 'OsSecondsPerTick')).toEqual(['0.001']);
+
+		/*[ECUC_Os_00005, ECUC_Os_00008, ECUC_Os_00010, ECUC_Os_00012] 10 ticks of 1 ms, then every 10 ticks*/
+		expect(at('Os/Alarm_10ms', 'OsAlarmCounterRef')).toEqual([`${os}/SystemTimer`]);
+		expect(at('Os/Alarm_10ms/OsAlarmAction/OsAlarmActivateTask', 'OsAlarmActivateTaskRef')).toEqual([`${os}/Task_10ms`]);
+		expect(at('Os/Alarm_10ms/OsAlarmAutostart', 'OsAlarmAlarmTime')).toEqual(['10']);
+		expect(at('Os/Alarm_10ms/OsAlarmAutostart', 'OsAlarmCycleTime')).toEqual(['10']);
+
+		/*[ECUC_Rte_09004, ECUC_Rte_09019, ECUC_Rte_09021, ECUC_Rte_09023, ECUC_Rte_09024]*/
+		expect(at('Rte/Sensor', 'RteSoftwareComponentInstanceRef')).toEqual(['/Compositions/VehicleSpeed/Sensor']);
+		expect(at('Rte/Sensor/Ev_10ms', 'RteEventRef')).toEqual(['/Swcs/SpeedSensor/SpeedSensor_Behavior/Ev_10ms']);
+		expect(at('Rte/Sensor/Ev_10ms', 'RteMappedToTaskRef')).toEqual([`${os}/Task_10ms`]);
+		expect(at('Rte/Sensor/Ev_10ms', 'RtePositionInTask')).toEqual(['0']);
+		expect(at('Rte/Sensor/Ev_10ms', 'RteUsedOsAlarmRef')).toEqual([`${os}/Alarm_10ms`]);
+		expect(at('Rte/Sensor/Ev_Init', 'RteMappedToTaskRef')).toEqual([`${os}/Task_Init`]);
+		expect(at('Rte/Sensor/Ev_Init', 'RteUsedOsAlarmRef')).toEqual([]);
+	});
+
+
+	it('maps the dashboard\'s data-received event onto Task_DataReceived, the lowest priority, without an alarm or counter', () =>
+	{
+		const result = derive('/Ecus/DashboardEcu');
+		const at = (path: string, name: string): string[] => valuesIn(result.text, `/DashboardEcu_Bsw/${path}`, name);
+
+		expect(checkRteConfig(loadModel([...EXAMPLE, { name: 'Bsw.arxml', text: result.text }]).model)).toEqual([]);
+		expect(at('Os/Task_DataReceived', 'OsTaskPriority')).toEqual(['0']);
+		expect(at('Os/Task_Init', 'OsTaskPriority')).toEqual(['1']);
+		expect(at('Rte/Dashboard/Ev_SpeedReceived', 'RteMappedToTaskRef')).toEqual(['/DashboardEcu_Bsw/Os/Task_DataReceived']);
+		expect(result.text).not.toContain('<SHORT-NAME>SystemTimer</SHORT-NAME>');
+		expect(result.text).not.toContain('Alarm_');
+	});
+
+
+	it('refuses a period that isn\'t a whole millisecond and an event kind the layout doesn\'t map [SWS_Rte_CONSTR_09123, SWS_Rte_02254]', () =>
+	{
+		const odd = withChange('SpeedSensor.arxml', '<PERIOD>0.01</PERIOD>', '<PERIOD>0.0025</PERIOD>');
+		const background = withChange('SpeedSensor.arxml', '<INIT-EVENT>', '<BACKGROUND-EVENT>').map((file) => ({ ...file, text: file.text.replace('</INIT-EVENT>', '</BACKGROUND-EVENT>') }));
+
+		expect(() => derive('/Ecus/SensorEcu', odd)).toThrow('"/Swcs/SpeedSensor/SpeedSensor_Behavior/Ev_10ms" runs every 0.0025 s, but the virtual ECU\'s system tick is 1 ms');
+		expect(() => derive('/Ecus/SensorEcu', odd)).toThrow('[SWS_Rte_CONSTR_09123]');
+		expect(() => derive('/Ecus/SensorEcu', background)).toThrow('"/Swcs/SpeedSensor/SpeedSensor_Behavior/Ev_Init" is a BACKGROUND-EVENT; "vgt config derive" maps init, timing and data-received events so far.');
 	});
 
 

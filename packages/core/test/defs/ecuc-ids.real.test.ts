@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           11-11-2026
- * Last Update:     08:20 PM, Wednesday, November 11, 2026
+ * Last Update:     10:31 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -94,7 +94,7 @@ async function flatText(doc: SpecDocument): Promise<string>
 function swsMismatch(item: Definition, text: string): string | undefined
 {
 	const blocks = text.split('SWSItem[').filter((block) => block.startsWith(`${item.id ?? ''}]`));
-	const label = (item.tag === 'ECUC-MODULE-DEF') ? 'ModuleName' : (item.tag === 'ECUC-PARAM-CONF-CONTAINER-DEF') ? 'ContainerName' : 'ParameterName';
+	const label = (item.tag === 'ECUC-MODULE-DEF') ? 'ModuleName' : (item.tag === 'ECUC-PARAM-CONF-CONTAINER-DEF') ? 'ContainerName' : (item.tag === 'ECUC-CHOICE-CONTAINER-DEF') ? 'ChoiceContainerName' : 'ParameterName';
 	const problems = blocks.map((block) =>
 	{
 		const parents = (/ParentContainer(.*?)Description/.exec(block)?.[1] ?? '').split(',');

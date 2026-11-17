@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     09:20 PM, Saturday, November 14, 2026
+ * Last Update:     10:31 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -99,6 +99,23 @@ describe.skipIf(xsdPath === undefined)('config add / set / remove - real R22-11 
 			'          <IMPLEMENTATION-CONFIG-VARIANT>VARIANT-PRE-COMPILE</IMPLEMENTATION-CONFIG-VARIANT>',
 			'        </ECUC-MODULE-CONFIGURATION-VALUES>',
 		].join('\n'));
+	});
+
+
+	it('adds a choice container and the container chosen inside it [TPS_ECUC_03020]', () =>
+	{
+		const alarm = '/Bsw/Os/Alarm_10ms';
+		const result = run('Os.arxml',
+			{ kind: 'configAdd', path: '/Bsw/Os', definition: 'Os' },
+			{ kind: 'configAdd', path: '/Bsw/Os/Task_10ms', definition: 'OsTask' },
+			{ kind: 'configAdd', path: alarm, definition: 'OsAlarm' },
+			{ kind: 'configAdd', path: `${alarm}/OsAlarmAction`, definition: 'OsAlarmAction' },
+			{ kind: 'configAdd', path: `${alarm}/OsAlarmAction/OsAlarmActivateTask`, definition: 'OsAlarmActivateTask' },
+			{ kind: 'configSet', containerPath: `${alarm}/OsAlarmAction/OsAlarmActivateTask`, name: 'OsAlarmActivateTaskRef', value: '/Bsw/Os/Task_10ms', append: false });
+
+		expect(result.text).toContain(`<DEFINITION-REF DEST="ECUC-CHOICE-CONTAINER-DEF">${DEFS}/Os/OsAlarm/OsAlarmAction</DEFINITION-REF>`);
+		expect(result.text).toContain(`<DEFINITION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">${DEFS}/Os/OsAlarm/OsAlarmAction/OsAlarmActivateTask</DEFINITION-REF>`);
+		expect(result.text).toContain('<VALUE-REF DEST="ECUC-CONTAINER-VALUE">/Bsw/Os/Task_10ms</VALUE-REF>');
 	});
 
 
@@ -222,7 +239,7 @@ describe.skipIf(xsdPath === undefined)('config add / set / remove - real R22-11 
 		expect(() => attempt({ kind: 'configSet', containerPath: '/SensorEcu_Bsw/Com/ComGeneral', name: 'Nope', value: '1', append: false }))
 			.toThrow('allowed here: ComEnableSignalGroupArrayApi, ComSupportedIPduGroups, ComVersionInfoApi [TPS_ECUC_03038, TPS_ECUC_03039].');
 		expect(() => attempt({ kind: 'configAdd', path: '/SensorEcu_Bsw/Dem', definition: 'Dem' }))
-			.toThrow('VanGoghTools ships: Can, CanIf, Com, EcuC, PduR [constr_3591].');
+			.toThrow('VanGoghTools ships: Can, CanIf, Com, EcuC, Os, PduR, Rte [constr_3591].');
 	});
 
 

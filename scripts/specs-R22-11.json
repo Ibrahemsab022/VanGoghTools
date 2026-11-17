@@ -6,6 +6,8 @@
 		{ "module": "PduR", "file": "AUTOSAR_SWS_PDURouter.pdf", "sha256": "1c945f24276defefaa5d1686811739e291324e59272a38b2b9b3361d23c6b284" },
 		{ "module": "CanIf", "file": "AUTOSAR_SWS_CANInterface.pdf", "sha256": "ceb3ec598693d81feab5da8f25daad8a96f0d0ed5ff4ec06e98d572952d5ffe4" },
 		{ "module": "Can", "file": "AUTOSAR_SWS_CANDriver.pdf", "sha256": "0ddbf531c1e04b049895378e02af1ac092cf962288bb20ce1a5cf52b2b277d31" },
+		{ "module": "Os", "file": "AUTOSAR_SWS_OS.pdf", "sha256": "b6b78f816d8fb6fcb947f41baca73cf1e36c3be369c313edd5276769f4b3daab", "pages": [212, 278] },
+		{ "module": "Rte", "file": "AUTOSAR_SWS_RTE.pdf", "sha256": "a07016cd6eb0d8faa13342d871164b0ca13b2dd63f5d79e823cc1cd55120cdd9", "pages": [969, 1110] },
 		{ "module": "EcuC", "file": "AUTOSAR_TPS_SystemTemplate.pdf", "sha256": "ccc52bd83d8d272613c6adc6f7628a1d056c93620dab2d8502631280783caa30", "pages": [1091, 1107] }
 	]
 }

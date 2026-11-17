@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     10:01 PM, Tuesday, November 17, 2026
+ * Last Update:     10:31 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -243,8 +243,8 @@ describe('generateConfig: the vehicle-speed example (golden files)', () =>
 		const golden = readdirSync(new URL(`bsw/${ecu}/`, EXAMPLE_URL)).sort();
 
 		expect(result.issues).toEqual([]);
-		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.h', 'Can_Cfg.h', 'Com_Cfg.h', 'EcuC_Cfg.h', 'PduR_Cfg.h']);
-		expect(golden).toEqual(['CanIf_Cfg.h', 'Can_Cfg.h', 'Com_Cfg.h', 'EcuC_Cfg.h', 'PduR_Cfg.h']);
+		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.h', 'Can_Cfg.h', 'Com_Cfg.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
+		expect(golden).toEqual(['CanIf_Cfg.h', 'Can_Cfg.h', 'Com_Cfg.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
 
 		for (const file of result.files)
 		{

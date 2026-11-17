@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           11-11-2026
- * Last Update:     08:20 PM, Wednesday, November 11, 2026
+ * Last Update:     10:31 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -37,11 +37,11 @@ export interface Definition
 
 /******************* Constants *******************/
 
-export const MODULES = ['EcuC', 'Can', 'CanIf', 'PduR', 'Com'];
+export const MODULES = ['EcuC', 'Can', 'CanIf', 'PduR', 'Com', 'Os', 'Rte'];
 
 /*the definition element tags we write; literals aren't definitions of their own in the SWS tables*/
 export const DEFINITION_TAGS: ReadonlySet<string> = new Set([
-	'ECUC-MODULE-DEF', 'ECUC-PARAM-CONF-CONTAINER-DEF', 'ECUC-BOOLEAN-PARAM-DEF', 'ECUC-INTEGER-PARAM-DEF', 'ECUC-FLOAT-PARAM-DEF',
+	'ECUC-MODULE-DEF', 'ECUC-PARAM-CONF-CONTAINER-DEF', 'ECUC-CHOICE-CONTAINER-DEF', 'ECUC-BOOLEAN-PARAM-DEF', 'ECUC-INTEGER-PARAM-DEF', 'ECUC-FLOAT-PARAM-DEF',
 	'ECUC-ENUMERATION-PARAM-DEF', 'ECUC-STRING-PARAM-DEF', 'ECUC-REFERENCE-DEF', 'ECUC-SYMBOLIC-NAME-REFERENCE-DEF', 'ECUC-CHOICE-REFERENCE-DEF',
 	'ECUC-FOREIGN-REFERENCE-DEF',
 ]);

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     09:20 PM, Saturday, November 14, 2026
+ * Last Update:     10:31 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,9 +12,10 @@
 
 import { childElements } from '../xml/serialize.js';
 import type { Applied, AuthorAction, Builder } from './author.js';
+import { readInternalBehaviors } from './behavior.js';
 import { configAdd, configSet } from './config.js';
 import { extractEcu } from './extract.js';
-import type { EcuViewFrame, EcuViewPdu } from './types.js';
+import type { EcuView, EcuViewFrame, EcuViewPdu, RteEvent } from './types.js';
 import { lastName } from './views.js';
 
 
@@ -36,6 +37,8 @@ interface PduOnBus
 const POLLING = 'the virtual ECU polls, it has no interrupts';
 const PERIOD = 'main functions run every 10 ms on the virtual ECU';
 const OFF = 'not used by the virtual ECU';
+const TICK_SECONDS = 0.001;
+const APP_MODE = 'OSDEFAULTAPPMODE';
 
 /*PduR's view of the two modules around it [ECUC_PduR_00295]: which APIs each one has, the rest is false*/
 const PDUR_APIS: Readonly<Record<'Com' | 'CanIf', readonly string[]>> = {
@@ -50,11 +53,21 @@ const PDUR_ALL_APIS = [
 ];
 
 
+/*one OS task of the virtual-ECU layout and the events it runs*/
+interface TaskPlan
+{
+	name: string;
+	periodMs: number | undefined;
+	events: { instance: string; event: RteEvent }[];
+}
+
+
 /******************* Public API *******************/
 
 /**
- * 	Description:                This Function is used to write one ECU's whole communication stack configuration
- * 								(EcuC, Com, PduR, CanIf, Can) into a new file, from what its ECU extract sends and receives
+ * 	Description:                This Function is used to write one ECU's whole BSW configuration into a new file: the
+ * 								communication stack (EcuC, Com, PduR, CanIf, Can) from what its ECU extract sends and
+ * 								receives, and Os + Rte from the events of its software components
  * 	Parameters:                 - builder: lookups and insertion for the (empty) target file
  * 								- action: the ECU-INSTANCE
  * 	Returns:                    - Applied: the package /<Ecu>_Bsw, verb Derived
@@ -63,7 +76,8 @@ const PDUR_ALL_APIS = [
  * 	Post Conditions:            Containers first, then values, everything numbered in path order, so the same model
  * 								gives the same file; the after-check of author() validates it against C3
  * 	Synch/Asynch:               Synch.
- * 	Throws:                     Error when the file isn't new, the ECU is unknown or has no frames
+ * 	Throws:                     Error when the file isn't new, the ECU is unknown or has no frames, or an event can't be
+ * 								mapped by the virtual-ECU layout
  */
 export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { kind: 'configDerive' }>): Applied
 {
@@ -376,6 +390,8 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 		set(container, 'CanControllerRef', `${canSet}/${lastName(item.frame.channelPath)}`);
 	});
 
+	deriveOsRte(builder, view, pkg, add, set);
+
 	/*every container first (parents come before children in the list), then the values, so references go either way*/
 	for (const item of adds)
 	{
@@ -393,6 +409,175 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 	}
 
 	return { tag: 'AR-PACKAGE', path: pkg, verb: 'Derived' };
+}
+
+
+/******************* Os and Rte *******************/
+
+/**
+ * 	Description:                This Function is used to plan the ECU's Os tasks and alarms and map every RTE event onto them
+ * 	Parameters:                 - builder: lookups (the model with the SWC types)
+ * 								- view: the ECU's extract (its components)
+ * 								- pkg: the target package, e.g. /SensorEcu_Bsw
+ * 								- add, set: collect the containers and values, written by deriveConfig()
+ * 	Returns:                    - void
+ * 	Preconditions:              - None
+ * 	Side effects:               Adds to the lists of deriveConfig()
+ * 	Post Conditions:            Basic tasks only (BCC1): Task_Init (autostart, highest), one Task_<n>ms per timing period
+ * 								with a cyclic alarm (shorter period, higher priority), Task_DataReceived (lowest)
+ * 	Synch/Asynch:               Synch.
+ * 	Throws:                     Error for an event kind the layout doesn't cover, or a period that isn't a whole ms
+ */
+function deriveOsRte(builder: Builder, view: EcuView, pkg: string, add: (path: string, definition: string) => void, set: (containerPath: string, name: string, value: string | number | undefined, note?: string) => void): void
+{
+	const behaviors = readInternalBehaviors(builder.model);
+	const components = [...view.components].sort((a, b) => ((a.path < b.path) ? -1 : 1));
+	const init: TaskPlan = { name: 'Task_Init', periodMs: undefined, events: [] };
+	const received: TaskPlan = { name: 'Task_DataReceived', periodMs: undefined, events: [] };
+	const periodic = new Map<number, TaskPlan>();
+
+	for (const component of components)
+	{
+		const events = behaviors.filter((behavior) => behavior.swcPath === component.typePath).flatMap((behavior) => behavior.events).filter((event) => event.startOnEventPath !== undefined);
+
+		for (const event of events)
+		{
+			const entry = { instance: lastName(component.path), event };
+
+			if (event.kind === 'init')
+			{
+				init.events.push(entry);
+			}
+
+			else if (event.kind === 'dataReceived')
+			{
+				received.events.push(entry);
+			}
+
+			else if (event.kind === 'timing')
+			{
+				const ms = Math.round((event.periodSeconds ?? 0) * 1000);
+
+				/*[SWS_Rte_CONSTR_09123] the task's period has to divide the event's, the system tick is 1 ms*/
+				if ((ms < 1) || (Math.abs(((event.periodSeconds ?? 0) * 1000) - ms) > 1e-6))
+				{
+					throw new Error(`"${event.path}" runs every ${event.periodSeconds ?? '?'} s, but the virtual ECU's system tick is 1 ms, so "vgt config derive" only makes tasks for whole milliseconds. Use a period like 0.005 or 0.01 [SWS_Rte_CONSTR_09123].`);
+				}
+
+				const plan = periodic.get(ms) ?? { name: `Task_${ms}ms`, periodMs: ms, events: [] };
+				plan.events.push(entry);
+				periodic.set(ms, plan);
+			}
+
+			else
+			{
+				throw new Error(`"${event.path}" is a ${event.tag}; "vgt config derive" maps init, timing and data-received events so far. Map it by hand with "vgt config add ... --def RteEventToTaskMapping" [SWS_Rte_02254].`);
+			}
+		}
+	}
+
+	/*highest priority first: init, then rate-monotonic (shorter period, higher priority), then data received*/
+	const tasks = [init, ...[...periodic.values()].sort((a, b) => (a.periodMs ?? 0) - (b.periodMs ?? 0)), received].filter((plan) => plan.events.length > 0);
+	const os = `${pkg}/Os`;
+	const appMode = `${os}/${APP_MODE}`;
+	const counter = `${os}/SystemTimer`;
+
+	/*Os: OS-wide settings, one application mode, the 1 ms counter alarms count on [ECUC_Os_00044, ECUC_Os_00022, ECUC_Os_00026]*/
+	add(os, 'Os');
+	add(`${os}/OsOS`, 'OsOS');
+	add(`${os}/OsOS/OsHooks`, 'OsHooks');
+	add(appMode, 'OsAppMode');
+
+	set(`${os}/OsOS`, 'OsStackMonitoring', 'false', OFF);
+	set(`${os}/OsOS`, 'OsStatus', 'EXTENDED', 'extended status: every OS service checks its arguments, more help while learning');
+	set(`${os}/OsOS`, 'OsUseArti', 'false', OFF);
+	set(`${os}/OsOS`, 'OsUseGetServiceId', 'false', OFF);
+	set(`${os}/OsOS`, 'OsUseParameterAccess', 'false', OFF);
+
+	for (const hook of ['OsErrorHook', 'OsPostTaskHook', 'OsPreTaskHook', 'OsShutdownHook', 'OsStartupHook'])
+	{
+		set(`${os}/OsOS/OsHooks`, hook, 'false', OFF);
+	}
+
+	if (periodic.size > 0)
+	{
+		add(counter, 'OsCounter');
+		set(counter, 'OsCounterMaxAllowedValue', 65535, 'a 16-bit tick counter');
+		set(counter, 'OsCounterMinCycle', 1, 'alarms may cycle every tick');
+		set(counter, 'OsCounterTicksPerBase', 1, 'one tick per counter unit');
+		set(counter, 'OsCounterType', 'SOFTWARE', 'the virtual ECU counts its ticks in software');
+		set(counter, 'OsSecondsPerTick', String(TICK_SECONDS), '1 ms system tick of the virtual ECU');
+	}
+
+	tasks.forEach((plan, index) =>
+	{
+		const task = `${os}/${plan.name}`;
+
+		/*[ECUC_Os_00073] basic tasks, one activation at a time, preemptive; priority 0 is the lowest [ECUC_Os_00075]*/
+		add(task, 'OsTask');
+		set(task, 'OsTaskActivation', 1, 'basic task (BCC1): one activation at a time');
+		set(task, 'OsTaskPriority', tasks.length - 1 - index, 'init first, then shorter periods, data received last');
+		set(task, 'OsTaskSchedule', 'FULL', 'preemptive scheduling');
+
+		if (plan === init)
+		{
+			/*[ECUC_Os_00080] the init runnables run once when the OS starts*/
+			add(`${task}/OsTaskAutostart`, 'OsTaskAutostart');
+			set(`${task}/OsTaskAutostart`, 'OsTaskAppModeRef', appMode);
+		}
+
+		if (plan.periodMs !== undefined)
+		{
+			const alarm = `${os}/Alarm_${plan.periodMs}ms`;
+			const action = `${alarm}/OsAlarmAction/OsAlarmActivateTask`;
+
+			/*[ECUC_Os_00404] the period is information for the RTE [SWS_Rte_CONSTR_09123]*/
+			set(task, 'OsTaskPeriod', String(plan.periodMs * TICK_SECONDS));
+
+			/*[ECUC_Os_00003, ECUC_Os_00006, ECUC_Os_00009] a cyclic alarm on the system tick activates the task*/
+			add(alarm, 'OsAlarm');
+			add(`${alarm}/OsAlarmAction`, 'OsAlarmAction');
+			add(action, 'OsAlarmActivateTask');
+			add(`${alarm}/OsAlarmAutostart`, 'OsAlarmAutostart');
+			set(alarm, 'OsAlarmCounterRef', counter);
+			set(action, 'OsAlarmActivateTaskRef', task);
+			set(`${alarm}/OsAlarmAutostart`, 'OsAlarmAlarmTime', plan.periodMs, 'first expiry one period after start-up');
+			set(`${alarm}/OsAlarmAutostart`, 'OsAlarmAutostartType', 'RELATIVE');
+			set(`${alarm}/OsAlarmAutostart`, 'OsAlarmCycleTime', plan.periodMs);
+			set(`${alarm}/OsAlarmAutostart`, 'OsAlarmAppModeRef', appMode);
+		}
+	});
+
+	/*Rte: one instance per component on the ECU [ECUC_Rte_09005], each event mapped onto its task [ECUC_Rte_09020]*/
+	add(`${pkg}/Rte`, 'Rte');
+
+	for (const component of components)
+	{
+		const instance = `${pkg}/Rte/${lastName(component.path)}`;
+
+		add(instance, 'RteSwComponentInstance');
+		set(instance, 'RteSoftwareComponentInstanceRef', component.path);
+	}
+
+	for (const plan of tasks)
+	{
+		plan.events.forEach((entry, position) =>
+		{
+			const mapping = `${pkg}/Rte/${entry.instance}/${entry.event.shortName}`;
+
+			/*[ECUC_Rte_09019, ECUC_Rte_09021] the event and its task; [ECUC_Rte_09023] in component, then event order*/
+			add(mapping, 'RteEventToTaskMapping');
+			set(mapping, 'RteEventRef', entry.event.path);
+			set(mapping, 'RteMappedToTaskRef', `${pkg}/Os/${plan.name}`);
+			set(mapping, 'RtePositionInTask', position);
+
+			/*[ECUC_Rte_09024] the alarm that activates a periodic task*/
+			if (plan.periodMs !== undefined)
+			{
+				set(mapping, 'RteUsedOsAlarmRef', `${pkg}/Os/Alarm_${plan.periodMs}ms`);
+			}
+		});
+	}
 }
 
 

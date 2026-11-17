@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     10:01 PM, Tuesday, November 17, 2026
+ * Last Update:     10:31 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { dirname, join } from 'node:path';
 
-import { checkBehaviors, checkCompositions, checkEcucValues, checkMappings, checkReferences, checkSystem, generateConfig, generateContract, generateEcuExtract, generateEcuView, loadBundledDefinitions, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
+import { checkBehaviors, checkCompositions, checkEcucValues, checkMappings, checkReferences, checkRteConfig, checkSystem, generateConfig, generateContract, generateEcuExtract, generateEcuView, loadBundledDefinitions, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
 import type { fetchSchema, ModelIssue, SchemaIndex, validateAgainstSchema } from '@vangoghtools/core';
 
 import { AUTHOR_USAGE, runAuthor } from './author.js';
@@ -419,7 +419,7 @@ function checkModel(inputs: readonly { name: string; text: string }[], subtypes:
 {
 	const { model, issues } = loadModel(inputs);
 
-	return { issues: [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model), ...checkEcucValues(model, loadBundledDefinitions())], cleanFiles: model.files.map((file) => file.name) };
+	return { issues: [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model), ...checkEcucValues(model, loadBundledDefinitions()), ...checkRteConfig(model)], cleanFiles: model.files.map((file) => file.name) };
 }
 
 

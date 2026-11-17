@@ -62,9 +62,12 @@ vgt extract . --ecu /Ecus/SensorEcu --out extract/SensorEcu.arxml
 vgt extract . --ecu /Ecus/DashboardEcu --out extract/DashboardEcu.arxml
 
 # 9. The BSW configuration of each ECU (EcuC, Com, PduR, CanIf, Can), derived from what the ECU sends and receives
-#    (the extract above): PDUs, signals, routing paths, CAN ids, hardware objects, the controller's baudrate. What the
-#    system can't say (polling, bit timing, main function periods...) comes from VanGoghTools' virtual-ECU profile; the
-#    command lists those values, and "vgt config set" changes any of them, checked against the module's definition.
+#    (the extract above): PDUs, signals, routing paths, CAN ids, hardware objects, the controller's baudrate. Os + Rte
+#    come from the events of the ECU's SWCs: Task_Init runs the init runnables, one Task_<n>ms per timing period with
+#    a cyclic alarm, Task_DataReceived the data-received ones, and every event is mapped onto its task. What the
+#    system can't say (polling, bit timing, priorities, main function periods...) comes from VanGoghTools' virtual-ECU
+#    profile; the command lists those values, and "vgt config set" changes any of them, checked against the module's
+#    definition.
 vgt config derive SensorEcu_Bsw.arxml --ecu /Ecus/SensorEcu
 vgt config derive DashboardEcu_Bsw.arxml --ecu /Ecus/DashboardEcu
 

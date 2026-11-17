@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     08:25 PM, Saturday, November 14, 2026
+ * Last Update:     10:31 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -30,6 +30,15 @@ const STANDARD_PREFIX = '/AUTOSAR/EcucDefs/';
 
 /*[TPS_ECUC_02126] enumerations and strings are textual values, the rest numerical*/
 export const TEXTUAL_DEFS: ReadonlySet<string> = new Set(['ECUC-ENUMERATION-PARAM-DEF', 'ECUC-STRING-PARAM-DEF', 'ECUC-MULTILINE-STRING-PARAM-DEF', 'ECUC-FUNCTION-NAME-DEF', 'ECUC-LINKER-SYMBOL-DEF']);
+
+/*[TPS_ECUC_02042] abstract destination types and the concrete elements that are one (RTE-EVENT--SUBTYPES-ENUM of the R22-11 schema)*/
+const SUBTYPES: Readonly<Record<string, readonly string[]>> = {
+	'RTE-EVENT': [
+		'ASYNCHRONOUS-SERVER-CALL-RETURNS-EVENT', 'BACKGROUND-EVENT', 'DATA-RECEIVE-ERROR-EVENT', 'DATA-RECEIVED-EVENT', 'DATA-SEND-COMPLETED-EVENT',
+		'DATA-WRITE-COMPLETED-EVENT', 'EXTERNAL-TRIGGER-OCCURRED-EVENT', 'INIT-EVENT', 'INTERNAL-TRIGGER-OCCURRED-EVENT', 'MODE-SWITCHED-ACK-EVENT',
+		'OPERATION-INVOKED-EVENT', 'OS-TASK-EXECUTION-EVENT', 'SWC-MODE-MANAGER-ERROR-EVENT', 'SWC-MODE-SWITCH-EVENT', 'TIMING-EVENT', 'TRANSFORMER-HARD-ERROR-EVENT',
+	],
+};
 
 /*[TPS_ECUC_06034] notation of the special float values*/
 const FLOAT_TEXT = /^([+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?|NaN|INF|-INF)$/;
@@ -61,6 +70,9 @@ interface Context
 
 const CONTAINERS: ChildKind = { what: 'container', wrapper: 'CONTAINERS', noDefinitionId: 'constr_3592', unknownId: 'TPS_ECUC_03019', tooManyId: 'TPS_ECUC Table 2.9 upperMultiplicity', missingId: 'TPS_ECUC_03011' };
 const SUB_CONTAINERS: ChildKind = { ...CONTAINERS, wrapper: 'SUB-CONTAINERS' };
+
+/*[TPS_ECUC_03020] inside a choice value, the sub-container's DEFINITION-REF says which choice was taken*/
+const CHOICES: ChildKind = { ...CONTAINERS, wrapper: 'CHOICES', unknownId: 'TPS_ECUC_03019, TPS_ECUC_03020' };
 const PARAMETERS: ChildKind = { what: 'parameter', wrapper: 'PARAMETERS', noDefinitionId: 'constr_3593', unknownId: 'TPS_ECUC_03038', tooManyId: 'TPS_ECUC_06013', missingId: 'TPS_ECUC_06010, TPS_ECUC_06011' };
 const REFERENCES: ChildKind = { what: 'reference', wrapper: 'REFERENCES', noDefinitionId: 'constr_3597', unknownId: 'TPS_ECUC_03039', tooManyId: 'TPS_ECUC Table 2.9 upperMultiplicity', missingId: 'TPS_ECUC_03030' };
 
@@ -177,8 +189,33 @@ function checkContainer(context: Context, file: ModelFile, container: EcucContai
 	{
 		checkChildren(context, file, container.element, definition, PARAMETERS, container.parameters, (value) => (parameterDefinition) => checkParameter(context, file, value, parameterDefinition.element));
 		checkChildren(context, file, container.element, definition, REFERENCES, container.references, (value) => (referenceDefinition) => checkReference(context, file, value, referenceDefinition.element));
-		checkChildren(context, file, container.element, definition, SUB_CONTAINERS, container.subContainers, (sub) => checkContainer(context, file, sub));
+		const choice = definition.element.name === 'ECUC-CHOICE-CONTAINER-DEF';
+
+		checkChildren(context, file, container.element, definition, choice ? CHOICES : SUB_CONTAINERS, container.subContainers, (sub) => checkContainer(context, file, sub));
+
+		if (choice)
+		{
+			checkChoice(context, file, container, definition);
+		}
 	};
+}
+
+
+/*[TPS_ECUC_02067, TPS_ECUC_03020] a choice value holds exactly one of its choices*/
+function checkChoice(context: Context, file: ModelFile, container: EcucContainerValue, definition: ModelEntry): void
+{
+	const names = childrenOf(findChild(definition.element, 'CHOICES')).map(shortNameOf).join(', ');
+	const second = container.subContainers[1];
+
+	if (container.subContainers.length === 0)
+	{
+		context.issues.push(issueAt(file, container.element, 'warning', `Choice ${container.shortName} has nothing chosen yet: add one of ${names} inside it, code can't be generated without it [TPS_ECUC_03020].`));
+	}
+
+	if (second !== undefined)
+	{
+		context.issues.push(issueAt(file, second.element, 'error', `Choice ${container.shortName} already holds ${container.subContainers[0]?.shortName ?? ''}; one choice value takes exactly one of ${names}. Remove one, or add another ${container.shortName} if its definition allows more [TPS_ECUC_02067, TPS_ECUC_03020].`));
+	}
 }
 
 
@@ -386,9 +423,13 @@ function checkReference(context: Context, file: ModelFile, value: EcucReferenceV
 			/*[TPS_ECUC_02042] the destination type names the target's element*/
 			const type = childText(definition, 'DESTINATION-TYPE');
 
-			if ((type !== undefined) && (type !== target.element.name))
+			const allowed = (type === undefined) ? undefined : (SUBTYPES[type] ?? [type]);
+
+			if ((type !== undefined) && (allowed !== undefined) && !allowed.includes(target.element.name))
 			{
-				context.issues.push(issueAt(file, valueRef, 'error', `${name} points at "${value.valuePath}", a <${target.element.name}>, but this foreign reference has to point at a <${type}> (its DESTINATION-TYPE) [TPS_ECUC_02042].`));
+				const kinds = (SUBTYPES[type] === undefined) ? '' : `, one of ${allowed.join(', ')}`;
+
+				context.issues.push(issueAt(file, valueRef, 'error', `${name} points at "${value.valuePath}", a <${target.element.name}>, but this foreign reference has to point at a <${type}> (its DESTINATION-TYPE${kinds}) [TPS_ECUC_02042].`));
 			}
 
 			break;

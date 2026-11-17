@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- VanGoghTools' own ECUC definitions for the RTE module (the mapping of RTE events onto OS tasks), based on AUTOSAR Classic R22-11 (SWS_RTE). Written from the SWS tables, not taken from AUTOSAR's parameter file; descriptions are our own. Each definition is preceded by the ID of the requirement it implements. The refinedModuleDef link to AUTOSAR's standardized definition [TPS_ECUC_06076] is added once that file can be imported (step C2). -->
+<AUTOSAR
+  xmlns="http://autosar.org/schema/r4.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00051.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>VanGoghTools</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>EcucDefs</SHORT-NAME>
+          <ELEMENTS>
+            <!-- [ECUC_Rte_09000] -->
+            <ECUC-MODULE-DEF>
+              <SHORT-NAME>Rte</SHORT-NAME>
+              <DESC>
+                <L-2 L="EN">The RTE: which task runs which runnable of each software component instance.</L-2>
+              </DESC>
+              <CATEGORY>VENDOR_SPECIFIC_MODULE_DEFINITION</CATEGORY>
+              <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+              <CONTAINERS>
+                <!-- [ECUC_Rte_09005] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>RteSwComponentInstance</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">One software component prototype on this ECU.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                  <REFERENCES>
+                    <!-- [ECUC_Rte_09004] -->
+                    <ECUC-FOREIGN-REFERENCE-DEF>
+                      <SHORT-NAME>RteSoftwareComponentInstanceRef</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">The software component prototype this instance stands for.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DESTINATION-TYPE>SW-COMPONENT-PROTOTYPE</DESTINATION-TYPE>
+                    </ECUC-FOREIGN-REFERENCE-DEF>
+                  </REFERENCES>
+                  <SUB-CONTAINERS>
+                    <!-- [ECUC_Rte_09020] -->
+                    <ECUC-PARAM-CONF-CONTAINER-DEF>
+                      <SHORT-NAME>RteEventToTaskMapping</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Runs the runnable started by an RTE event in an OS task.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                      <PARAMETERS>
+                        <!-- [ECUC_Rte_09092] -->
+                        <ECUC-BOOLEAN-PARAM-DEF>
+                          <SHORT-NAME>RteImmediateRestart</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Restart the runnable at once if its event occurs again while it runs.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                        </ECUC-BOOLEAN-PARAM-DEF>
+                        <!-- [ECUC_Rte_09023] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>RtePositionInTask</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Order of this runnable within its task.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <MAX>65535</MAX>
+                          <MIN>0</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
+                      </PARAMETERS>
+                      <REFERENCES>
+                        <!-- [ECUC_Rte_09019] -->
+                        <ECUC-FOREIGN-REFERENCE-DEF>
+                          <SHORT-NAME>RteEventRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The RTE event that starts the runnable.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                          <DESTINATION-TYPE>RTE-EVENT</DESTINATION-TYPE>
+                        </ECUC-FOREIGN-REFERENCE-DEF>
+                        <!-- [ECUC_Rte_09021] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>RteMappedToTaskRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The task the runnable runs in.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/Os/OsTask</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                        <!-- [ECUC_Rte_09024] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>RteUsedOsAlarmRef</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The alarm that activates that task, for timing events.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/Os/OsAlarm</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                      </REFERENCES>
+                    </ECUC-PARAM-CONF-CONTAINER-DEF>
+                  </SUB-CONTAINERS>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+              </CONTAINERS>
+            </ECUC-MODULE-DEF>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

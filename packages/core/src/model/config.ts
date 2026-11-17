@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     08:25 PM, Saturday, November 14, 2026
+ * Last Update:     10:31 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -72,12 +72,15 @@ export function configAdd(builder: Builder, action: Extract<AuthorAction, { kind
 	const holder = ownHolder(builder, parentPath, 'the parent of a new container');
 	const holderDefinition = definitionOf(builder, holder);
 	const wrapper = (holder.element.name === 'ECUC-MODULE-CONFIGURATION-VALUES') ? 'CONTAINERS' : 'SUB-CONTAINERS';
-	const definition = childDefinition(holderDefinition, [wrapper], action.definition, 'container', 'TPS_ECUC_03019');
+
+	/*[TPS_ECUC_03020] inside a choice value the definitions to pick from are the choices*/
+	const definitionWrapper = (holderDefinition.element.name === 'ECUC-CHOICE-CONTAINER-DEF') ? 'CHOICES' : wrapper;
+	const definition = childDefinition(holderDefinition, [definitionWrapper], action.definition, 'container', 'TPS_ECUC_03019');
 	const name = identifier(lastName(action.path));
 
-	if (definition.element.name !== 'ECUC-PARAM-CONF-CONTAINER-DEF')
+	if ((definition.element.name !== 'ECUC-PARAM-CONF-CONTAINER-DEF') && (definition.element.name !== 'ECUC-CHOICE-CONTAINER-DEF'))
 	{
-		throw new Error(`"${definition.path}" is an ${definition.element.name}; vgt config only builds ECUC-PARAM-CONF-CONTAINER-DEF containers so far.`);
+		throw new Error(`"${definition.path}" is an ${definition.element.name}; vgt config only builds ECUC-PARAM-CONF-CONTAINER-DEF and ECUC-CHOICE-CONTAINER-DEF containers so far.`);
 	}
 
 	const defaults = defaultsOf(definition);

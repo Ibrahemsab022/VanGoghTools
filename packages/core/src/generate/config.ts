@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     10:01 PM, Tuesday, November 17, 2026
+ * Last Update:     10:31 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -18,6 +18,7 @@ import { checkEcucValues, findEcucDefinition, loadBundledDefinitions } from '../
 import { issueAt, loadModel } from '../model/load.js';
 import { checkMappings } from '../model/mapping.js';
 import { checkReferences } from '../model/references.js';
+import { checkRteConfig } from '../model/rte.js';
 import { checkSystem, parseInteger } from '../model/system.js';
 import type { ArModel, EcucContainerValue, EcucModuleValues, ModelFile, ModelIssue } from '../model/types.js';
 import { childText, lastName, readEcucModuleValues, shortNameOf } from '../model/views.js';
@@ -84,9 +85,10 @@ export function generateConfig(inputs: readonly { name: string; text: string }[]
 		throw new Error(`"${packagePath}" has no ECUC-MODULE-CONFIGURATION-VALUES, so there's nothing to generate. Add one with "vgt config add" or "vgt config derive".`);
 	}
 
-	/*[constr_3594, constr_3595, constr_3599, TPS_ECUC_06010] a missing value is fine while editing, not now: in this package's files it's an error*/
+	/*[constr_3594, constr_3595, constr_3599, TPS_ECUC_06010, SWS_Rte_02254] a missing value or mapping is fine while editing,
+	  not now: in this package's files it's an error*/
 	const ourFiles = new Set(modules.map((module) => model.byPath.get(module.path)?.[0]?.file.name));
-	const ecucIssues = checkEcucValues(model, loadBundledDefinitions()).map((issue) => (ourFiles.has(issue.file) ? { ...issue, severity: 'error' as const } : issue));
+	const ecucIssues = [...checkEcucValues(model, loadBundledDefinitions()), ...checkRteConfig(model)].map((issue) => (ourFiles.has(issue.file) ? { ...issue, severity: 'error' as const } : issue));
 	const errors = [...loadIssues, ...checkReferences(model), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model), ...ecucIssues].filter((issue) => issue.severity === 'error');
 
 	if (errors.length > 0)

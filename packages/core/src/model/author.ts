@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     09:20 PM, Saturday, November 14, 2026
+ * Last Update:     10:31 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -19,6 +19,7 @@ import { checkCompositions, readCompositions } from './composition.js';
 import { configAdd, configRemove, configSet } from './config.js';
 import { deriveConfig } from './derive.js';
 import { checkEcucValues, loadBundledDefinitions } from './ecuc.js';
+import { checkRteConfig } from './rte.js';
 import { checkSystem, readCanClusters, readEcuInstances, readISignalIPdus, readSystems } from './system.js';
 import { AUTOSAR_NAMESPACE, loadModel } from './load.js';
 import { checkMappings } from './mapping.js';
@@ -213,7 +214,7 @@ function errorsOf(inputs: readonly { name: string; text: string }[], subtypes: R
 {
 	const { model, issues } = loadModel(inputs);
 
-	return [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model), ...checkEcucValues(model, loadBundledDefinitions())].filter((issue) => issue.severity === 'error');
+	return [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model), ...checkEcucValues(model, loadBundledDefinitions()), ...checkRteConfig(model)].filter((issue) => issue.severity === 'error');
 }
 
 

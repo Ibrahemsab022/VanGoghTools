@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     06:26 PM, Saturday, November 14, 2026
+ * Last Update:     10:31 PM, Tuesday, November 17, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -405,5 +405,82 @@ describe('checkEcucValues - own definitions', () =>
 		const text = values('abc', '/Cfg/Mod');
 
 		expectOnly(check(text), 'error', 'TPS_ECUC_02038', lineColumnOf(text, text.indexOf('<VALUE-REF')));
+	});
+});
+
+
+describe('checkEcucValues - choice containers and abstract foreign destinations', () =>
+{
+	/*an alarm-like container with a choice of two actions, and a foreign reference to any RTE event*/
+	const CHOICE_DEFS = `<AUTOSAR xmlns="http://autosar.org/schema/r4.0"><AR-PACKAGES><AR-PACKAGE><SHORT-NAME>Mine</SHORT-NAME><ELEMENTS>
+<ECUC-MODULE-DEF><SHORT-NAME>Mod</SHORT-NAME><LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY><CONTAINERS>
+<ECUC-PARAM-CONF-CONTAINER-DEF><SHORT-NAME>Alarm</SHORT-NAME><LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+<REFERENCES><ECUC-FOREIGN-REFERENCE-DEF><SHORT-NAME>Event</SHORT-NAME><LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY><DESTINATION-TYPE>RTE-EVENT</DESTINATION-TYPE></ECUC-FOREIGN-REFERENCE-DEF></REFERENCES>
+<SUB-CONTAINERS><ECUC-CHOICE-CONTAINER-DEF><SHORT-NAME>Action</SHORT-NAME><LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY><CHOICES>
+<ECUC-PARAM-CONF-CONTAINER-DEF><SHORT-NAME>Activate</SHORT-NAME><LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY></ECUC-PARAM-CONF-CONTAINER-DEF>
+<ECUC-PARAM-CONF-CONTAINER-DEF><SHORT-NAME>Callback</SHORT-NAME><LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY><UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY></ECUC-PARAM-CONF-CONTAINER-DEF>
+</CHOICES></ECUC-CHOICE-CONTAINER-DEF></SUB-CONTAINERS>
+</ECUC-PARAM-CONF-CONTAINER-DEF></CONTAINERS></ECUC-MODULE-DEF>
+<APPLICATION-SW-COMPONENT-TYPE><SHORT-NAME>Swc</SHORT-NAME><INTERNAL-BEHAVIORS><SWC-INTERNAL-BEHAVIOR><SHORT-NAME>Beh</SHORT-NAME><EVENTS>
+<TIMING-EVENT><SHORT-NAME>Ev_10ms</SHORT-NAME><PERIOD>0.01</PERIOD></TIMING-EVENT></EVENTS></SWC-INTERNAL-BEHAVIOR></INTERNAL-BEHAVIORS></APPLICATION-SW-COMPONENT-TYPE>
+</ELEMENTS></AR-PACKAGE></AR-PACKAGES></AUTOSAR>`;
+
+	const chosen = (name: string): string => `<ECUC-CONTAINER-VALUE><SHORT-NAME>${name}</SHORT-NAME><DEFINITION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/Mine/Mod/Alarm/Action/${name}</DEFINITION-REF></ECUC-CONTAINER-VALUE>`;
+
+	/*one alarm value with the choice holding the given sub-containers, and the event reference pointing at target*/
+	function values(choices: string, target = '/Mine/Swc/Beh/Ev_10ms', dest = 'TIMING-EVENT'): string
+	{
+		return `<AUTOSAR xmlns="http://autosar.org/schema/r4.0"><AR-PACKAGES><AR-PACKAGE><SHORT-NAME>Cfg</SHORT-NAME><ELEMENTS>
+<ECUC-MODULE-CONFIGURATION-VALUES><SHORT-NAME>Mod</SHORT-NAME><DEFINITION-REF DEST="ECUC-MODULE-DEF">/Mine/Mod</DEFINITION-REF><CONTAINERS>
+<ECUC-CONTAINER-VALUE><SHORT-NAME>A1</SHORT-NAME><DEFINITION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/Mine/Mod/Alarm</DEFINITION-REF>
+<REFERENCE-VALUES><ECUC-REFERENCE-VALUE><DEFINITION-REF DEST="ECUC-FOREIGN-REFERENCE-DEF">/Mine/Mod/Alarm/Event</DEFINITION-REF><VALUE-REF DEST="${dest}">${target}</VALUE-REF></ECUC-REFERENCE-VALUE></REFERENCE-VALUES>
+<SUB-CONTAINERS><ECUC-CONTAINER-VALUE><SHORT-NAME>Action</SHORT-NAME><DEFINITION-REF DEST="ECUC-CHOICE-CONTAINER-DEF">/Mine/Mod/Alarm/Action</DEFINITION-REF><SUB-CONTAINERS>${choices}</SUB-CONTAINERS></ECUC-CONTAINER-VALUE></SUB-CONTAINERS>
+</ECUC-CONTAINER-VALUE></CONTAINERS></ECUC-MODULE-CONFIGURATION-VALUES></ELEMENTS></AR-PACKAGE></AR-PACKAGES></AUTOSAR>`;
+	}
+
+	function check(text: string): ModelIssue[]
+	{
+		const { model } = loadModel([{ name: 'values.arxml', text }, { name: 'mine.arxml', text: CHOICE_DEFS }]);
+		return checkEcucValues(model, loadBundledDefinitions());
+	}
+
+
+	it('[TPS_ECUC_03020] accepts a choice value holding one of its choices, named by its DEFINITION-REF', () =>
+	{
+		expect(check(values(chosen('Activate')))).toEqual([]);
+		expect(check(values(chosen('Callback')))).toEqual([]);
+	});
+
+
+	it('[TPS_ECUC_02067] refuses two choices taken in one choice value', () =>
+	{
+		const text = values(chosen('Activate') + chosen('Callback'));
+
+		expectOnly(check(text), 'error', 'TPS_ECUC_02067', lineColumnOf(text, text.indexOf('<ECUC-CONTAINER-VALUE><SHORT-NAME>Callback')));
+	});
+
+
+	it('[TPS_ECUC_03019] refuses a sub-container that isn\'t one of the choices', () =>
+	{
+		const text = values(chosen('Activate').replace('/Action/Activate', '/Action/Nope'));
+
+		expectOnly(check(text), 'error', 'TPS_ECUC_03019', lineColumnOf(text, text.indexOf('/Mine/Mod/Alarm/Action/Nope') - '<DEFINITION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">'.length));
+	});
+
+
+	it('[TPS_ECUC_03020] warns about a choice value where nothing was chosen yet', () =>
+	{
+		const text = values('');
+
+		expectOnly(check(text), 'warning', 'TPS_ECUC_03020', lineColumnOf(text, text.indexOf('<ECUC-CONTAINER-VALUE><SHORT-NAME>Action')));
+	});
+
+
+	it('[TPS_ECUC_02042] a foreign reference to the abstract RTE-EVENT accepts any concrete event, e.g. a TIMING-EVENT', () =>
+	{
+		const wrong = values(chosen('Activate'), '/Mine/Swc', 'APPLICATION-SW-COMPONENT-TYPE');
+
+		expect(check(values(chosen('Activate')))).toEqual([]);
+		expectOnly(check(wrong), 'error', 'TPS_ECUC_02042', lineColumnOf(wrong, wrong.indexOf('<VALUE-REF')));
 	});
 });
