@@ -2,7 +2,7 @@
 #
 # VanGoghTools running example "vehicle-speed", built only with vgt commands.
 # Run them one by one inside an empty folder (after "vgt schema fetch" once). The result is exactly
-# the .arxml files next to this one (minus the comment lines at their top) and the headers in gen/ and bsw/.
+# the .arxml files next to this one (minus the comment lines at their top) and the files in gen/, bsw/ and rte/.
 # A CI test replays this file and compares, so it can't drift from the example.
 
 # 1. The data types: uint16 comes from Platform_Types.h, VehicleSpeed_T is our own name for it
@@ -79,3 +79,9 @@ vgt generate contract . --out gen
 #     The configuration tables (.c) come with the BSW runtime.
 vgt generate config . --package /SensorEcu_Bsw --out bsw/SensorEcu
 vgt generate config . --package /DashboardEcu_Bsw --out bsw/DashboardEcu
+
+# 12. The RTE of each ECU: Rte.c with the APIs on top of COM (Rte_Write -> Com_SendSignal, Rte_Read ->
+#     Com_ReceiveSignal), the task bodies that call the runnables in their mapped order, Rte_Start/Rte_Stop and the
+#     callback COM calls when a signal arrives (Rte_COMCbk). Linking comes with the BSW runtime (phase 6).
+vgt generate rte . --package /SensorEcu_Bsw --out rte/SensorEcu
+vgt generate rte . --package /DashboardEcu_Bsw --out rte/DashboardEcu

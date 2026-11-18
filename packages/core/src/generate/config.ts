@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     10:14 PM, Wednesday, November 18, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -72,24 +72,8 @@ const NUMERIC_DEFS: ReadonlySet<string> = new Set(['ECUC-BOOLEAN-PARAM-DEF', 'EC
 export function generateConfig(inputs: readonly { name: string; text: string }[], packagePath: string, version: string): ContractResult
 {
 	const { model, issues: loadIssues } = loadModel(inputs);
-
-	if (model.byPath.get(packagePath)?.[0]?.element.name !== 'AR-PACKAGE')
-	{
-		throw new Error(`"${packagePath}" isn't a package of this folder. Give the package that holds the ECU's module configurations, e.g. /SensorEcu_Bsw (what "vgt config derive" writes).`);
-	}
-
-	const modules = readEcucModuleValues(model).filter((module) => module.path === `${packagePath}/${module.shortName}`);
-
-	if (modules.length === 0)
-	{
-		throw new Error(`"${packagePath}" has no ECUC-MODULE-CONFIGURATION-VALUES, so there's nothing to generate. Add one with "vgt config add" or "vgt config derive".`);
-	}
-
-	/*[constr_3594, constr_3595, constr_3599, TPS_ECUC_06010, SWS_Rte_02254] a missing value or mapping is fine while editing,
-	  not now: in this package's files it's an error*/
-	const ourFiles = new Set(modules.map((module) => model.byPath.get(module.path)?.[0]?.file.name));
-	const ecucIssues = [...checkEcucValues(model, loadBundledDefinitions()), ...checkRteConfig(model)].map((issue) => (ourFiles.has(issue.file) ? { ...issue, severity: 'error' as const } : issue));
-	const errors = [...loadIssues, ...checkReferences(model), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model), ...ecucIssues].filter((issue) => issue.severity === 'error');
+	const modules = packageModules(model, packagePath);
+	const errors = generationErrors(model, loadIssues, modules);
 
 	if (errors.length > 0)
 	{
@@ -137,6 +121,57 @@ export function generateConfig(inputs: readonly { name: string; text: string }[]
 
 	/*sorted by plain code units, so the order never depends on the locale*/
 	return { files: [...files].map(([name, text]) => ({ name, text })).sort((a, b) => ((a.name < b.name) ? -1 : 1)), issues: [] };
+}
+
+
+/**
+ * 	Description:                This Function is used to find the module configurations of one package, for the generators
+ * 	Parameters:                 - model: the loaded model
+ * 								- packagePath: the package with one ECU's module configurations, e.g. /SensorEcu_Bsw
+ * 	Returns:                    - EcucModuleValues[]: the module configurations directly in that package
+ * 	Preconditions:              - None
+ * 	Side effects:               No side effects
+ * 	Post Conditions:            At least one
+ * 	Synch/Asynch:               Synch.
+ * 	Throws:                     Error with an explanation for an unknown package, or one without module configurations
+ */
+export function packageModules(model: ArModel, packagePath: string): EcucModuleValues[]
+{
+	if (model.byPath.get(packagePath)?.[0]?.element.name !== 'AR-PACKAGE')
+	{
+		throw new Error(`"${packagePath}" isn't a package of this folder. Give the package that holds the ECU's module configurations, e.g. /SensorEcu_Bsw (what "vgt config derive" writes).`);
+	}
+
+	const modules = readEcucModuleValues(model).filter((module) => module.path === `${packagePath}/${module.shortName}`);
+
+	if (modules.length === 0)
+	{
+		throw new Error(`"${packagePath}" has no ECUC-MODULE-CONFIGURATION-VALUES, so there's nothing to generate. Add one with "vgt config add" or "vgt config derive".`);
+	}
+
+	return modules;
+}
+
+
+/**
+ * 	Description:                This Function is used to collect what stops code generation: every error of the model,
+ * 								and in the package's own files also the missing values and mappings
+ * 	Parameters:                 - model: the loaded model, loadIssues: what loadModel() reported
+ * 								- modules: the package's module configurations (packageModules())
+ * 	Returns:                    - ModelIssue[]: errors only
+ * 	Preconditions:              - None
+ * 	Side effects:               No side effects
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ */
+export function generationErrors(model: ArModel, loadIssues: readonly ModelIssue[], modules: readonly EcucModuleValues[]): ModelIssue[]
+{
+	/*[constr_3594, constr_3595, constr_3599, TPS_ECUC_06010, SWS_Rte_02254, SWS_Rte_01292] a missing value or mapping is
+	  fine while editing, not now: in this package's files it's an error*/
+	const ourFiles = new Set(modules.map((module) => model.byPath.get(module.path)?.[0]?.file.name));
+	const ecucIssues = [...checkEcucValues(model, loadBundledDefinitions()), ...checkRteConfig(model)].map((issue) => (ourFiles.has(issue.file) ? { ...issue, severity: 'error' as const } : issue));
+
+	return [...loadIssues, ...checkReferences(model), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model), ...ecucIssues].filter((issue) => issue.severity === 'error');
 }
 
 

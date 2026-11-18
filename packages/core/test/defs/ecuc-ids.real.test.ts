@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           11-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     10:14 PM, Wednesday, November 18, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -61,6 +61,7 @@ const SWS_TYPES: Readonly<Record<string, string>> = {
 	'ECUC-SYMBOLIC-NAME-REFERENCE-DEF': 'TypeSymbolicnamereferenceto',
 	'ECUC-CHOICE-REFERENCE-DEF': 'TypeChoice',
 	'ECUC-FOREIGN-REFERENCE-DEF': 'TypeForeignreferenceto',
+	'ECUC-FUNCTION-NAME-DEF': 'TypeEcucFunctionNameDef',
 };
 
 
@@ -105,8 +106,9 @@ function swsMismatch(item: Definition, text: string): string | undefined
 		}
 
 		/*a table split over two pages carries the continuation marks and the next page's header right after the
-		  parent ("PduRBswModules5Specificationof..."); a name never goes on with a digit, so that still counts*/
-		if ((item.parent !== undefined) && !parents.some((parent) => (parent === item.parent) || new RegExp(`^${item.parent ?? ''}[^A-Za-z]`).test(parent)))
+		  parent ("PduRBswModules5Specificationof...", "ComUserModuleCnfAUTOSARCPR22-11"); a name never goes on
+		  with a digit or with the running header, so that still counts*/
+		if ((item.parent !== undefined) && !parents.some((parent) => (parent === item.parent) || new RegExp(`^${item.parent ?? ''}([^A-Za-z]|AUTOSARCPR22-11)`).test(parent)))
 		{
 			return `has parent container "${parents.join(', ')}", not "${item.parent}"`;
 		}
@@ -150,7 +152,7 @@ describe.skipIf(!ready)('ECUC definition IDs against the R22-11 SWS PDFs', () =>
 		it(`matches every ${doc.module} definition with its table in ${doc.file}`, async () =>
 		{
 			const text = await flatText(doc);
-			const mine = definitions.filter((item) => (item.module === doc.module) && (item.id !== 'none'));
+			const mine = definitions.filter((item) => (item.specModule === doc.module) && (item.id !== 'none'));
 			const wrong = mine.map((item) => [item, (doc.module === 'EcuC') ? systemTemplateMismatch(item, text) : swsMismatch(item, text)] as const)
 				.filter(([, problem]) => problem !== undefined)
 				.map(([item, problem]) => `[${item.id ?? ''}] ${item.parent ?? '-'}/${item.name}: ${problem ?? ''}`);

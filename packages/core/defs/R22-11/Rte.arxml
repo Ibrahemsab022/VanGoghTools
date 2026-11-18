@@ -22,6 +22,122 @@
               <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
               <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
               <CONTAINERS>
+                <!-- [ECUC_Rte_09213] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>RteComUser</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">The RTE as a user of COM: its callbacks and the signals they are called for.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                  <SUB-CONTAINERS>
+                    <!-- [ECUC_Com_10030] -->
+                    <ECUC-PARAM-CONF-CONTAINER-DEF>
+                      <SHORT-NAME>ComUserModuleCnf</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">The COM user settings of the RTE.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <SUB-CONTAINERS>
+                        <!-- [ECUC_Com_10038] -->
+                        <ECUC-PARAM-CONF-CONTAINER-DEF>
+                          <SHORT-NAME>ComUserCallback</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">A callback COM calls for this user.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                          <PARAMETERS>
+                            <!-- [ECUC_Com_10036] -->
+                            <ECUC-FUNCTION-NAME-DEF>
+                              <SHORT-NAME>ComUserCallbackName</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">The C function COM calls.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                            </ECUC-FUNCTION-NAME-DEF>
+                            <!-- [ECUC_Com_10034] -->
+                            <ECUC-ENUMERATION-PARAM-DEF>
+                              <SHORT-NAME>ComUserCallbackType</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">When COM calls it, e.g. COM_RX_ACK after a signal was received.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <LITERALS>
+                                <ECUC-ENUMERATION-LITERAL-DEF>
+                                  <SHORT-NAME>COM_RX_ACK</SHORT-NAME>
+                                </ECUC-ENUMERATION-LITERAL-DEF>
+                                <ECUC-ENUMERATION-LITERAL-DEF>
+                                  <SHORT-NAME>COM_RX_INV</SHORT-NAME>
+                                </ECUC-ENUMERATION-LITERAL-DEF>
+                                <ECUC-ENUMERATION-LITERAL-DEF>
+                                  <SHORT-NAME>COM_RX_TOUT</SHORT-NAME>
+                                </ECUC-ENUMERATION-LITERAL-DEF>
+                                <ECUC-ENUMERATION-LITERAL-DEF>
+                                  <SHORT-NAME>COM_TX_ACK</SHORT-NAME>
+                                </ECUC-ENUMERATION-LITERAL-DEF>
+                                <ECUC-ENUMERATION-LITERAL-DEF>
+                                  <SHORT-NAME>COM_TX_ERR</SHORT-NAME>
+                                </ECUC-ENUMERATION-LITERAL-DEF>
+                                <ECUC-ENUMERATION-LITERAL-DEF>
+                                  <SHORT-NAME>COM_TX_TOUT</SHORT-NAME>
+                                </ECUC-ENUMERATION-LITERAL-DEF>
+                              </LITERALS>
+                            </ECUC-ENUMERATION-PARAM-DEF>
+                          </PARAMETERS>
+                        </ECUC-PARAM-CONF-CONTAINER-DEF>
+                        <!-- [ECUC_Com_10028] -->
+                        <ECUC-PARAM-CONF-CONTAINER-DEF>
+                          <SHORT-NAME>ComUserSignal</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">A signal this user wants callbacks for.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                          <PARAMETERS>
+                            <!-- [ECUC_Com_10033] -->
+                            <ECUC-INTEGER-PARAM-DEF>
+                              <SHORT-NAME>ComUserCbkHandleId</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">The handle COM passes to the callbacks for this signal.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <SYMBOLIC-NAME-VALUE>true</SYMBOLIC-NAME-VALUE>
+                              <MAX>65535</MAX>
+                              <MIN>0</MIN>
+                            </ECUC-INTEGER-PARAM-DEF>
+                          </PARAMETERS>
+                          <REFERENCES>
+                            <!-- [ECUC_Com_10035] -->
+                            <ECUC-REFERENCE-DEF>
+                              <SHORT-NAME>ComUserCallbackRef</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">The callbacks called for this signal.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                              <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/Rte/RteComUser/ComUserModuleCnf/ComUserCallback</DESTINATION-REF>
+                            </ECUC-REFERENCE-DEF>
+                            <!-- [ECUC_Com_10025] -->
+                            <ECUC-FOREIGN-REFERENCE-DEF>
+                              <SHORT-NAME>ComUserSystemTemplateSystemSignalRef</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">Which signal of the system description this is.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <DESTINATION-TYPE>I-SIGNAL-TO-I-PDU-MAPPING</DESTINATION-TYPE>
+                            </ECUC-FOREIGN-REFERENCE-DEF>
+                          </REFERENCES>
+                        </ECUC-PARAM-CONF-CONTAINER-DEF>
+                      </SUB-CONTAINERS>
+                    </ECUC-PARAM-CONF-CONTAINER-DEF>
+                  </SUB-CONTAINERS>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
                 <!-- [ECUC_Rte_09005] -->
                 <ECUC-PARAM-CONF-CONTAINER-DEF>
                   <SHORT-NAME>RteSwComponentInstance</SHORT-NAME>

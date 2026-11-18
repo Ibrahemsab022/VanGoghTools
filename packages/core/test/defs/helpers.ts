@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           11-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     10:14 PM, Wednesday, November 18, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -31,6 +31,9 @@ export interface Definition
 
 	/*from <!-- [ECUC_X_n] -->, undefined with no comment, 'none' for an explicit [no public ID]*/
 	id: string | undefined;
+
+	/*the module whose SWS defines it: its own, except COM's ComUserModuleCnf that the Rte hosts [ECUC_Com_10030]*/
+	specModule: string;
 	element: XmlElement;
 }
 
@@ -43,7 +46,7 @@ export const MODULES = ['EcuC', 'Can', 'CanIf', 'PduR', 'Com', 'Os', 'Rte'];
 export const DEFINITION_TAGS: ReadonlySet<string> = new Set([
 	'ECUC-MODULE-DEF', 'ECUC-PARAM-CONF-CONTAINER-DEF', 'ECUC-CHOICE-CONTAINER-DEF', 'ECUC-BOOLEAN-PARAM-DEF', 'ECUC-INTEGER-PARAM-DEF', 'ECUC-FLOAT-PARAM-DEF',
 	'ECUC-ENUMERATION-PARAM-DEF', 'ECUC-STRING-PARAM-DEF', 'ECUC-REFERENCE-DEF', 'ECUC-SYMBOLIC-NAME-REFERENCE-DEF', 'ECUC-CHOICE-REFERENCE-DEF',
-	'ECUC-FOREIGN-REFERENCE-DEF',
+	'ECUC-FOREIGN-REFERENCE-DEF', 'ECUC-FUNCTION-NAME-DEF',
 ]);
 
 
@@ -61,7 +64,7 @@ export function definitionsOf(module: string, text: string): Definition[]
 {
 	const found: Definition[] = [];
 
-	const walk = (element: XmlElement, parent: string | undefined): void =>
+	const walk = (element: XmlElement, parent: string | undefined, specModule: string): void =>
 	{
 		let comment: string | undefined;
 
@@ -80,10 +83,10 @@ export function definitionsOf(module: string, text: string): Definition[]
 				if (isDefinition)
 				{
 					const id = (comment === undefined) ? undefined : (/^<!-- \[(ECUC_[A-Za-z]+_\d+)\] -->$/.exec(comment)?.[1] ?? (comment.startsWith('<!-- [no public ID]') ? 'none' : undefined));
-					found.push({ module, tag: node.name, name, parent, id, element: node });
+					found.push({ module, tag: node.name, name, parent, id, specModule: (name === 'ComUserModuleCnf') ? 'Com' : specModule, element: node });
 				}
 
-				walk(node, isDefinition ? name : parent);
+				walk(node, isDefinition ? name : parent, (isDefinition && (name === 'ComUserModuleCnf')) ? 'Com' : specModule);
 				comment = undefined;
 			}
 
@@ -94,7 +97,7 @@ export function definitionsOf(module: string, text: string): Definition[]
 		}
 	};
 
-	walk(parseXml(text).root, undefined);
+	walk(parseXml(text).root, undefined, module);
 	return found;
 }
 

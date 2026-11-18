@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     10:14 PM, Wednesday, November 18, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { dirname, join } from 'node:path';
 
-import { checkBehaviors, checkCompositions, checkEcucValues, checkMappings, checkReferences, checkRteConfig, checkSystem, generateConfig, generateContract, generateEcuExtract, generateEcuView, loadBundledDefinitions, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
+import { checkBehaviors, checkCompositions, checkEcucValues, checkMappings, checkReferences, checkRteConfig, checkSystem, generateConfig, generateContract, generateRte, generateEcuExtract, generateEcuView, loadBundledDefinitions, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
 import type { fetchSchema, ModelIssue, SchemaIndex, validateAgainstSchema } from '@vangoghtools/core';
 
 import { AUTHOR_USAGE, runAuthor } from './author.js';
@@ -57,7 +57,7 @@ export interface CliIo
 
 /******************* Constants *******************/
 
-const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE, 'vgt generate contract <folder> --out <dir>', 'vgt generate config <folder> --package </Ecu_Bsw> --out <dir>', 'vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>']
+const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE, 'vgt generate contract <folder> --out <dir>', 'vgt generate config <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate rte <folder> --package </Ecu_Bsw> --out <dir>', 'vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>']
 	.map((line, index) => ((index === 0) ? `Usage: ${line}` : `       ${line}`)).join('\n');
 
 
@@ -111,10 +111,10 @@ export async function run(args: readonly string[], io: CliIo): Promise<CliResult
 		return contract(args[2] ?? '', args[4] ?? '', io);
 	}
 
-	/*vgt generate config <folder> --package </Ecu_Bsw> --out <dir>*/
-	if ((args[0] === 'generate') && (args[1] === 'config') && (args.length === 7) && (args[3] === '--package') && (args[5] === '--out'))
+	/*vgt generate config|rte <folder> --package </Ecu_Bsw> --out <dir>*/
+	if ((args[0] === 'generate') && ((args[1] === 'config') || (args[1] === 'rte')) && (args.length === 7) && (args[3] === '--package') && (args[5] === '--out'))
 	{
-		return config(args[2] ?? '', args[4] ?? '', args[6] ?? '', io);
+		return generateForPackage(args[1], args[2] ?? '', args[4] ?? '', args[6] ?? '', io);
 	}
 
 	/*vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>*/
@@ -266,11 +266,11 @@ async function check(paths: readonly string[], io: CliIo, withSchema: boolean): 
 /**************************************************************************************************************
  * 	Description:                This Function is used to generate the RTE contract-phase headers of a folder's model
  * 	Parameters:                 - folder: the project folder, every .arxml in it is loaded
- * 								- out: where the headers go (created if missing)
+ * 								- out: where the files go (created if missing)
  * 								- io: file access
  * 	Returns:                    - CliResult: the written files, or why nothing was written (exit code 1)
  * 	Preconditions:              - None
- * 	Side effects:               Writes the headers through io.writeFile, only when there's no issue at all
+ * 	Side effects:               Writes the files through io.writeFile, only when there's no issue at all
  * 	Post Conditions:            None
  * 	Synch/Asynch:               Synch.
  *************************************************************************************************************/
@@ -310,8 +310,10 @@ function contract(folder: string, out: string, io: CliIo): CliResult
 
 
 /**************************************************************************************************************
- * 	Description:                This Function is used to generate the <Module>_Cfg.h headers of one package's module configurations
- * 	Parameters:                 - folder: the project folder, every .arxml in it is loaded
+ * 	Description:                This Function is used to generate from one package's module configurations: the
+ * 								<Module>_Cfg.h headers (config) or the ECU's RTE (rte)
+ * 	Parameters:                 - what: config or rte
+ * 								- folder: the project folder, every .arxml in it is loaded
  * 								- packagePath: the package with the ECU's module configurations, e.g. /SensorEcu_Bsw
  * 								- out: where the headers go (created if missing)
  * 								- io: file access
@@ -321,7 +323,7 @@ function contract(folder: string, out: string, io: CliIo): CliResult
  * 	Post Conditions:            None
  * 	Synch/Asynch:               Synch.
  *************************************************************************************************************/
-function config(folder: string, packagePath: string, out: string, io: CliIo): CliResult
+function generateForPackage(what: 'config' | 'rte', folder: string, packagePath: string, out: string, io: CliIo): CliResult
 {
 	try
 	{
@@ -332,7 +334,7 @@ function config(folder: string, packagePath: string, out: string, io: CliIo): Cl
 			return { exitCode: 1, output: `error: ${folder} has no .arxml files, there's no model to generate from.` };
 		}
 
-		const result = generateConfig(inputs, packagePath, VERSION);
+		const result = ((what === 'config') ? generateConfig : generateRte)(inputs, packagePath, VERSION);
 
 		if (result.issues.length > 0)
 		{
@@ -346,7 +348,9 @@ function config(folder: string, packagePath: string, out: string, io: CliIo): Cl
 			io.writeFile(join(out, file.name), file.text);
 		}
 
-		return { exitCode: 0, output: `Generated ${result.files.length} configuration headers of ${packagePath} in ${out}: ${result.files.map((file) => file.name).join(', ')}` };
+		const kind = (what === 'config') ? 'configuration headers' : 'RTE files';
+
+		return { exitCode: 0, output: `Generated ${result.files.length} ${kind} of ${packagePath} in ${out}: ${result.files.map((file) => file.name).join(', ')}` };
 	}
 
 	catch (error)

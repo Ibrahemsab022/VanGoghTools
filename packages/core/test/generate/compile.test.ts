@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           compile.test.ts
- * @brief:          Compiles the example's C code and its generated headers (contract, BSW config) with gcc
+ * @brief:          Compiles the example's C code and its generated files (contract, BSW config, RTE) with gcc
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     10:01 PM, Tuesday, November 17, 2026
+ * Last Update:     10:14 PM, Wednesday, November 18, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { generateConfig } from '../../src/generate/config.js';
 import { generateContract } from '../../src/generate/contract.js';
+import { generateRte } from '../../src/generate/rte.js';
 import { VERSION } from '../../src/index.js';
 
 
@@ -130,6 +131,55 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 		const output = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-I', folder, '-c', source, '-o', join(work, 'cfg.o')], { encoding: 'utf8' });
 
 		expect({ status: output.status, output: `${output.stdout}${output.stderr}` }).toEqual({ status: 0, output: '' });
+	});
+
+
+	/*R2, milestone M2: each ECU's Rte.c with its config headers, against test-only Com/Os stubs with the SWS signatures*/
+	const STUBS = fileURLToPath(new URL('../fixtures/stubs/', import.meta.url));
+
+	/*the ECU's config headers in work/<ecu>-bsw, its RTE in work/<ecu>-rte; gcc's result for Rte.c with these stubs*/
+	function compileRte(ecu: string, stubs: string): { status: number | null; output: string }
+	{
+		const inputs = readdirSync(EXAMPLE_URL).filter((name) => name.endsWith('.arxml')).map((name) => ({ name, text: readFileSync(new URL(name, EXAMPLE_URL), 'utf8') }));
+		const bsw = join(work, `${ecu}-bsw`);
+		const rte = join(work, `${ecu}-rte`);
+		const config = generateConfig(inputs, `/${ecu}_Bsw`, VERSION);
+		const generated = generateRte(inputs, `/${ecu}_Bsw`, VERSION);
+
+		expect([...config.issues, ...generated.issues]).toEqual([]);
+		mkdirSync(bsw, { recursive: true });
+		mkdirSync(rte, { recursive: true });
+		config.files.forEach((file) => { writeFileSync(join(bsw, file.name), file.text); });
+		generated.files.forEach((file) => { writeFileSync(join(rte, file.name), file.text); });
+
+		const result = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-I', bsw, '-I', rte, '-I', stubs, '-c', join(rte, 'Rte.c'), '-o', join(work, `${ecu}-rte.o`)], { encoding: 'utf8' });
+
+		return { status: result.status, output: `${result.stdout}${result.stderr}` };
+	}
+
+
+	it.each(['SensorEcu', 'DashboardEcu'])('compiles the generated Rte.c of %s against the SWS_COM/SWS_OS signatures', (ecu) =>
+	{
+		expect(compileRte(ecu, STUBS)).toEqual({ status: 0, output: '' });
+	});
+
+
+	it('rejects Rte.c when Com_SendSignal has another signature, so the stubs really check the calls [SWS_Com_00197]', () =>
+	{
+		const wrong = join(work, 'wrong-stubs');
+
+		mkdirSync(wrong, { recursive: true });
+
+		for (const name of readdirSync(STUBS))
+		{
+			const text = readFileSync(join(STUBS, name), 'utf8');
+			writeFileSync(join(wrong, name), (name === 'Com.h') ? text.replace('const void *SignalDataPtr', 'const uint32 *SignalDataPtr') : text);
+		}
+
+		const result = compileRte('SensorEcu', wrong);
+
+		expect(result.status).not.toBe(0);
+		expect(result.output).toContain('Com_SendSignal');
 	});
 
 }, 30_000);

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     10:16 PM, Wednesday, November 18, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -115,15 +115,15 @@ describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - re
 			expect(await run(args, io), args.join(' ')).toMatchObject({ exitCode: 0 });
 		}
 
-		/*the model files, the ECU views in extract/, the contract headers in gen/ and each ECU's config headers in bsw/<Ecu>/*/
+		/*the model files, the ECU views in extract/, the contract headers in gen/, each ECU's config headers in bsw/<Ecu>/ and its RTE in rte/<Ecu>/*/
 		const generated = [...files.keys()].filter((path) => dirname(path) === 'gen');
 		const views = [...files.keys()].filter((path) => dirname(path) === 'extract');
-		const configs = [...files.keys()].filter((path) => dirname(dirname(path)) === 'bsw');
+		const configs = [...files.keys()].filter((path) => ['bsw', 'rte'].includes(dirname(dirname(path))));
 
 		expect([...files.keys()].filter((path) => dirname(path) === '.').sort()).toEqual([...NAMES].sort());
 		expect(generated.map((path) => basename(path)).sort()).toEqual(readdirSync(new URL('gen/', EXAMPLE_URL)).sort());
 		expect(views.map((path) => basename(path)).sort()).toEqual(readdirSync(new URL('extract/', EXAMPLE_URL)).sort());
-		expect(configs.map((path) => path.split(sep).join('/')).sort()).toEqual(['DashboardEcu', 'SensorEcu'].flatMap((ecu) => readdirSync(new URL(`bsw/${ecu}/`, EXAMPLE_URL)).map((name) => `bsw/${ecu}/${name}`)).sort());
+		expect(configs.map((path) => path.split(sep).join('/')).sort()).toEqual(['bsw', 'rte'].flatMap((folder) => ['DashboardEcu', 'SensorEcu'].flatMap((ecu) => readdirSync(new URL(`${folder}/${ecu}/`, EXAMPLE_URL)).map((name) => `${folder}/${ecu}/${name}`))).sort());
 
 		for (const name of NAMES)
 		{
@@ -191,7 +191,7 @@ describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - re
 		const lines = (await run(['config', 'derive', 'Sensor.arxml', '--ecu', '/Ecus/SensorEcu'], memoryFolder(files))).output.split('\n');
 
 		expect(lines.slice(0, 2)).toEqual([
-			'Derived the BSW configuration of /Ecus/SensorEcu into Sensor.arxml: EcuC, Com, PduR, CanIf, Can, Os, Rte (47 containers)',
+			'Derived the BSW configuration of /Ecus/SensorEcu into Sensor.arxml: EcuC, Com, PduR, CanIf, Can, Os, Rte (46 containers)',
 			'Virtual-ECU profile values, the extract doesn\'t say these (change them with "vgt config set"):',
 		]);
 		expect(lines).toContain('  /SensorEcu_Bsw/Can/CanConfigSet/VehicleCan_Channel/Baudrate_500k/CanControllerSeg2 = 2  (bit timing: 16 time quanta, sample point at 87.5 %)');

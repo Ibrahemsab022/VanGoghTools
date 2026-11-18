@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     10:14 PM, Wednesday, November 18, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -153,6 +153,8 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 		set(`${com}/MainRx`, 'ComMainRxTimeBase', '0.01', PERIOD);
 	}
 
+	let signalId = 0;
+
 	for (const item of pdus)
 	{
 		const ipdu = `${com}/${item.name}`;
@@ -189,6 +191,9 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 
 			/*[ECUC_Com_00002] the link back to the system description*/
 			set(container, 'ComSystemTemplateSystemSignalRef', signal.mappingPath);
+
+			/*[ECUC_Com_00165] numbered in path order, the handle the RTE calls Com with [SWS_Rte_03007]*/
+			set(container, 'ComHandleId', signalId++);
 		}
 
 		if (item.sent)
@@ -390,7 +395,7 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 		set(container, 'CanControllerRef', `${canSet}/${lastName(item.frame.channelPath)}`);
 	});
 
-	deriveOsRte(builder, view, pkg, add, set);
+	deriveOsRte(builder, view, pkg, pdus.filter((item) => !item.sent).flatMap((item) => item.pdu.signals), add, set);
 
 	/*every container first (parents come before children in the list), then the values, so references go either way*/
 	for (const item of adds)
@@ -419,16 +424,17 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
  * 	Parameters:                 - builder: lookups (the model with the SWC types)
  * 								- view: the ECU's extract (its components)
  * 								- pkg: the target package, e.g. /SensorEcu_Bsw
+ * 								- receivedSignals: the signals the ECU receives, COM tells the RTE about each one
  * 								- add, set: collect the containers and values, written by deriveConfig()
  * 	Returns:                    - void
  * 	Preconditions:              - None
  * 	Side effects:               Adds to the lists of deriveConfig()
- * 	Post Conditions:            Basic tasks only (BCC1): Task_Init (autostart, highest), one Task_<n>ms per timing period
+ * 	Post Conditions:            Basic tasks only (BCC1): Task_Init (highest, Rte_Start activates it [SWS_Rte_06761]), one Task_<n>ms per timing period
  * 								with a cyclic alarm (shorter period, higher priority), Task_DataReceived (lowest)
  * 	Synch/Asynch:               Synch.
  * 	Throws:                     Error for an event kind the layout doesn't cover, or a period that isn't a whole ms
  */
-function deriveOsRte(builder: Builder, view: EcuView, pkg: string, add: (path: string, definition: string) => void, set: (containerPath: string, name: string, value: string | number | undefined, note?: string) => void): void
+function deriveOsRte(builder: Builder, view: EcuView, pkg: string, receivedSignals: readonly EcuViewPdu['signals'][number][], add: (path: string, definition: string) => void, set: (containerPath: string, name: string, value: string | number | undefined, note?: string) => void): void
 {
 	const behaviors = readInternalBehaviors(builder.model);
 	const components = [...view.components].sort((a, b) => ((a.path < b.path) ? -1 : 1));
@@ -519,13 +525,6 @@ function deriveOsRte(builder: Builder, view: EcuView, pkg: string, add: (path: s
 		set(task, 'OsTaskPriority', tasks.length - 1 - index, 'init first, then shorter periods, data received last');
 		set(task, 'OsTaskSchedule', 'FULL', 'preemptive scheduling');
 
-		if (plan === init)
-		{
-			/*[ECUC_Os_00080] the init runnables run once when the OS starts*/
-			add(`${task}/OsTaskAutostart`, 'OsTaskAutostart');
-			set(`${task}/OsTaskAutostart`, 'OsTaskAppModeRef', appMode);
-		}
-
 		if (plan.periodMs !== undefined)
 		{
 			const alarm = `${os}/Alarm_${plan.periodMs}ms`;
@@ -557,6 +556,31 @@ function deriveOsRte(builder: Builder, view: EcuView, pkg: string, add: (path: s
 
 		add(instance, 'RteSwComponentInstance');
 		set(instance, 'RteSoftwareComponentInstanceRef', component.path);
+	}
+
+	/*[ECUC_Rte_09213, ECUC_Com_10030] the RTE as a COM user: COM calls Rte_COMCbk with the signal's handle when it
+	  arrives [SWS_Rte_04616], that's what starts the data-received runnables [SWS_Rte_01292]*/
+	if (receivedSignals.length > 0)
+	{
+		const user = `${pkg}/Rte/ComUser/ComUserModuleCnf`;
+		const callback = `${user}/Rte_COMCbk`;
+
+		add(`${pkg}/Rte/ComUser`, 'RteComUser');
+		add(user, 'ComUserModuleCnf');
+		add(callback, 'ComUserCallback');
+		set(callback, 'ComUserCallbackName', 'Rte_COMCbk');
+		set(callback, 'ComUserCallbackType', 'COM_RX_ACK');
+
+		[...receivedSignals].sort((a, b) => ((a.signalPath < b.signalPath) ? -1 : 1)).forEach((signal, index) =>
+		{
+			const container = `${user}/${lastName(signal.signalPath)}`;
+
+			/*[ECUC_Com_10033, ECUC_Com_10035, ECUC_Com_10025] numbered in path order*/
+			add(container, 'ComUserSignal');
+			set(container, 'ComUserCbkHandleId', index);
+			set(container, 'ComUserCallbackRef', callback);
+			set(container, 'ComUserSystemTemplateSystemSignalRef', signal.mappingPath);
+		});
 	}
 
 	for (const plan of tasks)

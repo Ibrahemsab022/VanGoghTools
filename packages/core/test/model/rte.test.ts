@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     10:14 PM, Wednesday, November 18, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -142,5 +142,39 @@ describe('checkRteConfig', () =>
 		const issue = expectOnly(config(INIT + TIMING, '0.01', 'Task_Init'), 'error', 'ECUC_Rte_09024', '<ECUC-REFERENCE-VALUE><DEFINITION-REF DEST="ECUC-REFERENCE-DEF">/VanGoghTools/EcucDefs/Rte/RteSwComponentInstance/RteEventToTaskMapping/RteUsedOsAlarmRef');
 
 		expect(issue.message).toContain('/SensorEcu_Bsw/Os/Task_Init');
+	});
+});
+
+
+describe('checkRteConfig - COM callbacks for received data (the vehicle-speed example)', () =>
+{
+	const ALL = ['DataTypes', 'Interfaces', 'SpeedSensor', 'Dashboard', 'Composition', 'Network', 'SensorEcu_Bsw', 'DashboardEcu_Bsw'].map((name) => ({ name: `${name}.arxml`, text: readFileSync(new URL(`${name}.arxml`, EXAMPLE_URL), 'utf8') }));
+
+	it('accepts the derived configurations of both ECUs', () =>
+	{
+		expect(checkRteConfig(loadModel(ALL).model)).toEqual([]);
+	});
+
+
+	it('[SWS_Rte_01292] warns about a data-received event on received data that no ComUserSignal reports', () =>
+	{
+		const files = ALL.map((file) => ((file.name !== 'DashboardEcu_Bsw.arxml') ? file : { name: file.name, text: file.text.replace(/<ECUC-CONTAINER-VALUE>\s*<SHORT-NAME>VehicleSpeed<\/SHORT-NAME>\s*<DEFINITION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">\/VanGoghTools\/EcucDefs\/Rte\/RteComUser\/ComUserModuleCnf\/ComUserSignal<\/DEFINITION-REF>[\s\S]*?<\/ECUC-CONTAINER-VALUE>/, '') }));
+		const issues = checkRteConfig(loadModel(files).model);
+
+		expect(files.find((file) => file.name === 'DashboardEcu_Bsw.arxml')?.text).not.toContain('ComUserModuleCnf/ComUserSignal<');
+		expect(issues).toHaveLength(1);
+		expect(issues[0]).toMatchObject({ severity: 'warning', file: 'DashboardEcu_Bsw.arxml' });
+		expect(issues[0]?.message).toContain('/Swcs/Dashboard/Dashboard_Behavior/Ev_SpeedReceived');
+		expect(issues[0]?.message).toContain('SWS_Rte_01292');
+	});
+
+
+	it('doesn\'t need a system description: ECUs without a SYSTEM have no received data to check', () =>
+	{
+		const network = ALL.find((file) => file.name === 'Network.arxml')?.text ?? '';
+		const noSystem = network.replace(/<SYSTEM>[\s\S]*<\/SYSTEM>/, '');
+
+		expect(noSystem).not.toContain('<SYSTEM>');
+		expect(() => checkRteConfig(loadModel(ALL.map((file) => ((file.name === 'Network.arxml') ? { name: file.name, text: noSystem } : file))).model)).not.toThrow();
 	});
 });

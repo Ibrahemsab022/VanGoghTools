@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     10:14 PM, Wednesday, November 18, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -164,11 +164,17 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 		expect(result.issues).toEqual([]);
 		expect(checkRteConfig(loadModel([...EXAMPLE, { name: 'Bsw.arxml', text: result.text }]).model)).toEqual([]);
 
-		/*[ECUC_Os_00075] init above the periodic task; [ECUC_Os_00404] the period for the RTE; [ECUC_Os_00081] autostart*/
+		/*[ECUC_Os_00075] init above the periodic task; [ECUC_Os_00404] the period for the RTE*/
 		expect(at('Os/Task_Init', 'OsTaskPriority')).toEqual(['1']);
 		expect(at('Os/Task_10ms', 'OsTaskPriority')).toEqual(['0']);
 		expect(at('Os/Task_10ms', 'OsTaskPeriod')).toEqual(['0.01']);
-		expect(at('Os/Task_Init/OsTaskAutostart', 'OsTaskAppModeRef')).toEqual([`${os}/OSDEFAULTAPPMODE`]);
+
+		/*[SWS_Rte_06761] Rte_Start activates Task_Init, so it isn't started by the OS on its own*/
+		expect(result.text).not.toContain('OsTaskAutostart');
+
+		/*[ECUC_Com_00165] the handle the RTE passes to Com_SendSignal [SWS_Rte_03007]; no COM callbacks on a sender*/
+		expect(at('Com/ComConfig/VehicleSpeed', 'ComHandleId')).toEqual(['0']);
+		expect(result.text).not.toContain('RteComUser');
 		expect(at('Os/SystemTimer', 'OsSecondsPerTick')).toEqual(['0.001']);
 
 		/*[ECUC_Os_00005, ECUC_Os_00008, ECUC_Os_00010, ECUC_Os_00012] 10 ticks of 1 ms, then every 10 ticks*/
@@ -197,6 +203,16 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 		expect(at('Os/Task_DataReceived', 'OsTaskPriority')).toEqual(['0']);
 		expect(at('Os/Task_Init', 'OsTaskPriority')).toEqual(['1']);
 		expect(at('Rte/Dashboard/Ev_SpeedReceived', 'RteMappedToTaskRef')).toEqual(['/DashboardEcu_Bsw/Os/Task_DataReceived']);
+
+		/*[ECUC_Com_10028, ECUC_Com_10033, ECUC_Com_10035, ECUC_Com_10025] COM calls Rte_COMCbk when VehicleSpeed arrives [SWS_Rte_04616]*/
+		const user = 'Rte/ComUser/ComUserModuleCnf';
+
+		expect(at(`${user}/Rte_COMCbk`, 'ComUserCallbackName')).toEqual(['Rte_COMCbk']);
+		expect(at(`${user}/Rte_COMCbk`, 'ComUserCallbackType')).toEqual(['COM_RX_ACK']);
+		expect(at(`${user}/VehicleSpeed`, 'ComUserCbkHandleId')).toEqual(['0']);
+		expect(at(`${user}/VehicleSpeed`, 'ComUserCallbackRef')).toEqual([`/DashboardEcu_Bsw/${user}/Rte_COMCbk`]);
+		expect(at(`${user}/VehicleSpeed`, 'ComUserSystemTemplateSystemSignalRef')).toEqual(['/Pdus/SpeedPdu/VehicleSpeed']);
+		expect(at('Com/ComConfig/VehicleSpeed', 'ComHandleId')).toEqual(['0']);
 		expect(result.text).not.toContain('<SHORT-NAME>SystemTimer</SHORT-NAME>');
 		expect(result.text).not.toContain('Alarm_');
 	});

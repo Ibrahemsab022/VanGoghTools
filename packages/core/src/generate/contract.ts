@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     05:19 PM, Tuesday, November 10, 2026
+ * Last Update:     10:14 PM, Wednesday, November 18, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -40,8 +40,8 @@ export interface ContractResult
 }
 
 
-/*one RTE API of a component: which call, on which port data, with which C type*/
-interface Api
+/** One RTE API of a component: which call, on which port data, with which C type */
+export interface Api
 {
 	kind: 'Write' | 'Read';
 	port: string;
@@ -50,7 +50,16 @@ interface Api
 }
 
 
-type Report = (file: ModelFile | undefined, element: XmlElement, message: string) => void;
+/** Where a generator reports what it can't generate */
+export type Report = (file: ModelFile | undefined, element: XmlElement, message: string) => void;
+
+
+/** A component's explicit RTE APIs (sorted by name) and the runnables an RTE event starts */
+export interface ComponentApis
+{
+	apis: Api[];
+	runnables: { runnable: RunnableEntity; events: RteEvent[]; calls: string[] }[];
+}
 
 
 /******************* Constants *******************/
@@ -67,8 +76,8 @@ const NO_HEADER_KINDS: ReadonlySet<string> = new Set(['COMPOSITION-SW-COMPONENT-
 const CODE_SECTION = 'CODE';
 
 /*the doc block lines, aligned like in every hand-written file*/
-const DOC_OPEN = '/**************************************************************************************************************';
-const DOC_CLOSE = ' *************************************************************************************************************/';
+export const DOC_OPEN = '/**************************************************************************************************************';
+export const DOC_CLOSE = ' *************************************************************************************************************/';
 
 
 /******************* Public API *******************/
@@ -271,6 +280,29 @@ function componentFiles(model: ArModel, swc: SwComponentType, report: Report, ve
 {
 	/*[SWS_Rte_06715] the component type symbol: the short name, we don't model SymbolProps*/
 	const cts = swc.shortName;
+	const { apis, runnables } = componentApis(model, swc, report);
+
+	return [
+		{ name: `Rte_${cts}_Type.h`, text: applicationTypesHeader(cts, version) },
+		{ name: `Rte_${cts}.h`, text: applicationHeader(swc, apis, runnables, version) },
+		{ name: `${swc.shortName}_MemMap.h`, text: memMapHeader(swc.shortName, version) },
+	];
+}
+
+
+/**
+ * 	Description:                This Function is used to collect a component's explicit RTE APIs and its event-started runnables,
+ * 								the same list the contract headers declare and Rte.c implements
+ * 	Parameters:                 - model: the loaded model, swc: the component
+ * 								- report: where unsupported accesses go
+ * 	Returns:                    - ComponentApis: the APIs sorted by name, the runnables in model order
+ * 	Preconditions:              - The model passed the checks
+ * 	Side effects:               May report issues
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ */
+export function componentApis(model: ArModel, swc: SwComponentType, report: Report): ComponentApis
+{
 	const file = model.byPath.get(swc.path)?.[0]?.file;
 	const behaviors = readInternalBehaviors(model).filter((behavior) => behavior.swcPath === swc.path);
 	const apis = new Map<string, Api>();
@@ -307,13 +339,7 @@ function componentFiles(model: ArModel, swc: SwComponentType, report: Report, ve
 		}
 	}
 
-	const sortedApis = [...apis.values()].sort((a, b) => ((apiName(a) < apiName(b)) ? -1 : 1));
-
-	return [
-		{ name: `Rte_${cts}_Type.h`, text: applicationTypesHeader(cts, version) },
-		{ name: `Rte_${cts}.h`, text: applicationHeader(swc, sortedApis, runnables, version) },
-		{ name: `${swc.shortName}_MemMap.h`, text: memMapHeader(swc.shortName, version) },
-	];
+	return { apis: [...apis.values()].sort((a, b) => ((apiName(a) < apiName(b)) ? -1 : 1)), runnables };
 }
 
 
@@ -344,8 +370,8 @@ function addApi(apis: Map<string, Api>, kind: Api['kind'], access: VariableAcces
 }
 
 
-/*the name the component calls, e.g. Rte_Write_SpeedOut_Speed*/
-function apiName(api: Api): string
+/** The name the component calls, e.g. Rte_Write_SpeedOut_Speed */
+export function apiName(api: Api): string
 {
 	return `Rte_${api.kind}_${api.port}_${api.data}`;
 }

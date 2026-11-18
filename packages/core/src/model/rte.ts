@@ -4,15 +4,17 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     10:14 PM, Wednesday, November 18, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { readInternalBehaviors } from './behavior.js';
+import { extractEcu } from './extract.js';
+import { readSystemMappings } from './mapping.js';
 import { issueAt } from './load.js';
-import { parseInteger } from './system.js';
+import { parseInteger, readEcuInstances } from './system.js';
 import type { ArModel, EcucContainerValue, ModelFile, ModelIssue, RteEvent } from './types.js';
 import { childText, lastName, readEcucModuleValues } from './views.js';
 
@@ -58,8 +60,16 @@ export function checkRteConfig(model: ArModel): ModelIssue[]
 		eventsOfType.set(behavior.swcPath, [...(eventsOfType.get(behavior.swcPath) ?? []), ...behavior.events]);
 	}
 
+	const received = receivedData(model);
+
 	for (const module of readEcucModuleValues(model).filter((item) => lastName(item.definitionPath ?? '') === 'Rte'))
 	{
+		/*the signal mappings this Rte's COM callbacks are configured for [ECUC_Com_10025]*/
+		const reported = new Set(module.containers.filter((item) => lastName(item.definitionPath ?? '') === 'RteComUser')
+			.flatMap((user) => user.subContainers).flatMap((cnf) => cnf.subContainers)
+			.filter((item) => lastName(item.definitionPath ?? '') === 'ComUserSignal')
+			.map((item) => referenceTo(item, 'ComUserSystemTemplateSystemSignalRef')?.valuePath));
+
 		const file = model.byPath.get(module.path)?.[0]?.file;
 
 		if (file === undefined)
@@ -92,6 +102,18 @@ export function checkRteConfig(model: ArModel): ModelIssue[]
 			/*[SWS_Rte_02254] every event that starts a runnable needs a mapping, the RTE can't run it otherwise*/
 			const mapped = new Set(mappings.flatMap((mapping) => mapping.eventRefs.map((item) => item.path)));
 			const missing = events.filter((event) => (event.startOnEventPath !== undefined) && !mapped.has(event.path));
+
+			/*[SWS_Rte_01292] data from another ECU arrives through COM, which only tells the RTE about signals with a ComUserSignal*/
+			for (const event of events.filter((item) => (item.kind === 'dataReceived') && mapped.has(item.path)))
+			{
+				const name = `${instance.shortName}/${lastName(event.portPath ?? '')}/${lastName(event.dataElementPath ?? '')}`;
+				const signals = received.get(name) ?? [];
+
+				if ((signals.length > 0) && !signals.some((mappingPath) => reported.has(mappingPath)))
+				{
+					issues.push(issueAt(file, instance.element, 'warning', `${event.path} waits for ${name}, which comes from another ECU (${signals.join(', ')}), but no ComUserSignal of RteComUser reports that signal, so COM never calls Rte_COMCbk for it and the runnable never starts. Add a ComUserSignal with ComUserSystemTemplateSystemSignalRef to it ("vgt config derive" writes it) [SWS_Rte_01292, SWS_Rte_04616].`));
+				}
+			}
 
 			if (missing.length > 0)
 			{
@@ -197,6 +219,31 @@ function readMapping(container: EcucContainerValue): Mapping
 
 
 /******************* Helpers *******************/
+
+/*"Component/Port/Data" → the I-SIGNAL-TO-I-PDU-MAPPINGs that bring it from another ECU, over every ECU of the model*/
+function receivedData(model: ArModel): Map<string, string[]>
+{
+	const found = new Map<string, string[]>();
+
+	/*without a SYSTEM no data crosses ECUs, and extractEcu() would refuse*/
+	if (readSystemMappings(model).length === 0)
+	{
+		return found;
+	}
+
+	for (const ecu of readEcuInstances(model))
+	{
+		for (const signal of extractEcu(model, ecu.path).frames.filter((frame) => frame.direction === 'received').flatMap((frame) => frame.pdus).flatMap((pdu) => pdu.signals))
+		{
+			for (const data of signal.data)
+			{
+				found.set(data.name, [...(found.get(data.name) ?? []), signal.mappingPath]);
+			}
+		}
+	}
+
+	return found;
+}
 
 /*the first reference value of a definition (by short name) in a container*/
 function referenceTo(container: EcucContainerValue, definition: string): EcucContainerValue['references'][number] | undefined

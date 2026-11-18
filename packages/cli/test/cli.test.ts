@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     10:14 PM, Wednesday, November 18, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -452,5 +452,28 @@ describe('vgt generate config', () =>
 	{
 		expect((await run(['generate', 'config', 'empty', '--package', '/P', '--out', 'bsw'], NO_FILES)).output).toBe('error: empty has no .arxml files, there\'s no model to generate from.');
 		expect((await run(['generate', 'config', '.', '--out', 'bsw'], NO_FILES)).output).toContain('vgt generate config <folder> --package </Ecu_Bsw> --out <dir>');
+	});
+});
+
+
+describe('vgt generate rte', () =>
+{
+	const EXAMPLE = ['DataTypes', 'Interfaces', 'SpeedSensor', 'Dashboard', 'Composition', 'Network', 'SensorEcu_Bsw', 'DashboardEcu_Bsw'].map((name) => `examples/vehicle-speed/${name}.arxml`);
+
+
+	it('writes the ECU\'s Rte.c, Rte_Cbk.h and Rte_Main.h into --out and lists them', async () =>
+	{
+		const result = await run(['generate', 'rte', 'examples/vehicle-speed', '--package', '/DashboardEcu_Bsw', '--out', 'rte'], filesFrom(EXAMPLE));
+
+		expect(result).toEqual({ exitCode: 0, output: 'Generated 3 RTE files of /DashboardEcu_Bsw in rte: Rte.c, Rte_Cbk.h, Rte_Main.h' });
+		expect(written.map((file) => file.path)).toEqual([join('rte', 'Rte.c'), join('rte', 'Rte_Cbk.h'), join('rte', 'Rte_Main.h')]);
+	});
+
+
+	it('writes nothing for an unknown package, says why, and shows the usage for missing arguments', async () =>
+	{
+		expect(await run(['generate', 'rte', '.', '--package', '/Nope', '--out', 'rte'], filesFrom(EXAMPLE))).toMatchObject({ exitCode: 1, output: expect.stringContaining('error: "/Nope" isn\'t a package of this folder.') });
+		expect(written).toEqual([]);
+		expect((await run(['generate', 'rte', '.'], NO_FILES)).output).toContain('vgt generate rte <folder> --package </Ecu_Bsw> --out <dir>');
 	});
 });

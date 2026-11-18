@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           11-11-2026
- * Last Update:     08:20 PM, Wednesday, November 11, 2026
+ * Last Update:     10:14 PM, Wednesday, November 18, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -41,12 +41,12 @@ describe('our ECUC definitions (packages/core/defs/R22-11)', () =>
 	});
 
 
-	it('has an ID comment of its own module on every definition (only the EcuC module has none in public)', () =>
+	it('has an ID comment of the module whose SWS defines it on every definition (only the EcuC module has none in public)', () =>
 	{
 		expect(all.length).toBeGreaterThan(150);
 		expect(all.filter((item) => item.id === undefined).map((item) => `${item.module}/${item.name}`)).toEqual([]);
 		expect(all.filter((item) => item.id === 'none').map((item) => `${item.module}/${item.name}`)).toEqual(['EcuC/EcuC']);
-		expect(all.filter((item) => (item.id !== 'none') && !item.id?.startsWith(`ECUC_${item.module}_`)).map((item) => `${item.module}/${item.name} ${item.id ?? ''}`)).toEqual([]);
+		expect(all.filter((item) => (item.id !== 'none') && !item.id?.startsWith(`ECUC_${item.specModule}_`)).map((item) => `${item.module}/${item.name} ${item.id ?? ''}`)).toEqual([]);
 	});
 
 
