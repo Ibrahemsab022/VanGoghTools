@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           compile.test.ts
- * @brief:          Compiles the example's C code and its generated files (contract, BSW config, RTE) with gcc
+ * @brief:          Compiles the example's C code and its generated files (contract, BSW config, RTE) with gcc, plus the runtime's Det.c
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     10:14 PM, Wednesday, November 18, 2026
+ * Last Update:     01:29 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -134,8 +134,10 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 	});
 
 
-	/*R2, milestone M2: each ECU's Rte.c with its config headers, against test-only Com/Os stubs with the SWS signatures*/
+	/*R2, milestone M2: each ECU's Rte.c with its config headers, against test-only Com/Os stubs with the SWS signatures,
+	  and the real ComStack_Types.h of the runtime (X1)*/
 	const STUBS = fileURLToPath(new URL('../fixtures/stubs/', import.meta.url));
+	const RUNTIME = fileURLToPath(new URL('../../../../runtime/', import.meta.url));
 
 	/*the ECU's config headers in work/<ecu>-bsw, its RTE in work/<ecu>-rte; gcc's result for Rte.c with these stubs*/
 	function compileRte(ecu: string, stubs: string): { status: number | null; output: string }
@@ -152,7 +154,7 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 		config.files.forEach((file) => { writeFileSync(join(bsw, file.name), file.text); });
 		generated.files.forEach((file) => { writeFileSync(join(rte, file.name), file.text); });
 
-		const result = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-I', bsw, '-I', rte, '-I', stubs, '-c', join(rte, 'Rte.c'), '-o', join(work, `${ecu}-rte.o`)], { encoding: 'utf8' });
+		const result = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-I', bsw, '-I', rte, '-I', stubs, '-I', join(RUNTIME, 'ComStack'), '-c', join(rte, 'Rte.c'), '-o', join(work, `${ecu}-rte.o`)], { encoding: 'utf8' });
 
 		return { status: result.status, output: `${result.stdout}${result.stderr}` };
 	}
@@ -161,6 +163,23 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 	it.each(['SensorEcu', 'DashboardEcu'])('compiles the generated Rte.c of %s against the SWS_COM/SWS_OS signatures', (ecu) =>
 	{
 		expect(compileRte(ecu, STUBS)).toEqual({ status: 0, output: '' });
+	});
+
+
+	/*X1: the runtime's Det.c with the Det_Cfg.h and Det_Externals.h of each ECU (no hooks, no version info API)*/
+	it.each(['SensorEcu', 'DashboardEcu'])('compiles the runtime\'s Det.c against the generated Det configuration of %s', (ecu) =>
+	{
+		const inputs = readdirSync(EXAMPLE_URL).filter((name) => name.endsWith('.arxml')).map((name) => ({ name, text: readFileSync(new URL(name, EXAMPLE_URL), 'utf8') }));
+		const config = generateConfig(inputs, `/${ecu}_Bsw`, VERSION);
+		const bsw = join(work, `${ecu}-det`);
+
+		expect(config.issues).toEqual([]);
+		mkdirSync(bsw, { recursive: true });
+		config.files.forEach((file) => { writeFileSync(join(bsw, file.name), file.text); });
+
+		const result = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-I', bsw, '-I', join(RUNTIME, 'Det'), '-c', join(RUNTIME, 'Det', 'Det.c'), '-o', join(work, `${ecu}-det.o`)], { encoding: 'utf8' });
+
+		expect({ status: result.status, output: `${result.stdout}${result.stderr}` }).toEqual({ status: 0, output: '' });
 	});
 
 
