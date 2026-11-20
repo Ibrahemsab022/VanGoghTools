@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     03:40 PM, Friday, November 20, 2026
+ * Last Update:     10:47 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -110,6 +110,7 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 		/*[ECUC_EcuC_00003] [ECUC_Com_00493] [ECUC_Com_00259] [ECUC_Com_00158] [ECUC_Com_00157] [ECUC_Com_00127] [ECUC_Com_00002]*/
 		expect(at('EcuC/EcucConfigSet/EcucPduCollection/SpeedPdu', 'PduLength')).toEqual(['2']);
 		expect(at('Com/ComConfig/SpeedPdu', 'ComIPduDirection')).toEqual(['SEND']);
+		expect(at('Com/ComConfig/SpeedPdu', 'ComIPduHandleId')).toEqual(['0']);
 		expect(at('Com/ComConfig/SpeedPdu', 'ComIPduMainFunctionRef')).toEqual(['/SensorEcu_Bsw/Com/ComConfig/MainTx']);
 		expect(at('Com/ComConfig/VehicleSpeed', 'ComBitPosition')).toEqual(['0']);
 		expect(at('Com/ComConfig/VehicleSpeed', 'ComBitSize')).toEqual(['16']);

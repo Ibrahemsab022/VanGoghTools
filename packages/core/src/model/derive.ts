@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     03:40 PM, Friday, November 20, 2026
+ * Last Update:     10:47 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -162,11 +162,14 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 
 	let signalId = 0;
 
-	for (const item of pdus)
+	pdus.forEach((item, ipduId) =>
 	{
 		const ipdu = `${com}/${item.name}`;
 
 		add(ipdu, 'ComIPdu');
+
+		/*[ECUC_Com_00175] numbered in path order, the id PduR calls Com_RxIndication/Com_TxConfirmation with*/
+		set(ipdu, 'ComIPduHandleId', ipduId);
 
 		/*[ECUC_Com_00493] the frame's direction; [ECUC_Com_00761] a CAN I-PDU, not a TP one*/
 		set(ipdu, 'ComIPduDirection', item.sent ? 'SEND' : 'RECEIVE');
@@ -213,7 +216,7 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 			set(tx, 'ComTxIPduUnusedAreasDefault', 0, 'unused bits of the I-PDU are sent as 0');
 			set(`${tx}/ComTxModeTrue/ComTxMode`, 'ComTxModeMode', 'DIRECT', 'sent when the SWC writes it; the network model has no I-PDU timing yet');
 		}
-	}
+	});
 
 	/*PduR: Com above, CanIf below, one routing path per I-PDU [ECUC_PduR_00248]*/
 	add(`${pkg}/PduR`, 'PduR');

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     03:40 PM, Friday, November 20, 2026
+ * Last Update:     10:47 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -24,6 +24,7 @@ import type { ArModel, EcucContainerValue, EcucModuleValues, ModelFile, ModelIss
 import { childText, lastName, readEcucModuleValues, shortNameOf } from '../model/views.js';
 import { canConfigSource } from './can.js';
 import { canIfConfigSource } from './canif.js';
+import { pdurConfigSource } from './pdur.js';
 import type { ContractResult } from './contract.js';
 import { fileHeader } from './templates.js';
 
@@ -61,7 +62,7 @@ const NUMERIC_DEFS: ReadonlySet<string> = new Set(['ECUC-BOOLEAN-PARAM-DEF', 'EC
 
 /**
  * 	Description:                This Function is used to generate <Module>_Cfg.h for every module configuration of one package,
- * 								plus ComStack_Cfg.h from EcuC, Det_Externals.h from Det, Can_Cfg.c and CanIf_Cfg.c
+ * 								plus ComStack_Cfg.h from EcuC, Det_Externals.h from Det, and Can_Cfg.c, CanIf_Cfg.c, PduR_Cfg.c
  * 	Parameters:                 - inputs: every .arxml of the project
  * 								- packagePath: the package with one ECU's module configurations, e.g. /SensorEcu_Bsw
  * 								- version: the tool version, written into each file's header
@@ -131,10 +132,10 @@ export function generateConfig(inputs: readonly { name: string; text: string }[]
 			files.set('Det_Externals.h', detExternalsText(module, version));
 		}
 
-		/*SWS_BSWGeneral Table 5.1: Can's and CanIf's tables go into their pre-compile configuration sources*/
-		if ((mip === 'Can') || (mip === 'CanIf'))
+		/*SWS_BSWGeneral Table 5.1: the tables of Can, CanIf and PduR go into their pre-compile configuration sources*/
+		if ((mip === 'Can') || (mip === 'CanIf') || (mip === 'PduR'))
 		{
-			const tables = (mip === 'Can') ? canConfigSource(module, file, version) : canIfConfigSource(module, modules, file, version);
+			const tables = (mip === 'Can') ? canConfigSource(module, file, version) : (mip === 'CanIf') ? canIfConfigSource(module, modules, file, version) : pdurConfigSource(module, modules, file, version);
 
 			issues.push(...tables.issues);
 

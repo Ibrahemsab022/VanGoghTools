@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     03:40 PM, Friday, November 20, 2026
+ * Last Update:     10:47 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -447,16 +447,81 @@ describe('generateConfig: CanIf_Cfg.c, the L-PDU tables of the runtime\'s CanIf'
 });
 
 
+describe('generateConfig: PduR_Cfg.c, the routing tables of the runtime\'s PduR', () =>
+{
+	/*the example with one change in an ECU's configuration, generated for that ECU*/
+	function changed(ecu: string, pattern: RegExp, replacement: string): ReturnType<typeof generateConfig>
+	{
+		return generateConfig(EXAMPLE.map((file) =>
+		{
+			if (file.name !== `${ecu}_Bsw.arxml`)
+			{
+				return file;
+			}
+
+			expect(file.text).toMatch(pattern);
+			return { name: file.name, text: file.text.replace(pattern, replacement) };
+		}), `/${ecu}_Bsw`, VERSION);
+	}
+
+	const refusal = (result: ReturnType<typeof generateConfig>): string =>
+	{
+		expect(result.files).toEqual([]);
+		return result.issues[0]?.message ?? '';
+	};
+
+	const pdur = (ecu: string): string => generateConfig(EXAMPLE, `/${ecu}_Bsw`, VERSION).files.find((file) => file.name === 'PduR_Cfg.c')?.text ?? '';
+
+
+	it('routes the sent I-PDU from Com to its CanIf Tx L-PDU, and its confirmation back to the Com I-PDU [ECUC_PduR_00311, 00322, 00339]', () =>
+	{
+		const text = pdur('SensorEcu');
+
+		expect(text).toContain('\t/*0: SpeedPdu_FromCom, from Com SpeedPdu to CanIf Tx L-PDU SpeedPdu*/\n\t{ PDUR_MODULE_COM, PDUR_MODULE_CANIF, 0u }\n};');
+		expect(text).toContain('\t/*0: SpeedPdu_ToCanIf*/\n\t{ TRUE, 0u }\n};');
+		expect(text).toContain('const PduR_PBConfigType PduR_Config =\n{\n\t0u, /* PduRConfigurationId [ECUC_PduR_00327] */');
+	});
+
+
+	it('routes the received I-PDU from CanIf to its Com I-PDU, without a confirmation', () =>
+	{
+		const text = pdur('DashboardEcu');
+
+		expect(text).toContain('\t/*0: SpeedPdu_FromCanIf, from CanIf SpeedPdu to Com I-PDU SpeedPdu*/\n\t{ PDUR_MODULE_CANIF, PDUR_MODULE_COM, 0u }\n};');
+		expect(text).toContain('\t/*0: SpeedPdu_ToCom*/\n\t{ FALSE, 0u }\n};');
+	});
+
+
+	it('refuses a transport protocol module and an I-PDU no module owns', () =>
+	{
+		expect(refusal(changed('SensorEcu', /(PduRTransportProtocol<\/DEFINITION-REF>\s*<VALUE>)false/, '$1true'))).toContain('PduRTransportProtocol = true');
+		expect(refusal(changed('SensorEcu', /(ComIPduDirection<\/DEFINITION-REF>\s*<VALUE>)SEND/, '$1RECEIVE'))).toContain('no CanIf Rx L-PDU or Com SEND I-PDU uses its EcuC Pdu');
+	});
+
+
+	it('refuses 1:n fan-out: a source with two routing paths [SWS_PduR_00164]', () =>
+	{
+		const route = /\n *<ECUC-CONTAINER-VALUE>\s*<SHORT-NAME>SpeedPdu_Route<\/SHORT-NAME>[\s\S]*?<\/ECUC-CONTAINER-VALUE>/;
+		const sensor = EXAMPLE.find((file) => file.name === 'SensorEcu_Bsw.arxml')?.text ?? '';
+		const copy = route.exec(sensor)?.[0] ?? '';
+		const result = changed('SensorEcu', route, `${copy}${copy.replace('SpeedPdu_Route', 'SpeedPdu_Route2')}`);
+
+		expect(copy).not.toBe('');
+		expect(refusal(result)).toContain('is the source of 2 PduRRoutingPaths');
+	});
+});
+
+
 describe('generateConfig: the vehicle-speed example (golden files)', () =>
 {
-	it.each(['SensorEcu', 'DashboardEcu'])('%s: exactly the committed headers in bsw/, one per module plus ComStack_Cfg.h, Det_Externals.h, Can_Cfg.c and CanIf_Cfg.c', (ecu) =>
+	it.each(['SensorEcu', 'DashboardEcu'])('%s: exactly the committed headers in bsw/, one per module plus ComStack_Cfg.h, Det_Externals.h and the Can, CanIf and PduR tables', (ecu) =>
 	{
 		const result = generateConfig(EXAMPLE, `/${ecu}_Bsw`, VERSION);
 		const golden = readdirSync(new URL(`bsw/${ecu}/`, EXAMPLE_URL)).sort();
 
 		expect(result.issues).toEqual([]);
-		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
-		expect(golden).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
+		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.c', 'PduR_Cfg.h', 'Rte_Cfg.h']);
+		expect(golden).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.c', 'PduR_Cfg.h', 'Rte_Cfg.h']);
 
 		for (const file of result.files)
 		{

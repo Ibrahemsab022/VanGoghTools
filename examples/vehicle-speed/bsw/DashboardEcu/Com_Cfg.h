@@ -28,6 +28,7 @@
 /******************* Symbolic names *******************/
 
 /*[TPS_ECUC_02108, SWS_BSW_00200] <Mip>Conf_<container definition>_<container>, for the modules using these handles*/
+#define ComConf_ComIPdu_SpeedPdu 0u /* [ECUC_Com_00175] ComIPduHandleId */
 #define ComConf_ComSignal_VehicleSpeed 0u /* [ECUC_Com_00165] ComHandleId */
 
 
