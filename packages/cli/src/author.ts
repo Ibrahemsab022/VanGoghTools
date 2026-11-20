@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     01:23 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -448,7 +448,7 @@ export function runAuthor(args: readonly string[], io: CliIo): CliResult | undef
 			return {
 				exitCode: 0,
 				output: [
-					`Derived the BSW configuration of ${action.ecuPath} into ${target}: EcuC, Com, PduR, CanIf, Can, Os, Rte (${containers} containers)`,
+					`Derived the BSW configuration of ${action.ecuPath} into ${target}: EcuC, Com, PduR, CanIf, Can, Det, Os, Rte (${containers} containers)`,
 					'Virtual-ECU profile values, the extract doesn\'t say these (change them with "vgt config set"):',
 					...profile,
 				].join('\n'),

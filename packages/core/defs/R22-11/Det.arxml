@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- VanGoghTools' own ECUC definitions for the Default Error Tracer (Det), based on AUTOSAR Classic R22-11 (SWS_DefaultErrorTracer). Written from the SWS tables, not taken from AUTOSAR's parameter file; descriptions are our own. Each definition is preceded by the ID of the requirement it implements. The refinedModuleDef link to AUTOSAR's standardized definition [TPS_ECUC_06076] is added once that file can be imported (step C2). -->
+<!-- A minimal subset: DetForwardToDlt [ECUC_Det_00006] needs a Dlt module, and DetConfigSet/DetModule/DetModuleInstance [ECUC_Det_00007 - 00013] are for SWCs reporting through service ports; neither exists yet. -->
+<AUTOSAR
+  xmlns="http://autosar.org/schema/r4.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00051.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>VanGoghTools</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>EcucDefs</SHORT-NAME>
+          <ELEMENTS>
+            <!-- [ECUC_Det_00001] -->
+            <ECUC-MODULE-DEF>
+              <SHORT-NAME>Det</SHORT-NAME>
+              <DESC>
+                <L-2 L="EN">The Default Error Tracer: receives the error reports of the BSW modules and passes them on to the configured hooks.</L-2>
+              </DESC>
+              <CATEGORY>VENDOR_SPECIFIC_MODULE_DEFINITION</CATEGORY>
+              <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+              <CONTAINERS>
+                <!-- [ECUC_Det_00002] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>DetGeneral</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">Switches for the whole Det.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                  <PARAMETERS>
+                    <!-- [ECUC_Det_00003] -->
+                    <ECUC-BOOLEAN-PARAM-DEF>
+                      <SHORT-NAME>DetVersionInfoApi</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Whether Det_GetVersionInfo exists.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <DEFAULT-VALUE>false</DEFAULT-VALUE>
+                    </ECUC-BOOLEAN-PARAM-DEF>
+                  </PARAMETERS>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+                <!-- [ECUC_Det_00004] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>DetNotification</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">The functions Det calls for each report.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                  <PARAMETERS>
+                    <!-- [ECUC_Det_00005] -->
+                    <ECUC-FUNCTION-NAME-DEF>
+                      <SHORT-NAME>DetErrorHook</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Called for each Det_ReportError, in this order, with the same four arguments.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                    </ECUC-FUNCTION-NAME-DEF>
+                    <!-- [ECUC_Det_00010] -->
+                    <ECUC-FUNCTION-NAME-DEF>
+                      <SHORT-NAME>DetReportRuntimeErrorCallout</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Called for each Det_ReportRuntimeError, with the same four arguments.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                    </ECUC-FUNCTION-NAME-DEF>
+                    <!-- [ECUC_Det_00011] -->
+                    <ECUC-FUNCTION-NAME-DEF>
+                      <SHORT-NAME>DetReportTransientFaultCallout</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">Called for each Det_ReportTransientFault, with the same four arguments; Det returns what they return.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                    </ECUC-FUNCTION-NAME-DEF>
+                  </PARAMETERS>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+              </CONTAINERS>
+            </ECUC-MODULE-DEF>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

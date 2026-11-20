@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     01:23 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -378,6 +378,12 @@ function valueProblem(definition: XmlElement, text: string): string | undefined
 			const literals = childrenOf(findChild(definition, 'LITERALS')).map(shortNameOf);
 
 			return literals.includes(text) ? undefined : `not one of the literals of this enumeration: ${literals.join(', ')} [TPS_ECUC_02035, TPS_ECUC_02036].`;
+		}
+
+		case 'ECUC-FUNCTION-NAME-DEF':
+		{
+			/*[TPS_ECUC_06075] the generated code calls it, so it has to be a C identifier*/
+			return /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(text) ? undefined : 'a function name has to be a C identifier: a letter or "_" first, then letters, digits or "_" [TPS_ECUC_06075].';
 		}
 
 		default:

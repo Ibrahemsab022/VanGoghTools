@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     10:14 PM, Wednesday, November 18, 2026
+ * Last Update:     01:23 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -58,7 +58,8 @@ const NUMERIC_DEFS: ReadonlySet<string> = new Set(['ECUC-BOOLEAN-PARAM-DEF', 'EC
 /******************* Public API *******************/
 
 /**
- * 	Description:                This Function is used to generate <Module>_Cfg.h for every module configuration of one package
+ * 	Description:                This Function is used to generate <Module>_Cfg.h for every module configuration of one package,
+ * 								plus ComStack_Cfg.h from EcuC and Det_Externals.h from Det
  * 	Parameters:                 - inputs: every .arxml of the project
  * 								- packagePath: the package with one ECU's module configurations, e.g. /SensorEcu_Bsw
  * 								- version: the tool version, written into each file's header
@@ -112,6 +113,21 @@ export function generateConfig(inputs: readonly { name: string; text: string }[]
 
 		issues.push(...found.issues);
 		files.set(name, headerText(name, module.path, found, version));
+
+		/*[SWS_Comtype_00015, SWS_Comtype_00030] the ECU's PduIdType and PduLengthType come from EcuC's Pdu collection*/
+		const idType = valuesOf(module, 'PduIdTypeEnum')[0];
+		const lengthType = valuesOf(module, 'PduLengthTypeEnum')[0];
+
+		if ((mip === 'EcuC') && (idType !== undefined) && (lengthType !== undefined))
+		{
+			files.set('ComStack_Cfg.h', comStackCfgText(idType, lengthType, version));
+		}
+
+		/*[SWS_Det_00181, SWS_Det_00184, SWS_Det_00187] the prototypes of the configured hooks, which Det.c includes*/
+		if (mip === 'Det')
+		{
+			files.set('Det_Externals.h', detExternalsText(module, version));
+		}
 	}
 
 	if (issues.length > 0)
@@ -206,6 +222,24 @@ function moduleDefines(model: ArModel, module: EcucModuleValues, file: ModelFile
 			const name = lastName(parameter.definitionPath ?? '');
 			const id = ids.get(name);
 			const symbolic = (parameterDefinition !== undefined) && (childText(parameterDefinition, 'SYMBOLIC-NAME-VALUE') === 'true');
+
+			/*a function list becomes one comma separated macro, in configuration order (Det calls its hooks in that order [SWS_Det_00018])*/
+			if ((parameterDefinition?.name === 'ECUC-FUNCTION-NAME-DEF') && once && (parameter.value !== undefined))
+			{
+				const list = found.values.find((define) => define.name === name);
+
+				if (list === undefined)
+				{
+					found.values.push({ name, value: parameter.value, note: (id === undefined) ? '' : `[${id}]` });
+				}
+
+				else
+				{
+					list.value = `${list.value}, ${parameter.value}`;
+				}
+
+				continue;
+			}
 
 			if ((parameterDefinition === undefined) || (parameter.value === undefined) || !NUMERIC_DEFS.has(parameterDefinition.name) || (!symbolic && !once))
 			{
@@ -325,6 +359,97 @@ function idComments(wrapper: XmlElement | undefined): Map<string, string>
 	}
 
 	return ids;
+}
+
+
+/*the values of one parameter anywhere in a module configuration, in document order*/
+function valuesOf(module: EcucModuleValues, parameterName: string): string[]
+{
+	const walk = (container: EcucContainerValue): string[] => [
+		...container.parameters.flatMap((parameter) => (((lastName(parameter.definitionPath ?? '') === parameterName) && (parameter.value !== undefined)) ? [parameter.value] : [])),
+		...container.subContainers.flatMap(walk),
+	];
+
+	return module.containers.flatMap(walk);
+}
+
+
+/*ComStack_Cfg.h: the two ECU dependent ComStack types, UINT8 becomes uint8 and so on*/
+function comStackCfgText(idType: string, lengthType: string, version: string): string
+{
+	return `${fileHeader('ComStack_Cfg.h', version)}/*[SWS_BSW_00249] protected against multiple inclusion*/
+#ifndef COMSTACK_CFG_H
+#define COMSTACK_CFG_H
+
+
+/******************* Includes *******************/
+
+/*uint8, uint16 and uint32*/
+#include "Std_Types.h"
+
+
+/******************* Types *******************/
+
+/*[SWS_COMTYPE_00005, SWS_Comtype_00030] PduIdTypeEnum = ${idType} [ECUC_EcuC_00041]*/
+typedef ${idType.toLowerCase()} PduIdType;
+
+/*[SWS_COMTYPE_00008, SWS_Comtype_00030] PduLengthTypeEnum = ${lengthType} [ECUC_EcuC_00042]*/
+typedef ${lengthType.toLowerCase()} PduLengthType;
+
+
+#endif /* COMSTACK_CFG_H */
+`;
+}
+
+
+/*Det_Externals.h: one prototype per configured hook, with the signature the SWS gives each list; a function in two lists is declared once*/
+function detExternalsText(module: EcucModuleValues, version: string): string
+{
+	const lists = [
+		{ parameter: 'DetErrorHook', ids: 'SWS_Det_00181, ECUC_Det_00005', last: 'ErrorId' },
+		{ parameter: 'DetReportRuntimeErrorCallout', ids: 'SWS_Det_00184, ECUC_Det_00010', last: 'ErrorId' },
+		{ parameter: 'DetReportTransientFaultCallout', ids: 'SWS_Det_00187, ECUC_Det_00011', last: 'FaultId' },
+	];
+	const declared = new Set<string>();
+	const blocks: string[] = [];
+
+	for (const list of lists)
+	{
+		const lines: string[] = [];
+
+		for (const name of valuesOf(module, list.parameter))
+		{
+			if (!declared.has(name))
+			{
+				declared.add(name);
+				lines.push(`Std_ReturnType ${name}(uint16 ModuleId, uint8 InstanceId, uint8 ApiId, uint8 ${list.last});`);
+			}
+		}
+
+		if (lines.length > 0)
+		{
+			blocks.push([`/*[${list.ids}] ${list.parameter}*/`, ...lines].join('\n'));
+		}
+	}
+
+	return `${fileHeader('Det_Externals.h', version)}/*[SWS_BSW_00249] protected against multiple inclusion*/
+#ifndef DET_EXTERNALS_H
+#define DET_EXTERNALS_H
+
+
+/******************* Includes *******************/
+
+/*Std_ReturnType, uint8 and uint16*/
+#include "Std_Types.h"
+
+
+/******************* Function Prototypes *******************/
+
+${(blocks.length === 0) ? '/*none, no hook is configured in DetNotification*/' : blocks.join('\n\n')}
+
+
+#endif /* DET_EXTERNALS_H */
+`;
 }
 
 

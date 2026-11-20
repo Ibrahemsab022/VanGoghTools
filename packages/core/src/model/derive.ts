@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     10:14 PM, Wednesday, November 18, 2026
+ * Last Update:     01:23 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -67,7 +67,7 @@ interface TaskPlan
 /**
  * 	Description:                This Function is used to write one ECU's whole BSW configuration into a new file: the
  * 								communication stack (EcuC, Com, PduR, CanIf, Can) from what its ECU extract sends and
- * 								receives, and Os + Rte from the events of its software components
+ * 								receives, Os + Rte from the events of its software components, and Det
  * 	Parameters:                 - builder: lookups and insertion for the (empty) target file
  * 								- action: the ECU-INSTANCE
  * 	Returns:                    - Applied: the package /<Ecu>_Bsw, verb Derived
@@ -132,6 +132,13 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 		add(pduPath(item), 'Pdu');
 		set(pduPath(item), 'PduLength', item.pdu.length);
 	}
+
+	/*[SWS_Comtype_00030] the base types of PduIdType and PduLengthType: no module handles more Pdus than the ECU has
+	  [SWS_Comtype_00014], and the longest Pdu sets the length type [SWS_Comtype_00017]*/
+	const longest = Math.max(0, ...pdus.map((item) => item.pdu.length ?? 0));
+
+	set(ecuc, 'PduIdTypeEnum', (pdus.length <= 256) ? 'UINT8' : 'UINT16');
+	set(ecuc, 'PduLengthTypeEnum', (longest <= 255) ? 'UINT8' : (longest <= 65535) ? 'UINT16' : 'UINT32');
 
 	/*Com: the I-PDUs and signals, a main function per direction [ECUC_Com_00340, ECUC_Com_00344]*/
 	add(`${pkg}/Com`, 'Com');
@@ -394,6 +401,11 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 		set(container, 'CanObjectType', item.sent ? 'TRANSMIT' : 'RECEIVE');
 		set(container, 'CanControllerRef', `${canSet}/${lastName(item.frame.channelPath)}`);
 	});
+
+	/*Det: every module reports its development errors there [ECUC_Det_00001]; no hooks until the user adds some*/
+	add(`${pkg}/Det`, 'Det');
+	add(`${pkg}/Det/DetGeneral`, 'DetGeneral');
+	set(`${pkg}/Det/DetGeneral`, 'DetVersionInfoApi', 'false', OFF);
 
 	deriveOsRte(builder, view, pkg, pdus.filter((item) => !item.sent).flatMap((item) => item.pdu.signals), add, set);
 

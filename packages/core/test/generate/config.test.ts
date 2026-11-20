@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     01:23 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -235,16 +235,87 @@ describe('generateConfig: <Module>_Cfg.h of every module configuration in a pack
 });
 
 
+describe('generateConfig: Det hook lists, Det_Externals.h and ComStack_Cfg.h', () =>
+{
+	const HOOKS = { name: 'det-hooks.arxml', text: readFileSync(new URL('../fixtures/det-hooks.arxml', import.meta.url), 'utf8') };
+	const files = (input = HOOKS): ReturnType<typeof generateConfig> => generateConfig([input], '/TestEcu_Bsw', VERSION);
+
+	it('writes each function list as one macro in configuration order, the order Det calls them [ECUC_Det_00005, SWS_Det_00018]', () =>
+	{
+		const result = files();
+
+		expect(result.issues).toEqual([]);
+		expect(result.files.map((file) => file.name)).toEqual(['ComStack_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h']);
+		expect(result.files[1]?.text).toContain(`#define DetErrorHook Test_ErrorHookB, Test_ErrorHookA /* [ECUC_Det_00005] */
+#define DetReportRuntimeErrorCallout Test_RuntimeCallout /* [ECUC_Det_00010] */
+#define DetReportTransientFaultCallout Test_TransientCallout, Test_RuntimeCallout /* [ECUC_Det_00011] */
+#define DetVersionInfoApi STD_ON /* [ECUC_Det_00003] */
+`);
+	});
+
+
+	it('declares every hook once with the signature of its list [SWS_Det_00181, SWS_Det_00184, SWS_Det_00187]', () =>
+	{
+		expect(files().files[2]?.text).toBe(`${fileHeader('Det_Externals.h', VERSION)}/*[SWS_BSW_00249] protected against multiple inclusion*/
+#ifndef DET_EXTERNALS_H
+#define DET_EXTERNALS_H
+
+
+/******************* Includes *******************/
+
+/*Std_ReturnType, uint8 and uint16*/
+#include "Std_Types.h"
+
+
+/******************* Function Prototypes *******************/
+
+/*[SWS_Det_00181, ECUC_Det_00005] DetErrorHook*/
+Std_ReturnType Test_ErrorHookB(uint16 ModuleId, uint8 InstanceId, uint8 ApiId, uint8 ErrorId);
+Std_ReturnType Test_ErrorHookA(uint16 ModuleId, uint8 InstanceId, uint8 ApiId, uint8 ErrorId);
+
+/*[SWS_Det_00184, ECUC_Det_00010] DetReportRuntimeErrorCallout*/
+Std_ReturnType Test_RuntimeCallout(uint16 ModuleId, uint8 InstanceId, uint8 ApiId, uint8 ErrorId);
+
+/*[SWS_Det_00187, ECUC_Det_00011] DetReportTransientFaultCallout*/
+Std_ReturnType Test_TransientCallout(uint16 ModuleId, uint8 InstanceId, uint8 ApiId, uint8 FaultId);
+
+
+#endif /* DET_EXTERNALS_H */
+`);
+	});
+
+
+	it('types PduIdType and PduLengthType from the EcuC enums in ComStack_Cfg.h [SWS_Comtype_00015, SWS_Comtype_00030]', () =>
+	{
+		const text = files().files[0]?.text ?? '';
+
+		expect(text).toContain('/*[SWS_COMTYPE_00005, SWS_Comtype_00030] PduIdTypeEnum = UINT16 [ECUC_EcuC_00041]*/\ntypedef uint16 PduIdType;\n');
+		expect(text).toContain('/*[SWS_COMTYPE_00008, SWS_Comtype_00030] PduLengthTypeEnum = UINT32 [ECUC_EcuC_00042]*/\ntypedef uint32 PduLengthType;\n');
+		expect(text).toContain('#include "Std_Types.h"');
+	});
+
+
+	it('refuses a hook name that isn\'t a C identifier [TPS_ECUC_06075]', () =>
+	{
+		const result = files({ ...HOOKS, text: HOOKS.text.replace('<VALUE>Test_ErrorHookA</VALUE>', '<VALUE>1Hook</VALUE>') });
+
+		expect(result.files).toEqual([]);
+		expect(result.issues).toMatchObject([{ severity: 'error', message: expect.stringContaining('DetErrorHook = "1Hook"') }]);
+		expect(result.issues[0]?.message).toContain('[TPS_ECUC_06075]');
+	});
+});
+
+
 describe('generateConfig: the vehicle-speed example (golden files)', () =>
 {
-	it.each(['SensorEcu', 'DashboardEcu'])('%s: exactly the committed headers in bsw/, one per module', (ecu) =>
+	it.each(['SensorEcu', 'DashboardEcu'])('%s: exactly the committed headers in bsw/, one per module plus ComStack_Cfg.h and Det_Externals.h', (ecu) =>
 	{
 		const result = generateConfig(EXAMPLE, `/${ecu}_Bsw`, VERSION);
 		const golden = readdirSync(new URL(`bsw/${ecu}/`, EXAMPLE_URL)).sort();
 
 		expect(result.issues).toEqual([]);
-		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.h', 'Can_Cfg.h', 'Com_Cfg.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
-		expect(golden).toEqual(['CanIf_Cfg.h', 'Can_Cfg.h', 'Com_Cfg.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
+		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.h', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
+		expect(golden).toEqual(['CanIf_Cfg.h', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
 
 		for (const file of result.files)
 		{

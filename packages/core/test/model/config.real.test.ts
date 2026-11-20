@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     01:23 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -239,7 +239,7 @@ describe.skipIf(xsdPath === undefined)('config add / set / remove - real R22-11 
 		expect(() => attempt({ kind: 'configSet', containerPath: '/SensorEcu_Bsw/Com/ComGeneral', name: 'Nope', value: '1', append: false }))
 			.toThrow('allowed here: ComEnableSignalGroupArrayApi, ComSupportedIPduGroups, ComVersionInfoApi [TPS_ECUC_03038, TPS_ECUC_03039].');
 		expect(() => attempt({ kind: 'configAdd', path: '/SensorEcu_Bsw/Dem', definition: 'Dem' }))
-			.toThrow('VanGoghTools ships: Can, CanIf, Com, EcuC, Os, PduR, Rte [constr_3591].');
+			.toThrow('VanGoghTools ships: Can, CanIf, Com, Det, EcuC, Os, PduR, Rte [constr_3591].');
 	});
 
 

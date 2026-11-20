@@ -8,6 +8,8 @@ vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet --def EcucC
 vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection --def EcucPduCollection
 vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection/SpeedPdu --def Pdu
 vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection/SpeedPdu PduLength=2
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection PduIdTypeEnum=UINT8
+vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection PduLengthTypeEnum=UINT8
 vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com --def Com
 vgt config add SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComGeneral --def ComGeneral
 vgt config set SensorEcu_Bsw.arxml /SensorEcu_Bsw/Com/ComGeneral ComSupportedIPduGroups=0

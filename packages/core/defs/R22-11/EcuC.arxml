@@ -40,6 +40,45 @@
                       </DESC>
                       <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
                       <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <PARAMETERS>
+                        <!-- [ECUC_EcuC_00041] -->
+                        <ECUC-ENUMERATION-PARAM-DEF>
+                          <SHORT-NAME>PduIdTypeEnum</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The base type of PduIdType in ComStack_Cfg.h: UINT8 while no module handles more than 256 Pdus. The literals are the base types of SWS_COMTYPE_00005.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <LITERALS>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>UINT16</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>UINT8</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                          </LITERALS>
+                        </ECUC-ENUMERATION-PARAM-DEF>
+                        <!-- [ECUC_EcuC_00042] -->
+                        <ECUC-ENUMERATION-PARAM-DEF>
+                          <SHORT-NAME>PduLengthTypeEnum</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The base type of PduLengthType in ComStack_Cfg.h: big enough for the longest Pdu of the ECU. The literals are the base types of SWS_COMTYPE_00008.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <LITERALS>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>UINT16</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>UINT32</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                            <ECUC-ENUMERATION-LITERAL-DEF>
+                              <SHORT-NAME>UINT8</SHORT-NAME>
+                            </ECUC-ENUMERATION-LITERAL-DEF>
+                          </LITERALS>
+                        </ECUC-ENUMERATION-PARAM-DEF>
+                      </PARAMETERS>
                       <SUB-CONTAINERS>
                         <!-- [ECUC_EcuC_00001] -->
                         <ECUC-PARAM-CONF-CONTAINER-DEF>

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     10:14 PM, Wednesday, November 18, 2026
+ * Last Update:     01:23 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -236,6 +236,21 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 		expect(derive('/Ecus/SensorEcu').text).toBe(first.text);
 		expect(first.written).toContainEqual({ tag: 'profile', path: '/SensorEcu_Bsw/Can/CanConfigSet/VehicleCan_Channel/CanRxProcessing', value: 'POLLING', note: 'the virtual ECU polls, it has no interrupts' });
 		expect(first.written.filter((item) => item.note !== undefined).every((item) => item.note !== '')).toBe(true);
+	});
+
+
+	it('picks the smallest PduIdType and PduLengthType base types that fit the ECU\'s Pdus, and adds Det [SWS_Comtype_00014, SWS_Comtype_00017, ECUC_Det_00003]', () =>
+	{
+		const pdus = '/SensorEcu_Bsw/EcuC/EcucConfigSet/EcucPduCollection';
+		const lengthOf = (bytes: number): string[] => valuesIn(derive('/Ecus/SensorEcu', withChange('Network.arxml', '<LENGTH>2</LENGTH>', `<LENGTH>${bytes}</LENGTH>`)).text, pdus, 'PduLengthTypeEnum');
+		const text = derive('/Ecus/SensorEcu').text;
+
+		expect(valuesIn(text, pdus, 'PduIdTypeEnum')).toEqual(['UINT8']);
+		expect(valuesIn(text, pdus, 'PduLengthTypeEnum')).toEqual(['UINT8']);
+		expect(lengthOf(255)).toEqual(['UINT8']);
+		expect(lengthOf(256)).toEqual(['UINT16']);
+		expect(lengthOf(65536)).toEqual(['UINT32']);
+		expect(valuesIn(text, '/SensorEcu_Bsw/Det/DetGeneral', 'DetVersionInfoApi')).toEqual(['false']);
 	});
 
 

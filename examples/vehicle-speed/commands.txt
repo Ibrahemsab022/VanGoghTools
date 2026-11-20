@@ -61,10 +61,11 @@ vgt extract . --ecu /Ecus/DashboardEcu --out extract/DashboardEcu.txt
 vgt extract . --ecu /Ecus/SensorEcu --out extract/SensorEcu.arxml
 vgt extract . --ecu /Ecus/DashboardEcu --out extract/DashboardEcu.arxml
 
-# 9. The BSW configuration of each ECU (EcuC, Com, PduR, CanIf, Can), derived from what the ECU sends and receives
+# 9. The BSW configuration of each ECU (EcuC, Com, PduR, CanIf, Can, Det), derived from what the ECU sends and receives
 #    (the extract above): PDUs, signals, routing paths, CAN ids, hardware objects, the controller's baudrate. Os + Rte
 #    come from the events of the ECU's SWCs: Task_Init runs the init runnables, one Task_<n>ms per timing period with
-#    a cyclic alarm, Task_DataReceived the data-received ones, and every event is mapped onto its task. What the
+#    a cyclic alarm, Task_DataReceived the data-received ones, and every event is mapped onto its task. Det comes
+#    without hooks, and EcuC picks the smallest PduIdType/PduLengthType that fits the ECU's PDUs. What the
 #    system can't say (polling, bit timing, priorities, main function periods...) comes from VanGoghTools' virtual-ECU
 #    profile; the command lists those values, and "vgt config set" changes any of them, checked against the module's
 #    definition.
@@ -76,7 +77,8 @@ vgt generate contract . --out gen
 
 # 11. The BSW pre-compile configuration of each ECU as C: one <Module>_Cfg.h per module, with the module-wide
 #     switches (STD_ON/STD_OFF) and the symbolic names of the handles (e.g. CanIfConf_CanIfTxPduCfg_SpeedPdu).
-#     The configuration tables (.c) come with the BSW runtime.
+#     Also ComStack_Cfg.h (PduIdType and PduLengthType, from EcuC) and Det_Externals.h (the prototypes of the
+#     configured Det hooks). The configuration tables (.c) come with the BSW runtime.
 vgt generate config . --package /SensorEcu_Bsw --out bsw/SensorEcu
 vgt generate config . --package /DashboardEcu_Bsw --out bsw/DashboardEcu
 
