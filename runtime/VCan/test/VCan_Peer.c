@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           20-11-2026
- * Last Update:     02:11 PM, Friday, November 20, 2026
+ * Last Update:     02:30 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -16,18 +16,11 @@
 
 /******************* Includes *******************/
 
-#if !defined(_WIN32)
-#define _POSIX_C_SOURCE 200112L
-#endif
-
+/*standard C only: windows.h would bring a "boolean" that clashes with Platform_Types.h (see VCan_Os.h)*/
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-
-#if defined(_WIN32)
-#include <windows.h>
-#endif
 
 #include "VCan.h"
 
@@ -38,42 +31,19 @@
 #define PEER_ID_EXTENDED                0x1ABCDE00u
 #define PEER_TIMEOUT_MS                 10000u
 #define PEER_WAIT_MS                    1000u
-#define PEER_POLL_MS                    1u
 
 
 /******************* Helpers *******************/
 
-/*sleeps for a few milliseconds without busy waiting*/
-static void Peer_vidSleep(unsigned int Copy_u32Ms)
-{
-#if defined(_WIN32)
-	Sleep(Copy_u32Ms);
-#else
-	struct timespec Local_stTime = { 0, (long)Copy_u32Ms * 1000000L };
-
-	(void)nanosleep(&Local_stTime, NULL);
-#endif
-}
-
-
-/*waits up to Copy_u32Ms for the next frame, 1 when one came*/
+/*waits up to Copy_u32Ms for the next frame, 1 when one came; it polls, like the main functions will*/
 static int Peer_s32Wait(const VCan_Bus_t *Copy_pBus, VCan_Frame_t *Copy_pFrame, unsigned int Copy_u32Ms)
 {
-	unsigned int Local_u32Waited = 0u;
+	clock_t Local_stEnd = clock() + (clock_t)(((double)Copy_u32Ms * (double)CLOCKS_PER_SEC) / 1000.0);
 	int Local_s32Got = 0;
 
-	while ((Local_s32Got == 0) && (Local_u32Waited < Copy_u32Ms))
+	while ((Local_s32Got == 0) && (clock() < Local_stEnd))
 	{
-		if (VCan_Receive(Copy_pBus, Copy_pFrame) == E_OK)
-		{
-			Local_s32Got = 1;
-		}
-
-		else
-		{
-			Peer_vidSleep(PEER_POLL_MS);
-			Local_u32Waited += PEER_POLL_MS;
-		}
+		Local_s32Got = (VCan_Receive(Copy_pBus, Copy_pFrame) == E_OK) ? 1 : 0;
 	}
 
 	return Local_s32Got;

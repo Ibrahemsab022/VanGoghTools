@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           20-11-2026
- * Last Update:     02:11 PM, Friday, November 20, 2026
+ * Last Update:     02:30 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -80,7 +80,7 @@ describe.skipIf(!hasGcc)('the virtual CAN bus (runtime/VCan), two processes', ()
 		writeFileSync(join(work, 'Std_Types.h'), stdTypesHeader(VERSION));
 		writeFileSync(join(work, 'Platform_Types.h'), platformTypesHeader(VERSION));
 
-		const result = spawnSync('gcc', [...FLAGS, '-I', work, '-I', join(RUNTIME, 'VCan'), join(RUNTIME, 'VCan', 'VCan.c'), join(RUNTIME, 'VCan', 'test', 'VCan_Peer.c'), '-o', peer, ...LIBS], { encoding: 'utf8' });
+		const result = spawnSync('gcc', [...FLAGS, '-I', work, '-I', join(RUNTIME, 'VCan'), join(RUNTIME, 'VCan', 'VCan.c'), join(RUNTIME, 'VCan', 'VCan_Os.c'), join(RUNTIME, 'VCan', 'test', 'VCan_Peer.c'), '-o', peer, ...LIBS], { encoding: 'utf8' });
 
 		expect({ status: result.status, output: `${result.stdout}${result.stderr}` }).toEqual({ status: 0, output: '' });
 	});
