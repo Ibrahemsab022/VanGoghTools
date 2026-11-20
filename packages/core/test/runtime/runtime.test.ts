@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           20-11-2026
- * Last Update:     01:29 PM, Friday, November 20, 2026
+ * Last Update:     01:38 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -55,6 +55,13 @@ afterAll(() =>
 
 /******************* Helpers *******************/
 
+/*a program's stdout with Windows line ends (\r\n from the C runtime's text mode) read as \n*/
+function stdoutOf(run: { stdout: string }): string
+{
+	return run.stdout.replace(/\r\n/g, '\n');
+}
+
+
 /*builds one test program from runtime sources (paths below runtime/) into work/<name>, gcc's output if it fails*/
 function build(name: string, sources: readonly string[]): { status: number | null; output: string; path: string }
 {
@@ -91,7 +98,9 @@ describe.skipIf(!hasGcc)('the runtime\'s C tests (gcc), against the configuratio
 		const program = build('ComStack_Test', ['ComStack/test/ComStack_Test.c']);
 
 		expect({ status: program.status, output: program.output }).toEqual({ status: 0, output: '' });
-		expect(spawnSync(program.path, { encoding: 'utf8' })).toMatchObject({ status: 0, stdout: '10 checks, 0 failed\n' });
+		const run = spawnSync(program.path, { encoding: 'utf8' });
+
+		expect({ status: run.status, stdout: stdoutOf(run) }).toEqual({ status: 0, stdout: '10 checks, 0 failed\n' });
 	});
 
 
@@ -100,7 +109,9 @@ describe.skipIf(!hasGcc)('the runtime\'s C tests (gcc), against the configuratio
 		const program = build('Det_Test', ['Det/Det.c', 'Det/test/Det_Test.c']);
 
 		expect({ status: program.status, output: program.output }).toEqual({ status: 0, output: '' });
-		expect(spawnSync(program.path, { encoding: 'utf8' })).toMatchObject({ status: 0, stdout: '29 checks, 0 failed\n' });
+		const run = spawnSync(program.path, { encoding: 'utf8' });
+
+		expect({ status: run.status, stdout: stdoutOf(run) }).toEqual({ status: 0, stdout: '29 checks, 0 failed\n' });
 	});
 
 
@@ -118,6 +129,6 @@ describe.skipIf(!hasGcc)('the runtime\'s C tests (gcc), against the configuratio
 		const run = spawnSync(program.path, [mode], { encoding: 'utf8', timeout: STOP_MS });
 
 		expect(run.error?.message ?? '').toContain('ETIMEDOUT');
-		expect(run.stdout).toBe(printed);
+		expect(stdoutOf(run)).toBe(printed);
 	});
 }, 30_000);
