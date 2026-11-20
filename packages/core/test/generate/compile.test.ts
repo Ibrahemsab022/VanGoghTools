@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           compile.test.ts
- * @brief:          Compiles the example's C code and its generated files (contract, BSW config, RTE) with gcc, plus the runtime's Det.c
+ * @brief:          Compiles the example's C code and its generated files (contract, BSW config, RTE) with gcc, plus the runtime's Det.c and Can.c
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     02:40 PM, Friday, November 20, 2026
+ * Last Update:     02:50 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -180,6 +180,27 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 		const result = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-I', bsw, '-I', join(RUNTIME, 'Det'), '-c', join(RUNTIME, 'Det', 'Det.c'), '-o', join(work, `${ecu}-det.o`)], { encoding: 'utf8' });
 
 		expect({ status: result.status, output: `${result.stdout}${result.stderr}` }).toEqual({ status: 0, output: '' });
+	});
+
+
+	/*X2: the runtime's Can driver with the generated Can_Cfg.c of each ECU (no Det: CanDevErrorDetect is off), CanIf as a stub*/
+	it.each(['SensorEcu', 'DashboardEcu'])('compiles the runtime\'s Can.c and the generated Can_Cfg.c of %s', (ecu) =>
+	{
+		const inputs = readdirSync(EXAMPLE_URL).filter((name) => name.endsWith('.arxml')).map((name) => ({ name, text: readFileSync(new URL(name, EXAMPLE_URL), 'utf8') }));
+		const config = generateConfig(inputs, `/${ecu}_Bsw`, VERSION);
+		const bsw = join(work, `${ecu}-can`);
+		const includes = [join(work, 'gen'), bsw, join(RUNTIME, 'Can'), join(RUNTIME, 'ComStack'), join(RUNTIME, 'VCan'), STUBS].flatMap((folder) => ['-I', folder]);
+
+		expect(config.issues).toEqual([]);
+		mkdirSync(bsw, { recursive: true });
+		config.files.forEach((file) => { writeFileSync(join(bsw, file.name), file.text); });
+
+		for (const source of [join(RUNTIME, 'Can', 'Can.c'), join(bsw, 'Can_Cfg.c')])
+		{
+			const result = spawnSync('gcc', [...FLAGS, ...includes, '-c', source, '-o', join(work, `${ecu}-can.o`)], { encoding: 'utf8' });
+
+			expect({ status: result.status, output: `${result.stdout}${result.stderr}` }, source).toEqual({ status: 0, output: '' });
+		}
 	});
 
 
