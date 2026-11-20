@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           20-11-2026
- * Last Update:     03:40 PM, Friday, November 20, 2026
+ * Last Update:     10:30 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -39,6 +39,7 @@ interface PduRow
 
 /*the table sizes runtime/CanIf/CanIf_Prv.h reserves state for*/
 export const CANIF_MAX_CONTROLLERS = 8;
+export const CANIF_MAX_TX_PDUS = 64;
 
 /*public switches whose APIs VanGoghTools' CanIf doesn't have: on means a configuration it can't run*/
 const UNSUPPORTED_PUBLIC = [
@@ -93,6 +94,11 @@ export function canIfConfigSource(module: EcucModuleValues, modules: readonly Ec
 	if (controllers.length > CANIF_MAX_CONTROLLERS)
 	{
 		error(module, `${module.path} has ${controllers.length} CanIfCtrlCfgs, but the runtime's CanIf keeps state for ${CANIF_MAX_CONTROLLERS} (CANIF_MAX_CONTROLLERS in runtime/CanIf/CanIf_Prv.h).`);
+	}
+
+	if (txPdus.length > CANIF_MAX_TX_PDUS)
+	{
+		error(module, `${module.path} has ${txPdus.length} CanIfTxPduCfgs, but the runtime's CanIf keeps state for ${CANIF_MAX_TX_PDUS} (CANIF_MAX_TX_PDUS in runtime/CanIf/CanIf_Prv.h).`);
 	}
 
 	/*the APIs behind these switches aren't there*/
