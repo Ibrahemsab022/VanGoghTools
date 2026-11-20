@@ -4,17 +4,17 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           20-11-2026
- * Last Update:     02:40 PM, Friday, November 20, 2026
+ * Last Update:     03:40 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { issueAt } from '../model/load.js';
-import { parseInteger } from '../model/system.js';
 import type { EcucContainerValue, EcucModuleValues, ModelFile, ModelIssue } from '../model/types.js';
 import { lastName } from '../model/views.js';
 import { fileHeader } from './templates.js';
+import { checkConsecutive, definitionName, hex, numberOf, textOf } from './values.js';
 
 
 /******************* Types *******************/
@@ -71,8 +71,8 @@ export function canConfigSource(module: EcucModuleValues, file: ModelFile, versi
 	const error = (element: EcucContainerValue | EcucModuleValues, message: string): void => { issues.push(issueAt(file, element.element, 'error', message)); };
 
 	/*[ECUC_Can_00316, ECUC_Can_00326] both id ranges start at 0 and have no gaps, they index the driver's tables*/
-	checkConsecutive(controllers, 'CanControllerId', 'ECUC_Can_00316', error);
-	checkConsecutive(objects, 'CanObjectId', 'ECUC_Can_00326', error);
+	checkConsecutive(controllers, 'CanControllerId', 'ECUC_Can_00316', 'Can', error);
+	checkConsecutive(objects, 'CanObjectId', 'ECUC_Can_00326', 'Can', error);
 
 	if (controllers.length > CAN_MAX_CONTROLLERS)
 	{
@@ -168,53 +168,6 @@ function objectRow(object: EcucContainerValue, controllerIds: ReadonlyMap<string
 		filterCode: transmit ? 0 : (numberOf(filters[0], 'CanHwFilterCode') ?? 0),
 		filterMask: transmit ? 0 : (numberOf(filters[0], 'CanHwFilterMask') ?? 0),
 	};
-}
-
-
-/*reports values of one id parameter that don't run 0, 1, 2, ... without gaps*/
-function checkConsecutive(containers: readonly EcucContainerValue[], name: string, id: string, error: (element: EcucContainerValue, message: string) => void): void
-{
-	const values = containers.map((container) => numberOf(container, name) ?? -1).sort((a, b) => a - b);
-
-	values.forEach((value, index) =>
-	{
-		const container = containers.find((item) => numberOf(item, name) === value);
-
-		if ((value !== index) && (container !== undefined))
-		{
-			error(container, `${container.path}: ${name} = ${value}, but the ${name}s of a Can driver start at 0 and continue without gaps (expected ${index}) [${id}]; the driver uses them as table indexes.`);
-		}
-	});
-}
-
-
-/*the short name of a container's definition*/
-function definitionName(container: EcucContainerValue | undefined): string
-{
-	return lastName(container?.definitionPath ?? '');
-}
-
-
-/*the text of one parameter value of a container*/
-function textOf(container: EcucContainerValue | undefined, name: string): string | undefined
-{
-	return container?.parameters.find((parameter) => lastName(parameter.definitionPath ?? '') === name)?.value;
-}
-
-
-/*the integer value of one parameter of a container (hex and the like accepted, like checkEcucValues)*/
-function numberOf(container: EcucContainerValue | undefined, name: string): number | undefined
-{
-	const text = textOf(container, name);
-
-	return (text === undefined) ? undefined : parseInteger(text.startsWith('+') ? text.slice(1) : text);
-}
-
-
-/*a C hex constant: 0x7FFu*/
-function hex(value: number): string
-{
-	return `0x${value.toString(16).toUpperCase()}u`;
 }
 
 

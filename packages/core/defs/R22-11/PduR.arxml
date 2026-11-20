@@ -269,6 +269,18 @@
                       <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
                       <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
                       <PARAMETERS>
+                        <!-- [ECUC_PduR_00322] -->
+                        <ECUC-INTEGER-PARAM-DEF>
+                          <SHORT-NAME>PduRDestPduHandleId</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The id the lower layer gives back to PduR when it confirms this destination Pdu.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <SYMBOLIC-NAME-VALUE>true</SYMBOLIC-NAME-VALUE>
+                          <MAX>65535</MAX>
+                          <MIN>0</MIN>
+                        </ECUC-INTEGER-PARAM-DEF>
                         <!-- [ECUC_PduR_00339] -->
                         <ECUC-BOOLEAN-PARAM-DEF>
                           <SHORT-NAME>PduRTransmissionConfirmation</SHORT-NAME>

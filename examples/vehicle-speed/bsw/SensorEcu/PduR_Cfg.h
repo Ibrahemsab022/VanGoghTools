@@ -29,6 +29,7 @@
 /******************* Symbolic names *******************/
 
 /*[TPS_ECUC_02108, SWS_BSW_00200] <Mip>Conf_<container definition>_<container>, for the modules using these handles*/
+#define PduRConf_PduRDestPdu_SpeedPdu_ToCanIf 0u /* [ECUC_PduR_00322] PduRDestPduHandleId */
 #define PduRConf_PduRSrcPdu_SpeedPdu_FromCom 0u /* [ECUC_PduR_00311] PduRSourcePduHandleId */
 
 

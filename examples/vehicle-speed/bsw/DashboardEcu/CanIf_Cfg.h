@@ -26,7 +26,7 @@
 #define CanIfFixedBuffer STD_OFF /* [ECUC_CanIf_00827] */
 #define CanIfGlobalTimeSupport STD_OFF /* [ECUC_CanIf_00854] */
 #define CanIfPrivateDataLengthCheck STD_ON /* [ECUC_CanIf_00617] */
-#define CanIfPublicMultipleDrvSupport STD_ON /* [ECUC_CanIf_00612] */
+#define CanIfPublicMultipleDrvSupport STD_OFF /* [ECUC_CanIf_00612] */
 #define CanIfPublicPnSupport STD_OFF /* [ECUC_CanIf_00772] */
 #define CanIfPublicReadRxPduDataApi STD_OFF /* [ECUC_CanIf_00607] */
 #define CanIfPublicReadRxPduNotifyStatusApi STD_OFF /* [ECUC_CanIf_00608] */
@@ -36,10 +36,10 @@
 #define CanIfPublicTxConfirmPollingSupport STD_OFF /* [ECUC_CanIf_00733] */
 #define CanIfPublicWakeupCheckValidSupport STD_OFF /* [ECUC_CanIf_00611] */
 #define CanIfSupportTTCAN STD_OFF /* [ECUC_CanIf_00675] */
-#define CanIfTriggerTransmitSupport STD_ON /* [ECUC_CanIf_00844] */
+#define CanIfTriggerTransmitSupport STD_OFF /* [ECUC_CanIf_00844] */
 #define CanIfTxOfflineActiveSupport STD_OFF /* [ECUC_CanIf_00837] */
 #define CanIfVersionInfoApi STD_OFF /* [ECUC_CanIf_00613] */
-#define CanIfWakeupSupport STD_ON /* [ECUC_CanIf_00843] */
+#define CanIfWakeupSupport STD_OFF /* [ECUC_CanIf_00843] */
 
 
 /******************* Symbolic names *******************/

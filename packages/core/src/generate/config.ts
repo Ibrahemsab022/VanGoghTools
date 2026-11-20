@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     02:40 PM, Friday, November 20, 2026
+ * Last Update:     03:40 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -23,6 +23,7 @@ import { checkSystem, parseInteger } from '../model/system.js';
 import type { ArModel, EcucContainerValue, EcucModuleValues, ModelFile, ModelIssue } from '../model/types.js';
 import { childText, lastName, readEcucModuleValues, shortNameOf } from '../model/views.js';
 import { canConfigSource } from './can.js';
+import { canIfConfigSource } from './canif.js';
 import type { ContractResult } from './contract.js';
 import { fileHeader } from './templates.js';
 
@@ -60,7 +61,7 @@ const NUMERIC_DEFS: ReadonlySet<string> = new Set(['ECUC-BOOLEAN-PARAM-DEF', 'EC
 
 /**
  * 	Description:                This Function is used to generate <Module>_Cfg.h for every module configuration of one package,
- * 								plus ComStack_Cfg.h from EcuC, Det_Externals.h from Det and Can_Cfg.c from Can
+ * 								plus ComStack_Cfg.h from EcuC, Det_Externals.h from Det, Can_Cfg.c and CanIf_Cfg.c
  * 	Parameters:                 - inputs: every .arxml of the project
  * 								- packagePath: the package with one ECU's module configurations, e.g. /SensorEcu_Bsw
  * 								- version: the tool version, written into each file's header
@@ -130,16 +131,16 @@ export function generateConfig(inputs: readonly { name: string; text: string }[]
 			files.set('Det_Externals.h', detExternalsText(module, version));
 		}
 
-		/*SWS_BSWGeneral Table 5.1: Can's tables go into its pre-compile configuration source*/
-		if (mip === 'Can')
+		/*SWS_BSWGeneral Table 5.1: Can's and CanIf's tables go into their pre-compile configuration sources*/
+		if ((mip === 'Can') || (mip === 'CanIf'))
 		{
-			const can = canConfigSource(module, file, version);
+			const tables = (mip === 'Can') ? canConfigSource(module, file, version) : canIfConfigSource(module, modules, file, version);
 
-			issues.push(...can.issues);
+			issues.push(...tables.issues);
 
-			if (can.text !== undefined)
+			if (tables.text !== undefined)
 			{
-				files.set('Can_Cfg.c', can.text);
+				files.set(`${mip}_Cfg.c`, tables.text);
 			}
 		}
 	}

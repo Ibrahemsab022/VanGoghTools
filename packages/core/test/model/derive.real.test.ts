@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     02:40 PM, Friday, November 20, 2026
+ * Last Update:     03:40 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -127,6 +127,17 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 		expect(at('CanIf/CanIfInitCfg/SpeedPdu', 'CanIfTxPduId')).toEqual(['0']);
 		expect(at('CanIf/CanIfInitCfg/Hoh/SpeedFrame_Hth', 'CanIfHthIdSymRef')).toEqual(['/SensorEcu_Bsw/Can/CanConfigSet/SpeedFrame_Tx']);
 
+		/*[ECUC_CanIf_00590, 00527, ECUC_PduR_00322] the id type, PduR above, and the id PduR gets back in the confirmation*/
+		expect(at('CanIf/CanIfInitCfg/SpeedPdu', 'CanIfTxPduCanIdType')).toEqual(['STANDARD_CAN']);
+		expect(at('CanIf/CanIfInitCfg/SpeedPdu', 'CanIfTxPduUserTxConfirmationUL')).toEqual(['PDUR']);
+		expect(at('PduR/PduRRoutingPaths/SpeedPdu_ToCanIf', 'PduRDestPduHandleId')).toEqual(['0']);
+
+		/*what VanGoghTools' CanIf doesn't have is switched off*/
+		for (const name of ['CanIfPublicMultipleDrvSupport', 'CanIfTriggerTransmitSupport', 'CanIfWakeupSupport'])
+		{
+			expect(at('CanIf/CanIfPublicCfg', name), name).toEqual(['false']);
+		}
+
 		/*[ECUC_Can_00327] [ECUC_Can_00065] [ECUC_Can_00005]*/
 		expect(at('Can/CanConfigSet/SpeedFrame_Tx', 'CanObjectType')).toEqual(['TRANSMIT']);
 		expect(at('Can/CanConfigSet/SpeedFrame_Tx', 'CanIdType')).toEqual(['STANDARD']);
@@ -151,6 +162,7 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 		expect(at('CanIf/CanIfInitCfg/SpeedPdu', 'CanIfRxPduCanId')).toEqual(['256']);
 		expect(at('CanIf/CanIfInitCfg/SpeedPdu', 'CanIfRxPduCanIdType')).toEqual(['STANDARD_NO_FD_CAN']);
 		expect(at('CanIf/CanIfInitCfg/SpeedPdu', 'CanIfRxPduDataLength')).toEqual(['2']);
+		expect(at('CanIf/CanIfInitCfg/SpeedPdu', 'CanIfRxPduUserRxIndicationUL')).toEqual(['PDUR']);
 		expect(at('PduR/PduRRoutingPaths/SpeedPdu_Route', 'PduRSrcPduRRef')).toEqual(['/DashboardEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_FromCanIf']);
 		expect(at('PduR/PduRRoutingPaths/SpeedPdu_ToCom', 'PduRTransmissionConfirmation')).toEqual(['false']);
 		expect(at('Com/ComConfig/SpeedPdu', 'ComIPduDirection')).toEqual(['RECEIVE']);

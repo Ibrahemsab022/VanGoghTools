@@ -78,8 +78,8 @@ vgt generate contract . --out gen
 # 11. The BSW pre-compile configuration of each ECU as C: one <Module>_Cfg.h per module, with the module-wide
 #     switches (STD_ON/STD_OFF) and the symbolic names of the handles (e.g. CanIfConf_CanIfTxPduCfg_SpeedPdu).
 #     Also ComStack_Cfg.h (PduIdType and PduLengthType, from EcuC) and Det_Externals.h (the prototypes of the
-#     configured Det hooks), and Can_Cfg.c, the hardware object table of the runtime's Can driver. The other
-#     modules' tables (.c) come with the BSW runtime.
+#     configured Det hooks), Can_Cfg.c (the hardware objects of the runtime's Can driver) and CanIf_Cfg.c (its
+#     L-PDUs with their Can and PduR ids). The other modules' tables (.c) come with the BSW runtime.
 vgt generate config . --package /SensorEcu_Bsw --out bsw/SensorEcu
 vgt generate config . --package /DashboardEcu_Bsw --out bsw/DashboardEcu
 

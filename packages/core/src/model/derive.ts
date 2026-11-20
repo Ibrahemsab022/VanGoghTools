@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     02:40 PM, Friday, November 20, 2026
+ * Last Update:     03:40 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -254,6 +254,9 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 		set(source, 'PduRSrcPduRef', pduPath(item));
 		set(destination, 'PduRTransmissionConfirmation', String(item.sent));
 		set(destination, 'PduRDestPduRef', pduPath(item));
+
+		/*[ECUC_PduR_00322] the id CanIf gives back in PduR_CanIfTxConfirmation, numbered in path order*/
+		set(destination, 'PduRDestPduHandleId', index);
 		set(route, 'PduRSrcPduRRef', source);
 		set(route, 'PduRDestPduRRef', destination);
 	});
@@ -270,6 +273,9 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 	set(`${pkg}/CanIf/CanIfPublicCfg`, 'CanIfGlobalTimeSupport', 'false', OFF);
 	set(`${pkg}/CanIf/CanIfPublicCfg`, 'CanIfPublicHandleTypeEnum', 'UINT8', 'fewer than 256 hardware objects');
 	set(`${pkg}/CanIf/CanIfPublicCfg`, 'CanIfPublicTxConfirmPollingSupport', 'false', OFF);
+	set(`${pkg}/CanIf/CanIfPublicCfg`, 'CanIfPublicMultipleDrvSupport', 'false', 'the virtual ECU has one CAN driver');
+	set(`${pkg}/CanIf/CanIfPublicCfg`, 'CanIfTriggerTransmitSupport', 'false', OFF);
+	set(`${pkg}/CanIf/CanIfPublicCfg`, 'CanIfWakeupSupport', 'false', OFF);
 	set(`${pkg}/CanIf/CanIfPrivateCfg`, 'CanIfPrivateSoftwareFilterType', 'LINEAR', 'a plain search, enough for a few frames');
 	set(`${pkg}/CanIf/CanIfDispatchCfg`, 'CanIfDispatchUserCtrlBusOffUL', 'CAN_SM', 'the standard CAN state manager gets bus-off');
 	set(`${pkg}/CanIf/CanIfDispatchCfg`, 'CanIfDispatchUserCtrlModeIndicationUL', 'CAN_SM', 'the standard CAN state manager gets mode changes');
@@ -313,6 +319,10 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 
 			/*[ECUC_CanIf_00592] the frame's CAN id, [ECUC_CanIf_00591] numbered in path order*/
 			set(container, 'CanIfTxPduCanId', item.frame.identifier);
+
+			/*[ECUC_CanIf_00590] the id type of the frame; [ECUC_CanIf_00527] PduR gets the confirmation*/
+			set(container, 'CanIfTxPduCanIdType', `${idType(item.frame)}${item.frame.canFd ? '_FD' : ''}_CAN`);
+			set(container, 'CanIfTxPduUserTxConfirmationUL', 'PDUR');
 			set(container, 'CanIfTxPduId', txId++);
 			set(container, 'CanIfTxPduType', 'STATIC', 'the CAN id is fixed by the system description');
 			set(container, 'CanIfTxPduBufferRef', buffer);
@@ -335,6 +345,9 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 			set(container, 'CanIfRxPduCanIdType', `${idType(item.frame)}_${item.frame.canFd ? 'FD' : 'NO_FD'}_CAN`);
 			set(container, 'CanIfRxPduDataLength', item.pdu.length);
 			set(container, 'CanIfRxPduId', rxId++);
+
+			/*[ECUC_CanIf_00529] PduR gets the received PDU*/
+			set(container, 'CanIfRxPduUserRxIndicationUL', 'PDUR');
 			set(container, 'CanIfRxPduHrhIdRef', hrh);
 			set(container, 'CanIfRxPduRef', pduPath(item));
 		}

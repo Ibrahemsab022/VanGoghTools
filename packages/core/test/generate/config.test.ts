@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     02:40 PM, Friday, November 20, 2026
+ * Last Update:     03:40 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -369,21 +369,94 @@ describe('generateConfig: Can_Cfg.c, the tables of the runtime\'s Can driver', (
 
 	it('refuses CanObjectIds that don\'t start at 0 without gaps [ECUC_Can_00326]', () =>
 	{
-		expect(refusal(dashboard(/(CanObjectId<\/DEFINITION-REF>\s*<VALUE>)0/, '$13'))).toContain('CanObjectId = 3, but the CanObjectIds of a Can driver start at 0');
+		expect(refusal(dashboard(/(CanObjectId<\/DEFINITION-REF>\s*<VALUE>)0/, '$13'))).toContain('CanObjectId = 3, but the CanObjectIds of Can start at 0');
+	});
+});
+
+
+describe('generateConfig: CanIf_Cfg.c, the L-PDU tables of the runtime\'s CanIf', () =>
+{
+	/*the example with one change in an ECU's configuration, generated for that ECU*/
+	function changed(ecu: string, pattern: RegExp, replacement: string): ReturnType<typeof generateConfig>
+	{
+		return generateConfig(EXAMPLE.map((file) =>
+		{
+			if (file.name !== `${ecu}_Bsw.arxml`)
+			{
+				return file;
+			}
+
+			expect(file.text).toMatch(pattern);
+			return { name: file.name, text: file.text.replace(pattern, replacement) };
+		}), `/${ecu}_Bsw`, VERSION);
+	}
+
+	/*the first issue's message, the one the change caused*/
+	const refusal = (result: ReturnType<typeof generateConfig>): string =>
+	{
+		expect(result.files).toEqual([]);
+		return result.issues[0]?.message ?? '';
+	};
+
+	const canIf = (ecu: string): string => generateConfig(EXAMPLE, `/${ecu}_Bsw`, VERSION).files.find((file) => file.name === 'CanIf_Cfg.c')?.text ?? '';
+
+
+	it('writes the Tx L-PDU with its HTH and the PduR destination id it confirms to [ECUC_CanIf_00248, ECUC_PduR_00322]', () =>
+	{
+		const text = canIf('SensorEcu');
+
+		expect(text).toContain('\t/*0: SpeedPdu, PduR destination SpeedPdu_ToCanIf*/\n\t{ 0x100u, FALSE, 0u, 0u, 2u, TRUE, 0u }\n};');
+		expect(text).toContain('/******************* Rx L-PDUs *******************/\n\n/*none in this configuration*/');
+		expect(text).toContain('const CanIf_ConfigType CanIf_Config =\n{\n\t1u, /* CanIfCtrlCfgs [ECUC_CanIf_00546] */\n\t1u, /* Tx L-PDUs */\n\tCanIf_astTxPdus,\n\t0u, /* Rx L-PDUs */\n\tNULL_PTR\n};');
+	});
+
+
+	it('writes the Rx L-PDU with its HRH, length check and the PduR source id it indicates to [ECUC_CanIf_00249, ECUC_PduR_00311]', () =>
+	{
+		expect(canIf('DashboardEcu')).toContain('\t/*0: SpeedPdu, PduR source SpeedPdu_FromCanIf*/\n\t{ 0x100u, FALSE, 0u, 0u, 2u, TRUE, 0u }\n};');
+	});
+
+
+	it('refuses an upper layer other than PduR [ECUC_CanIf_00527, 00529]', () =>
+	{
+		expect(refusal(changed('SensorEcu', /(CanIfTxPduUserTxConfirmationUL<\/DEFINITION-REF>\s*<VALUE>)PDUR/, '$1CDD'))).toContain('CanIfTxPduUserTxConfirmationUL = CDD');
+		expect(refusal(changed('DashboardEcu', /(CanIfRxPduUserRxIndicationUL<\/DEFINITION-REF>\s*<VALUE>)PDUR/, '$1CAN_TP'))).toContain('CanIfRxPduUserRxIndicationUL = CAN_TP');
+	});
+
+
+	it('refuses CAN FD id types and dynamic CAN ids [ECUC_CanIf_00590, 00596, 00593]', () =>
+	{
+		expect(refusal(changed('SensorEcu', /(CanIfTxPduCanIdType<\/DEFINITION-REF>\s*<VALUE>)STANDARD_CAN/, '$1STANDARD_FD_CAN'))).toContain('[ECUC_CanIf_00590]');
+		expect(refusal(changed('DashboardEcu', /(CanIfRxPduCanIdType<\/DEFINITION-REF>\s*<VALUE>)STANDARD_NO_FD_CAN/, '$1EXTENDED_FD_CAN'))).toContain('[ECUC_CanIf_00596]');
+		expect(refusal(changed('SensorEcu', /(CanIfTxPduType<\/DEFINITION-REF>\s*<VALUE>)STATIC/, '$1DYNAMIC'))).toContain('CanIfTxPduType = DYNAMIC');
+	});
+
+
+	it('refuses a public switch whose API isn\'t there, e.g. Tx buffering', () =>
+	{
+		expect(refusal(changed('SensorEcu', /(CanIfPublicTxBuffering<\/DEFINITION-REF>\s*<VALUE>)false/, '$1true'))).toContain('CanIfPublicTxBuffering = true');
+	});
+
+
+	it('refuses an L-PDU without a PduR id to pass on [ECUC_PduR_00322]', () =>
+	{
+		const message = refusal(changed('SensorEcu', /<ECUC-NUMERICAL-PARAM-VALUE>\s*<DEFINITION-REF DEST="ECUC-INTEGER-PARAM-DEF">[^<]*PduRDestPduHandleId<\/DEFINITION-REF>\s*<VALUE>0<\/VALUE>\s*<\/ECUC-NUMERICAL-PARAM-VALUE>/, ''));
+
+		expect(message).toContain('no PduR destination Pdu with PduRDestPduHandleId');
 	});
 });
 
 
 describe('generateConfig: the vehicle-speed example (golden files)', () =>
 {
-	it.each(['SensorEcu', 'DashboardEcu'])('%s: exactly the committed headers in bsw/, one per module plus ComStack_Cfg.h, Det_Externals.h and Can_Cfg.c', (ecu) =>
+	it.each(['SensorEcu', 'DashboardEcu'])('%s: exactly the committed headers in bsw/, one per module plus ComStack_Cfg.h, Det_Externals.h, Can_Cfg.c and CanIf_Cfg.c', (ecu) =>
 	{
 		const result = generateConfig(EXAMPLE, `/${ecu}_Bsw`, VERSION);
 		const golden = readdirSync(new URL(`bsw/${ecu}/`, EXAMPLE_URL)).sort();
 
 		expect(result.issues).toEqual([]);
-		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
-		expect(golden).toEqual(['CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
+		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
+		expect(golden).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
 
 		for (const file of result.files)
 		{

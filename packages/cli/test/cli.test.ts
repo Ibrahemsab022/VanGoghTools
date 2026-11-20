@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     02:40 PM, Friday, November 20, 2026
+ * Last Update:     03:40 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -432,7 +432,7 @@ describe('vgt generate config', () =>
 	{
 		const result = await run(['generate', 'config', 'examples/vehicle-speed', '--package', '/SensorEcu_Bsw', '--out', 'bsw'], filesFrom(EXAMPLE));
 
-		expect(result).toEqual({ exitCode: 0, output: 'Generated 11 configuration files of /SensorEcu_Bsw in bsw: CanIf_Cfg.h, Can_Cfg.c, Can_Cfg.h, ComStack_Cfg.h, Com_Cfg.h, Det_Cfg.h, Det_Externals.h, EcuC_Cfg.h, Os_Cfg.h, PduR_Cfg.h, Rte_Cfg.h' });
+		expect(result).toEqual({ exitCode: 0, output: 'Generated 12 configuration files of /SensorEcu_Bsw in bsw: CanIf_Cfg.c, CanIf_Cfg.h, Can_Cfg.c, Can_Cfg.h, ComStack_Cfg.h, Com_Cfg.h, Det_Cfg.h, Det_Externals.h, EcuC_Cfg.h, Os_Cfg.h, PduR_Cfg.h, Rte_Cfg.h' });
 		expect(written.map((file) => file.path)).toContain(join('bsw', 'Com_Cfg.h'));
 	});
 
