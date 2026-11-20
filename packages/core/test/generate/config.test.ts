@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     01:23 PM, Friday, November 20, 2026
+ * Last Update:     02:40 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -306,16 +306,84 @@ Std_ReturnType Test_TransientCallout(uint16 ModuleId, uint8 InstanceId, uint8 Ap
 });
 
 
+describe('generateConfig: Can_Cfg.c, the tables of the runtime\'s Can driver', () =>
+{
+	/*the example with one change in DashboardEcu's configuration (its only CAN object receives)*/
+	function dashboard(pattern: RegExp, replacement: string): ReturnType<typeof generateConfig>
+	{
+		return generateConfig(EXAMPLE.map((file) =>
+		{
+			if (file.name !== 'DashboardEcu_Bsw.arxml')
+			{
+				return file;
+			}
+
+			expect(file.text).toMatch(pattern);
+			return { name: file.name, text: file.text.replace(pattern, replacement) };
+		}), '/DashboardEcu_Bsw', VERSION);
+	}
+
+	/*the first issue's message, the one the change caused*/
+	const refusal = (result: ReturnType<typeof generateConfig>): string =>
+	{
+		expect(result.files).toEqual([]);
+		return result.issues[0]?.message ?? '';
+	};
+
+
+	it('writes one row per hardware object in CanObjectId order, with the receive filter, and the config set Can_Config [ECUC_Can_00326, SWS_Can_00413]', () =>
+	{
+		const text = generateConfig(EXAMPLE, '/DashboardEcu_Bsw', VERSION).files.find((file) => file.name === 'Can_Cfg.c')?.text ?? '';
+
+		expect(text).toContain(`static const Can_HardwareObject_t Can_astHardwareObjects[1] =
+{
+	/*0: SpeedFrame_Rx, RECEIVE STANDARD on VehicleCan_Channel*/
+	{ 0u, FALSE, FALSE, 0x100u, 0x7FFu }
+};`);
+		expect(text).toContain('const Can_ConfigType Can_Config =\n{\n\t1u, /* CanControllers [ECUC_Can_00316] */\n\t1u, /* CanHardwareObjects */\n\tCan_astHardwareObjects\n};\n');
+		expect(text).not.toContain('Last Update');
+	});
+
+
+	it('refuses a BASIC object [ECUC_Can_00323] and a MIXED id type [ECUC_Can_00065]', () =>
+	{
+		expect(refusal(dashboard(/(CanHandleType<\/DEFINITION-REF>\s*<VALUE>)FULL/, '$1BASIC'))).toContain('CanHandleType = BASIC');
+		expect(refusal(dashboard(/(CanHardwareObject\/CanIdType<\/DEFINITION-REF>\s*<VALUE>)STANDARD/, '$1MIXED'))).toContain('[ECUC_Can_00065]');
+	});
+
+
+	it('refuses interrupt processing, the virtual ECU polls [SWS_Can_00108]', () =>
+	{
+		expect(refusal(dashboard(/(CanRxProcessing<\/DEFINITION-REF>\s*<VALUE>)POLLING/, '$1INTERRUPT'))).toContain('CanRxProcessing = INTERRUPT');
+	});
+
+
+	it('refuses a receive object without a filter [ECUC_Can_00468]', () =>
+	{
+		const message = refusal(dashboard(/<SUB-CONTAINERS>\s*<ECUC-CONTAINER-VALUE>\s*<SHORT-NAME>Filter<\/SHORT-NAME>[\s\S]*?<\/SUB-CONTAINERS>/, ''));
+
+		expect(message).toContain('RECEIVE object with 0 CanHwFilters');
+		expect(message).toContain('[ECUC_Can_00468]');
+	});
+
+
+	it('refuses CanObjectIds that don\'t start at 0 without gaps [ECUC_Can_00326]', () =>
+	{
+		expect(refusal(dashboard(/(CanObjectId<\/DEFINITION-REF>\s*<VALUE>)0/, '$13'))).toContain('CanObjectId = 3, but the CanObjectIds of a Can driver start at 0');
+	});
+});
+
+
 describe('generateConfig: the vehicle-speed example (golden files)', () =>
 {
-	it.each(['SensorEcu', 'DashboardEcu'])('%s: exactly the committed headers in bsw/, one per module plus ComStack_Cfg.h and Det_Externals.h', (ecu) =>
+	it.each(['SensorEcu', 'DashboardEcu'])('%s: exactly the committed headers in bsw/, one per module plus ComStack_Cfg.h, Det_Externals.h and Can_Cfg.c', (ecu) =>
 	{
 		const result = generateConfig(EXAMPLE, `/${ecu}_Bsw`, VERSION);
 		const golden = readdirSync(new URL(`bsw/${ecu}/`, EXAMPLE_URL)).sort();
 
 		expect(result.issues).toEqual([]);
-		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.h', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
-		expect(golden).toEqual(['CanIf_Cfg.h', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
+		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
+		expect(golden).toEqual(['CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.h', 'Rte_Cfg.h']);
 
 		for (const file of result.files)
 		{

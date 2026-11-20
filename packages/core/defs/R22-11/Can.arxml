@@ -350,6 +350,41 @@
                           <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/Can/CanConfigSet/CanController</DESTINATION-REF>
                         </ECUC-REFERENCE-DEF>
                       </REFERENCES>
+                      <SUB-CONTAINERS>
+                        <!-- [ECUC_Can_00468] -->
+                        <ECUC-PARAM-CONF-CONTAINER-DEF>
+                          <SHORT-NAME>CanHwFilter</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">One hardware filter of a receive object: which CAN ids it lets through.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                          <PARAMETERS>
+                            <!-- [ECUC_Can_00469] -->
+                            <ECUC-INTEGER-PARAM-DEF>
+                              <SHORT-NAME>CanHwFilterCode</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">The id bits the filter compares, together with the mask.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <MAX>4294967295</MAX>
+                              <MIN>0</MIN>
+                            </ECUC-INTEGER-PARAM-DEF>
+                            <!-- [ECUC_Can_00470] -->
+                            <ECUC-INTEGER-PARAM-DEF>
+                              <SHORT-NAME>CanHwFilterMask</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">Which id bits must match the code; a 0 bit is don't care.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                              <MAX>4294967295</MAX>
+                              <MIN>0</MIN>
+                            </ECUC-INTEGER-PARAM-DEF>
+                          </PARAMETERS>
+                        </ECUC-PARAM-CONF-CONTAINER-DEF>
+                      </SUB-CONTAINERS>
                     </ECUC-PARAM-CONF-CONTAINER-DEF>
                   </SUB-CONTAINERS>
                 </ECUC-PARAM-CONF-CONTAINER-DEF>

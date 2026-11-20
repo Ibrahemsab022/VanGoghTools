@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     10:14 PM, Wednesday, November 18, 2026
+ * Last Update:     02:40 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -348,7 +348,7 @@ function generateForPackage(what: 'config' | 'rte', folder: string, packagePath:
 			io.writeFile(join(out, file.name), file.text);
 		}
 
-		const kind = (what === 'config') ? 'configuration headers' : 'RTE files';
+		const kind = (what === 'config') ? 'configuration files' : 'RTE files';
 
 		return { exitCode: 0, output: `Generated ${result.files.length} ${kind} of ${packagePath} in ${out}: ${result.files.map((file) => file.name).join(', ')}` };
 	}

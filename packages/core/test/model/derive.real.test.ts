@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     01:23 PM, Friday, November 20, 2026
+ * Last Update:     02:40 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -141,6 +141,10 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 
 		expect(result.issues).toEqual([]);
 		expect(at('Can/CanConfigSet/SpeedFrame_Rx', 'CanObjectType')).toEqual(['RECEIVE']);
+
+		/*[ECUC_Can_00469, ECUC_Can_00470] exactly the frame's 11 bit id gets through*/
+		expect(at('Can/CanConfigSet/SpeedFrame_Rx/Filter', 'CanHwFilterCode')).toEqual(['256']);
+		expect(at('Can/CanConfigSet/SpeedFrame_Rx/Filter', 'CanHwFilterMask')).toEqual(['2047']);
 		expect(at('CanIf/CanIfInitCfg/Hoh/SpeedFrame_Hrh', 'CanIfHrhIdSymRef')).toEqual(['/DashboardEcu_Bsw/Can/CanConfigSet/SpeedFrame_Rx']);
 
 		/*[ECUC_CanIf_00598] [ECUC_CanIf_00596] [ECUC_CanIf_00599]*/

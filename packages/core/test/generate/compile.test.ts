@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     01:29 PM, Friday, November 20, 2026
+ * Last Update:     02:40 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -124,7 +124,7 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 			writeFileSync(join(folder, file.name), file.text);
 		}
 
-		const includes = result.files.map((file) => `#include "${file.name}"\n#include "${file.name}"\n`).join('');
+		const includes = result.files.filter((file) => file.name.endsWith('.h')).map((file) => `#include "${file.name}"\n#include "${file.name}"\n`).join('');
 		const source = join(work, `${ecu}_Cfg.c`);
 		writeFileSync(source, `${includes}#if (CanIfDevErrorDetect == STD_OFF)\nconst uint8 ${ecu}_CanController = (uint8)CanIfConf_CanIfCtrlCfg_VehicleCan_Channel;\n#endif\n`);
 

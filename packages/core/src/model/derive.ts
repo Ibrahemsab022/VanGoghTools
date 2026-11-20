@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     01:23 PM, Friday, November 20, 2026
+ * Last Update:     02:40 PM, Friday, November 20, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -400,6 +400,14 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 		set(container, 'CanObjectId', index);
 		set(container, 'CanObjectType', item.sent ? 'TRANSMIT' : 'RECEIVE');
 		set(container, 'CanControllerRef', `${canSet}/${lastName(item.frame.channelPath)}`);
+
+		/*[ECUC_Can_00468, 00469, 00470] a receive object lets exactly its frame's id through: all 11 or 29 bits compared*/
+		if (!item.sent)
+		{
+			add(`${container}/Filter`, 'CanHwFilter');
+			set(`${container}/Filter`, 'CanHwFilterCode', item.frame.identifier);
+			set(`${container}/Filter`, 'CanHwFilterMask', (idType(item.frame) === 'EXTENDED') ? 0x1FFFFFFF : 0x7FF);
+		}
 	});
 
 	/*Det: every module reports its development errors there [ECUC_Det_00001]; no hooks until the user adds some*/
