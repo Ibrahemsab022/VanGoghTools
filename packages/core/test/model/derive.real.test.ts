@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     10:47 PM, Friday, November 20, 2026
+ * Last Update:     10:41 AM, Saturday, November 21, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -118,6 +118,9 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 		expect(at('Com/ComConfig/VehicleSpeed', 'ComSignalType')).toEqual(['UINT16']);
 		expect(at('Com/ComConfig/VehicleSpeed', 'ComSystemTemplateSystemSignalRef')).toEqual(['/Pdus/SpeedPdu/VehicleSpeed']);
 
+		/*[ECUC_Com_00232, SWS_Com_00767] writing the sent signal sends its DIRECT I-PDU once*/
+		expect(at('Com/ComConfig/VehicleSpeed', 'ComTransferProperty')).toEqual(['TRIGGERED_WITHOUT_REPETITION']);
+
 		/*[ECUC_PduR_00339] [ECUC_PduR_00353] [ECUC_PduR_00354]*/
 		expect(at('PduR/PduRRoutingPaths/SpeedPdu_Route', 'PduRSrcPduRRef')).toEqual(['/SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_FromCom']);
 		expect(at('PduR/PduRRoutingPaths/SpeedPdu_Route', 'PduRDestPduRRef')).toEqual(['/SensorEcu_Bsw/PduR/PduRRoutingPaths/SpeedPdu_ToCanIf']);
@@ -230,6 +233,9 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 		expect(at(`${user}/VehicleSpeed`, 'ComUserCallbackRef')).toEqual([`/DashboardEcu_Bsw/${user}/Rte_COMCbk`]);
 		expect(at(`${user}/VehicleSpeed`, 'ComUserSystemTemplateSystemSignalRef')).toEqual(['/Pdus/SpeedPdu/VehicleSpeed']);
 		expect(at('Com/ComConfig/VehicleSpeed', 'ComHandleId')).toEqual(['0']);
+
+		/*[ECUC_Com_00232] only a sent signal triggers an I-PDU*/
+		expect(at('Com/ComConfig/VehicleSpeed', 'ComTransferProperty')).toEqual([]);
 		expect(result.text).not.toContain('<SHORT-NAME>SystemTimer</SHORT-NAME>');
 		expect(result.text).not.toContain('Alarm_');
 	});

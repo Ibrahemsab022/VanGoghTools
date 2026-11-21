@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     10:47 PM, Friday, November 20, 2026
+ * Last Update:     10:41 AM, Saturday, November 21, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -467,7 +467,7 @@ describe('generateConfig: PduR_Cfg.c, the routing tables of the runtime\'s PduR'
 	const refusal = (result: ReturnType<typeof generateConfig>): string =>
 	{
 		expect(result.files).toEqual([]);
-		return result.issues[0]?.message ?? '';
+		return result.issues.map((issue) => issue.message).join('\n');
 	};
 
 	const pdur = (ecu: string): string => generateConfig(EXAMPLE, `/${ecu}_Bsw`, VERSION).files.find((file) => file.name === 'PduR_Cfg.c')?.text ?? '';
@@ -512,16 +512,106 @@ describe('generateConfig: PduR_Cfg.c, the routing tables of the runtime\'s PduR'
 });
 
 
+describe('generateConfig: Com_Cfg.c and SchM_Com.h, the tables and main functions of the runtime\'s Com', () =>
+{
+	/*the example with one change in an ECU's configuration, generated for that ECU*/
+	function changed(ecu: string, pattern: RegExp, replacement: string): ReturnType<typeof generateConfig>
+	{
+		return generateConfig(EXAMPLE.map((file) =>
+		{
+			if (file.name !== `${ecu}_Bsw.arxml`)
+			{
+				return file;
+			}
+
+			expect(file.text).toMatch(pattern);
+			return { name: file.name, text: file.text.replace(pattern, replacement) };
+		}), `/${ecu}_Bsw`, VERSION);
+	}
+
+	const refusal = (result: ReturnType<typeof generateConfig>): string =>
+	{
+		expect(result.files).toEqual([]);
+		return result.issues.map((issue) => issue.message).join('\n');
+	};
+
+	const generated = (ecu: string, name: string): string => generateConfig(EXAMPLE, `/${ecu}_Bsw`, VERSION).files.find((file) => file.name === name)?.text ?? '';
+	const value = (name: string): RegExp => new RegExp(`(${name}</DEFINITION-REF>\\s*<VALUE>)[^<]*`);
+
+
+	it('writes the sent signal and its DIRECT I-PDU with the PduR id Com sends with [ECUC_Com_00165, 00175, SWS_Com_00138]', () =>
+	{
+		const text = generated('SensorEcu', 'Com_Cfg.c');
+
+		expect(text).toContain('static uint8 Com_au8Pdu_SpeedPdu[2];');
+		expect(text).toContain('\t/*0: VehicleSpeed, in I-PDU 0*/\n\t{ 0u, 0u, 16u, COM_LITTLE_ENDIAN, COM_UINT16, COM_TRIGGERED_WITHOUT_REPETITION, 0xFFu, 0u }\n};');
+		expect(text).toContain('\t/*0: SpeedPdu*/\n\t{ COM_SEND, COM_TX_DIRECT, COM_IMMEDIATE, 0x0u, 0u, 2u, Com_au8Pdu_SpeedPdu, NULL_PTR, 0u }\n};');
+		expect(text).not.toContain('Rte_Cbk.h');
+		expect(text).toContain('void Com_MainFunctionTx_MainTx(void)\n{\n\tCom_MainTx(0u);\n}');
+		expect(generated('SensorEcu', 'SchM_Com.h')).toContain('/*[SWS_Com_00399]*/\nvoid Com_MainFunctionTx_MainTx(void);');
+	});
+
+
+	it('calls the RTE\'s COM_RX_ACK callback with the ComUserCbkHandleId of the received signal [SWS_Com_91019, SWS_Rte_03796]', () =>
+	{
+		const text = generated('DashboardEcu', 'Com_Cfg.c');
+
+		expect(text).toContain('#include "Rte_Cbk.h"');
+		expect(text).toContain('{ 0u, 0u, 16u, COM_LITTLE_ENDIAN, COM_UINT16, COM_PENDING, 0u, 0u }');
+		expect(text).toContain('static const Com_RxAckCallback_t Com_apfCallbacks[1] =\n{\n\tRte_COMCbk\n};');
+		expect(generated('DashboardEcu', 'SchM_Com.h')).toContain('/*[SWS_Com_00398]*/\nvoid Com_MainFunctionRx_MainRx(void);');
+	});
+
+
+	it('refuses TP I-PDUs [SWS_Com_00760], PERIODIC transmission and a sent signal without a transfer property [ECUC_Com_00232]', () =>
+	{
+		expect(refusal(changed('SensorEcu', value('ComIPduType'), '$1TP'))).toContain('[SWS_Com_00760]');
+		expect(refusal(changed('SensorEcu', value('ComTxModeMode'), '$1PERIODIC'))).toContain('ComTxModeMode = PERIODIC');
+		expect(refusal(changed('SensorEcu', /\s*<ECUC-TEXTUAL-PARAM-VALUE>\s*<DEFINITION-REF[^>]*>[^<]*ComTransferProperty<\/DEFINITION-REF>\s*<VALUE>[^<]*<\/VALUE>\s*<\/ECUC-TEXTUAL-PARAM-VALUE>/, ''))).toContain('has no ComTransferProperty');
+	});
+
+
+	it('refuses float, array and opaque signals and sizes beyond the type [SWS_Com_00675, 00472, 00098]', () =>
+	{
+		expect(refusal(changed('SensorEcu', value('ComSignalType'), '$1FLOAT32'))).toContain('[SWS_Com_00675]');
+		expect(refusal(changed('SensorEcu', value('ComSignalEndianness'), '$1OPAQUE'))).toContain('[SWS_Com_00472]');
+		expect(refusal(changed('SensorEcu', value('ComSignalType'), '$1UINT8'))).toContain('ComBitSize = 16, but a UINT8 signal has 1 to 8 bits');
+	});
+
+
+	it('refuses a signal outside its I-PDU, counting big endian down from the MSB [ECUC_Com_00259, TPS_SystemTemplate startPosition]', () =>
+	{
+		/*little endian: bits 1..16 need a third byte*/
+		expect(refusal(changed('SensorEcu', value('ComBitPosition'), '$11'))).toContain('ComBitPosition 1 with 16 bits doesn\'t fit');
+
+		/*big endian from bit 0: the MSB alone fills byte 0, the other 15 bits need two more bytes*/
+		expect(refusal(changed('SensorEcu', value('ComSignalEndianness'), '$1BIG_ENDIAN'))).toContain('BIG_ENDIAN: the position is the most significant bit');
+
+		/*big endian from bit 7: bytes 0 and 1 exactly*/
+		const fits = changed('SensorEcu', /(ComBitPosition<\/DEFINITION-REF>\s*<VALUE>)0([\s\S]*ComSignalEndianness<\/DEFINITION-REF>\s*<VALUE>)LITTLE_ENDIAN/, '$17$2BIG_ENDIAN');
+
+		expect(fits.issues).toEqual([]);
+		expect(fits.files.find((file) => file.name === 'Com_Cfg.c')?.text).toContain('{ 0u, 7u, 16u, COM_BIG_ENDIAN, COM_UINT16,');
+	});
+
+
+	it('refuses a callback type other than COM_RX_ACK [SWS_Com_91019]', () =>
+	{
+		expect(refusal(changed('DashboardEcu', value('ComUserCallbackType'), '$1COM_TX_ACK'))).toContain('ComUserCallbackType = COM_TX_ACK');
+	});
+});
+
+
 describe('generateConfig: the vehicle-speed example (golden files)', () =>
 {
-	it.each(['SensorEcu', 'DashboardEcu'])('%s: exactly the committed headers in bsw/, one per module plus ComStack_Cfg.h, Det_Externals.h and the Can, CanIf and PduR tables', (ecu) =>
+	it.each(['SensorEcu', 'DashboardEcu'])('%s: exactly the committed headers in bsw/, one per module plus ComStack_Cfg.h, Det_Externals.h, SchM_Com.h and the Can, CanIf, PduR and Com tables', (ecu) =>
 	{
 		const result = generateConfig(EXAMPLE, `/${ecu}_Bsw`, VERSION);
 		const golden = readdirSync(new URL(`bsw/${ecu}/`, EXAMPLE_URL)).sort();
 
 		expect(result.issues).toEqual([]);
-		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.c', 'PduR_Cfg.h', 'Rte_Cfg.h']);
-		expect(golden).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.c', 'PduR_Cfg.h', 'Rte_Cfg.h']);
+		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.c', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.c', 'PduR_Cfg.h', 'Rte_Cfg.h', 'SchM_Com.h']);
+		expect(golden).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.c', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.c', 'PduR_Cfg.h', 'Rte_Cfg.h', 'SchM_Com.h']);
 
 		for (const file of result.files)
 		{

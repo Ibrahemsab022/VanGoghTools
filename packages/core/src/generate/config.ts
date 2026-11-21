@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     10:47 PM, Friday, November 20, 2026
+ * Last Update:     10:37 AM, Saturday, November 21, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -24,6 +24,7 @@ import type { ArModel, EcucContainerValue, EcucModuleValues, ModelFile, ModelIss
 import { childText, lastName, readEcucModuleValues, shortNameOf } from '../model/views.js';
 import { canConfigSource } from './can.js';
 import { canIfConfigSource } from './canif.js';
+import { comConfigSource } from './com.js';
 import { pdurConfigSource } from './pdur.js';
 import type { ContractResult } from './contract.js';
 import { fileHeader } from './templates.js';
@@ -62,7 +63,8 @@ const NUMERIC_DEFS: ReadonlySet<string> = new Set(['ECUC-BOOLEAN-PARAM-DEF', 'EC
 
 /**
  * 	Description:                This Function is used to generate <Module>_Cfg.h for every module configuration of one package,
- * 								plus ComStack_Cfg.h from EcuC, Det_Externals.h from Det, and Can_Cfg.c, CanIf_Cfg.c, PduR_Cfg.c
+ * 								plus ComStack_Cfg.h from EcuC, Det_Externals.h from Det, and Can_Cfg.c, CanIf_Cfg.c, PduR_Cfg.c,
+ * 								Com_Cfg.c with SchM_Com.h
  * 	Parameters:                 - inputs: every .arxml of the project
  * 								- packagePath: the package with one ECU's module configurations, e.g. /SensorEcu_Bsw
  * 								- version: the tool version, written into each file's header
@@ -130,6 +132,15 @@ export function generateConfig(inputs: readonly { name: string; text: string }[]
 		if (mip === 'Det')
 		{
 			files.set('Det_Externals.h', detExternalsText(module, version));
+		}
+
+		/*SWS_BSWGeneral Table 5.1: Com's tables go into Com_Cfg.c, its main functions into SchM_Com.h [SWS_Com_00398, 00399]*/
+		if (mip === 'Com')
+		{
+			const com = comConfigSource(module, modules, file, version);
+
+			issues.push(...com.issues);
+			com.files.forEach((item) => { files.set(item.name, item.text); });
 		}
 
 		/*SWS_BSWGeneral Table 5.1: the tables of Can, CanIf and PduR go into their pre-compile configuration sources*/

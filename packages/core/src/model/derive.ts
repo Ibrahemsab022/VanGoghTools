@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     10:47 PM, Friday, November 20, 2026
+ * Last Update:     10:37 AM, Saturday, November 21, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -198,6 +198,12 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 
 			/*[ECUC_Com_00127] the smallest unsigned type that holds the signal's bits*/
 			set(container, 'ComSignalType', (signal.length === undefined) ? undefined : unsignedType(signal.length));
+
+			/*[ECUC_Com_00232, SWS_Com_00767] a sent signal triggers its DIRECT I-PDU once per write*/
+			if (item.sent)
+			{
+				set(container, 'ComTransferProperty', 'TRIGGERED_WITHOUT_REPETITION', 'sent once when the SWC writes it; the network model has no transfer property yet');
+			}
 
 			/*[ECUC_Com_00002] the link back to the system description*/
 			set(container, 'ComSystemTemplateSystemSignalRef', signal.mappingPath);
