@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           Os_MemMap.h
- * @brief:          Test-only stand-in for Os_MemMap.h: accepts the OS_START/STOP_SEC_CODE pair the task bodies use
+ * @brief:          This file contains the memory mapping of the OS: the OS_START/STOP_SEC_CODE pair the task bodies use
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           18-11-2026
- * Last Update:     10:14 PM, Wednesday, November 18, 2026
+ * Last Update:     02:42 PM, Saturday, November 21, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 

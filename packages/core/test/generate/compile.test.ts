@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     10:57 AM, Saturday, November 21, 2026
+ * Last Update:     02:51 PM, Saturday, November 21, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -134,8 +134,8 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 	});
 
 
-	/*R2, milestone M2: each ECU's Rte.c with its config headers, against the runtime's Com.h (X3c), a test-only Os stub
-	  with the SWS signatures, and the real ComStack_Types.h of the runtime (X1)*/
+	/*R2, milestone M2: each ECU's Rte.c with its config headers, against the runtime's Com.h (X3c), Os.h (X4a) and
+	  ComStack_Types.h (X1)*/
 	const STUBS = fileURLToPath(new URL('../fixtures/stubs/', import.meta.url));
 	const RUNTIME = fileURLToPath(new URL('../../../../runtime/', import.meta.url));
 
@@ -154,7 +154,7 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 		config.files.forEach((file) => { writeFileSync(join(bsw, file.name), file.text); });
 		generated.files.forEach((file) => { writeFileSync(join(rte, file.name), file.text); });
 
-		const result = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-I', bsw, '-I', rte, '-I', com, '-I', STUBS, '-I', join(RUNTIME, 'ComStack'), '-c', join(rte, 'Rte.c'), '-o', join(work, `${ecu}-rte.o`)], { encoding: 'utf8' });
+		const result = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-I', bsw, '-I', rte, '-I', com, '-I', join(RUNTIME, 'Os'), '-I', join(RUNTIME, 'ComStack'), '-c', join(rte, 'Rte.c'), '-o', join(work, `${ecu}-rte.o`)], { encoding: 'utf8' });
 
 		return { status: result.status, output: `${result.stdout}${result.stderr}` };
 	}
@@ -183,16 +183,16 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 	});
 
 
-	/*X2, X3: the runtime's Can, CanIf, PduR and Com with the generated tables of each ECU (CanSM as a stub); DashboardEcu's
-	  Com_Cfg.c calls the generated RTE's Rte_COMCbk*/
-	it.each(['SensorEcu', 'DashboardEcu'])('compiles the runtime\'s Can.c, CanIf.c, PduR.c and Com.c with the generated tables of %s', (ecu) =>
+	/*X2, X3, X4a: the runtime's Can, CanIf, PduR, Com and Os with the generated tables of each ECU (CanSM as a stub);
+	  DashboardEcu's Com_Cfg.c calls the generated RTE's Rte_COMCbk*/
+	it.each(['SensorEcu', 'DashboardEcu'])('compiles the runtime\'s Can.c, CanIf.c, PduR.c, Com.c and Os.c with the generated tables of %s', (ecu) =>
 	{
 		const inputs = readdirSync(EXAMPLE_URL).filter((name) => name.endsWith('.arxml')).map((name) => ({ name, text: readFileSync(new URL(name, EXAMPLE_URL), 'utf8') }));
 		const config = generateConfig(inputs, `/${ecu}_Bsw`, VERSION);
 		const generated = generateRte(inputs, `/${ecu}_Bsw`, VERSION);
 		const bsw = join(work, `${ecu}-can`);
 		const rte = join(work, `${ecu}-can-rte`);
-		const includes = [join(work, 'gen'), bsw, rte, join(RUNTIME, 'Com'), join(RUNTIME, 'PduR'), join(RUNTIME, 'CanIf'), join(RUNTIME, 'Can'), join(RUNTIME, 'ComStack'), join(RUNTIME, 'Det'), join(RUNTIME, 'VCan'), STUBS].flatMap((folder) => ['-I', folder]);
+		const includes = [join(work, 'gen'), bsw, rte, join(RUNTIME, 'Com'), join(RUNTIME, 'PduR'), join(RUNTIME, 'CanIf'), join(RUNTIME, 'Can'), join(RUNTIME, 'ComStack'), join(RUNTIME, 'Det'), join(RUNTIME, 'VCan'), join(RUNTIME, 'Os'), STUBS].flatMap((folder) => ['-I', folder]);
 
 		expect([...config.issues, ...generated.issues]).toEqual([]);
 		mkdirSync(bsw, { recursive: true });
@@ -200,7 +200,7 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 		config.files.forEach((file) => { writeFileSync(join(bsw, file.name), file.text); });
 		generated.files.forEach((file) => { writeFileSync(join(rte, file.name), file.text); });
 
-		for (const source of [join(RUNTIME, 'Can', 'Can.c'), join(bsw, 'Can_Cfg.c'), join(RUNTIME, 'CanIf', 'CanIf.c'), join(bsw, 'CanIf_Cfg.c'), join(RUNTIME, 'PduR', 'PduR.c'), join(bsw, 'PduR_Cfg.c'), join(RUNTIME, 'Com', 'Com.c'), join(bsw, 'Com_Cfg.c')])
+		for (const source of [join(RUNTIME, 'Can', 'Can.c'), join(bsw, 'Can_Cfg.c'), join(RUNTIME, 'CanIf', 'CanIf.c'), join(bsw, 'CanIf_Cfg.c'), join(RUNTIME, 'PduR', 'PduR.c'), join(bsw, 'PduR_Cfg.c'), join(RUNTIME, 'Com', 'Com.c'), join(bsw, 'Com_Cfg.c'), join(RUNTIME, 'Os', 'Os.c'), join(bsw, 'Os_Cfg.c')])
 		{
 			const result = spawnSync('gcc', [...FLAGS, ...includes, '-c', source, '-o', join(work, `${ecu}-can.o`)], { encoding: 'utf8' });
 
