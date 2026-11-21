@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     10:37 AM, Saturday, November 21, 2026
+ * Last Update:     02:37 PM, Saturday, November 21, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -25,6 +25,7 @@ import { childText, lastName, readEcucModuleValues, shortNameOf } from '../model
 import { canConfigSource } from './can.js';
 import { canIfConfigSource } from './canif.js';
 import { comConfigSource } from './com.js';
+import { osConfigSource, osSymbols } from './os.js';
 import { pdurConfigSource } from './pdur.js';
 import type { ContractResult } from './contract.js';
 import { fileHeader } from './templates.js';
@@ -58,13 +59,17 @@ const PRE_COMPILE = 'VARIANT-PRE-COMPILE';
 /*the parameter kinds that have an obvious C constant; enumerations and strings wait for the BSW runtime (X3)*/
 const NUMERIC_DEFS: ReadonlySet<string> = new Set(['ECUC-BOOLEAN-PARAM-DEF', 'ECUC-INTEGER-PARAM-DEF', 'ECUC-FLOAT-PARAM-DEF']);
 
+/*what the symbolic names section says about its names*/
+const SYMBOLS_INTRO = '/*[TPS_ECUC_02108, SWS_BSW_00200] <Mip>Conf_<container definition>_<container>, for the modules using these handles*/';
+const OS_SYMBOLS_INTRO = '/*[SWS_Os_00001, OSEK OS 2.2.3 13.2.5, 13.6.4, 13.7.3] each task, alarm, counter and application mode by its container\'s name,\n  the index of its row in Os_Cfg.c; and the constants of each counter*/';
+
 
 /******************* Public API *******************/
 
 /**
  * 	Description:                This Function is used to generate <Module>_Cfg.h for every module configuration of one package,
  * 								plus ComStack_Cfg.h from EcuC, Det_Externals.h from Det, and Can_Cfg.c, CanIf_Cfg.c, PduR_Cfg.c,
- * 								Com_Cfg.c with SchM_Com.h
+ * 								Com_Cfg.c with SchM_Com.h, and Os_Cfg.c
  * 	Parameters:                 - inputs: every .arxml of the project
  * 								- packagePath: the package with one ECU's module configurations, e.g. /SensorEcu_Bsw
  * 								- version: the tool version, written into each file's header
@@ -116,8 +121,15 @@ export function generateConfig(inputs: readonly { name: string; text: string }[]
 
 		const found = moduleDefines(model, module, file);
 
+		/*[OSEK OS 2.2.3 13.2.5] an OS object is named like its container, and that name is its index*/
+		if (mip === 'Os')
+		{
+			found.symbols.push(...osSymbols(module));
+			found.symbols.sort((a, b) => ((a.name < b.name) ? -1 : 1));
+		}
+
 		issues.push(...found.issues);
-		files.set(name, headerText(name, module.path, found, version));
+		files.set(name, headerText(name, module.path, found, version, (mip === 'Os') ? OS_SYMBOLS_INTRO : SYMBOLS_INTRO));
 
 		/*[SWS_Comtype_00015, SWS_Comtype_00030] the ECU's PduIdType and PduLengthType come from EcuC's Pdu collection*/
 		const idType = valuesOf(module, 'PduIdTypeEnum')[0];
@@ -143,10 +155,10 @@ export function generateConfig(inputs: readonly { name: string; text: string }[]
 			com.files.forEach((item) => { files.set(item.name, item.text); });
 		}
 
-		/*SWS_BSWGeneral Table 5.1: the tables of Can, CanIf and PduR go into their pre-compile configuration sources*/
-		if ((mip === 'Can') || (mip === 'CanIf') || (mip === 'PduR'))
+		/*SWS_BSWGeneral Table 5.1: the tables of Can, CanIf, PduR and Os go into their pre-compile configuration sources*/
+		if ((mip === 'Can') || (mip === 'CanIf') || (mip === 'PduR') || (mip === 'Os'))
 		{
-			const tables = (mip === 'Can') ? canConfigSource(module, file, version) : (mip === 'CanIf') ? canIfConfigSource(module, modules, file, version) : pdurConfigSource(module, modules, file, version);
+			const tables = (mip === 'Can') ? canConfigSource(module, file, version) : (mip === 'CanIf') ? canIfConfigSource(module, modules, file, version) : (mip === 'PduR') ? pdurConfigSource(module, modules, file, version) : osConfigSource(module, file, version);
 
 			issues.push(...tables.issues);
 
@@ -489,8 +501,8 @@ function section(title: string, intro: string, defines: readonly Define[]): stri
 }
 
 
-/*the whole header: guard, Std_Types.h, the module-wide values, the symbolic names*/
-function headerText(name: string, modulePath: string, found: ModuleDefines, version: string): string
+/*the whole header: guard, Std_Types.h, the module-wide values, the symbolic names introduced by symbolsIntro*/
+function headerText(name: string, modulePath: string, found: ModuleDefines, version: string, symbolsIntro: string): string
 {
 	const guard = name.replace('.', '_').toUpperCase();
 
@@ -507,7 +519,7 @@ function headerText(name: string, modulePath: string, found: ModuleDefines, vers
 
 ${section('Pre-compile values', `/*[SWS_BSW_00183, SWS_BSW_00126] the module-wide values of ${modulePath}, named like their parameter*/`, found.values)}
 
-${section('Symbolic names', '/*[TPS_ECUC_02108, SWS_BSW_00200] <Mip>Conf_<container definition>_<container>, for the modules using these handles*/', found.symbols)}
+${section('Symbolic names', symbolsIntro, found.symbols)}
 
 #endif /* ${guard} */
 `;

@@ -952,7 +952,7 @@
                 </ECUC-NUMERICAL-PARAM-VALUE>
                 <ECUC-TEXTUAL-PARAM-VALUE>
                   <DEFINITION-REF DEST="ECUC-ENUMERATION-PARAM-DEF">/VanGoghTools/EcucDefs/Os/OsCounter/OsCounterType</DEFINITION-REF>
-                  <VALUE>SOFTWARE</VALUE>
+                  <VALUE>HARDWARE</VALUE>
                 </ECUC-TEXTUAL-PARAM-VALUE>
                 <ECUC-NUMERICAL-PARAM-VALUE>
                   <DEFINITION-REF DEST="ECUC-FLOAT-PARAM-DEF">/VanGoghTools/EcucDefs/Os/OsCounter/OsSecondsPerTick</DEFINITION-REF>

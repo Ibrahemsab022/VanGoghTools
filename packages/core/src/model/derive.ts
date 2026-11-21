@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     10:37 AM, Saturday, November 21, 2026
+ * Last Update:     02:36 PM, Saturday, November 21, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -553,7 +553,7 @@ function deriveOsRte(builder: Builder, view: EcuView, pkg: string, receivedSigna
 		set(counter, 'OsCounterMaxAllowedValue', 65535, 'a 16-bit tick counter');
 		set(counter, 'OsCounterMinCycle', 1, 'alarms may cycle every tick');
 		set(counter, 'OsCounterTicksPerBase', 1, 'one tick per counter unit');
-		set(counter, 'OsCounterType', 'SOFTWARE', 'the virtual ECU counts its ticks in software');
+		set(counter, 'OsCounterType', 'HARDWARE', 'the host\'s clock is the timer unit of the virtual ECU [ECUC_Os_00255]');
 		set(counter, 'OsSecondsPerTick', String(TICK_SECONDS), '1 ms system tick of the virtual ECU');
 	}
 

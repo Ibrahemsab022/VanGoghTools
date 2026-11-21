@@ -80,7 +80,8 @@ vgt generate contract . --out gen
 #     Also ComStack_Cfg.h (PduIdType and PduLengthType, from EcuC) and Det_Externals.h (the prototypes of the
 #     configured Det hooks), Can_Cfg.c (the hardware objects of the runtime's Can driver), CanIf_Cfg.c (its
 #     L-PDUs with their Can and PduR ids), PduR_Cfg.c (the routing between Com and CanIf), Com_Cfg.c (the signals
-#     and I-PDUs of the runtime's Com, with the RTE's callback) and SchM_Com.h (Com's main functions).
+#     and I-PDUs of the runtime's Com, with the RTE's callback), SchM_Com.h (Com's main functions) and Os_Cfg.c
+#     (the tasks, counters and alarms of the runtime's Os; Os_Cfg.h names them, e.g. Task_10ms).
 vgt generate config . --package /SensorEcu_Bsw --out bsw/SensorEcu
 vgt generate config . --package /DashboardEcu_Bsw --out bsw/DashboardEcu
 

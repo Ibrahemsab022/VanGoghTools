@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     10:41 AM, Saturday, November 21, 2026
+ * Last Update:     02:37 PM, Saturday, November 21, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -602,16 +602,86 @@ describe('generateConfig: Com_Cfg.c and SchM_Com.h, the tables and main function
 });
 
 
+describe('generateConfig: Os_Cfg.c and the OS object names in Os_Cfg.h', () =>
+{
+	/*the example with one change in SensorEcu's configuration, generated for SensorEcu*/
+	function changed(pattern: RegExp, replacement: string): ReturnType<typeof generateConfig>
+	{
+		return generateConfig(EXAMPLE.map((file) =>
+		{
+			if (file.name !== 'SensorEcu_Bsw.arxml')
+			{
+				return file;
+			}
+
+			expect(file.text).toMatch(pattern);
+			return { name: file.name, text: file.text.replace(pattern, replacement) };
+		}), '/SensorEcu_Bsw', VERSION);
+	}
+
+	const refusal = (result: ReturnType<typeof generateConfig>): string =>
+	{
+		expect(result.files).toEqual([]);
+		return result.issues.map((issue) => issue.message).join('\n');
+	};
+
+	const generated = (name: string): string => generateConfig(EXAMPLE, '/SensorEcu_Bsw', VERSION).files.find((file) => file.name === name)?.text ?? '';
+	const value = (name: string): RegExp => new RegExp(`(${name}</DEFINITION-REF>\\s*<VALUE>)[^<]*`);
+
+
+	it('writes the tasks, the 1 ms HARDWARE counter and the cyclic alarm in configuration order [ECUC_Os_00073, 00026, 00003]', () =>
+	{
+		const text = generated('Os_Cfg.c');
+
+		expect(text).toContain('TASK(Task_10ms);\nTASK(Task_Init);');
+		expect(text).toContain('\t/*0: Task_10ms*/\n\t{ Os_Task_Task_10ms, 0u, OS_SCHEDULE_FULL, 0x00000000u },\n\t/*1: Task_Init*/\n\t{ Os_Task_Task_Init, 1u, OS_SCHEDULE_FULL, 0x00000000u }\n};');
+		expect(text).toContain('\t/*0: SystemTimer*/\n\t{ 65535u, 1u, 1u, OS_COUNTER_HARDWARE, 1000u }\n};');
+		expect(text).toContain('\t/*0: Alarm_10ms, activates Task_10ms*/\n\t{ 0u, 0u, OS_AUTOSTART_RELATIVE, 10u, 10u, 0x00000001u }\n};');
+	});
+
+
+	it('names each OS object by its container, so TASK(x) and ActivateTask(x) use one name [OSEK OS 2.2.3 13.2.5, 13.6.4, 13.7.3]', () =>
+	{
+		const text = generated('Os_Cfg.h');
+
+		expect(text).toContain('#define Task_10ms 0u /* [ECUC_Os_00073] OsTask */\n#define Task_Init 1u /* [ECUC_Os_00073] OsTask */');
+		expect(text).toContain('#define OSDEFAULTAPPMODE 0u /* [ECUC_Os_00022] OsAppMode */');
+		expect(text).toContain('#define OSMAXALLOWEDVALUE_SystemTimer 65535u /* [ECUC_Os_00027, OSEK OS 2.2.3 13.6.4] */');
+		expect(text).toContain('#define RES_SCHEDULER 0u /* [ECUC_Os_00049] OsUseResScheduler */');
+	});
+
+
+	it('refuses multiple activations, STANDARD status and a HARDWARE counter without a whole-microsecond tick [ECUC_Os_00074, 00046, 00255]', () =>
+	{
+		expect(refusal(changed(value('OsTaskActivation'), '$12'))).toContain('OsTaskActivation = 2, but VanGoghTools\' Os runs basic tasks of conformance class BCC1');
+		expect(refusal(changed(value('OsStatus'), '$1STANDARD'))).toContain('OsStatus = STANDARD');
+		expect(refusal(changed(value('OsSecondsPerTick'), '$10.0000005'))).toContain('in whole microseconds');
+	});
+
+
+	it('refuses a relative alarm after 0 ticks [SWS_Os_00304] and a cycle the counter can\'t hold [OSEK OS 2.2.3 13.6.3.3]', () =>
+	{
+		expect(refusal(changed(value('OsAlarmAlarmTime'), '$10'))).toContain('[SWS_Os_00304]');
+		expect(refusal(changed(value('OsAlarmCycleTime'), '$170000'))).toContain('OsAlarmCycleTime = 70000');
+
+		const single = changed(value('OsAlarmCycleTime'), '$10');
+
+		expect(single.issues).toEqual([]);
+		expect(single.files.find((file) => file.name === 'Os_Cfg.c')?.text).toContain('{ 0u, 0u, OS_AUTOSTART_RELATIVE, 10u, 0u, 0x00000001u }');
+	});
+});
+
+
 describe('generateConfig: the vehicle-speed example (golden files)', () =>
 {
-	it.each(['SensorEcu', 'DashboardEcu'])('%s: exactly the committed headers in bsw/, one per module plus ComStack_Cfg.h, Det_Externals.h, SchM_Com.h and the Can, CanIf, PduR and Com tables', (ecu) =>
+	it.each(['SensorEcu', 'DashboardEcu'])('%s: exactly the committed headers in bsw/, one per module plus ComStack_Cfg.h, Det_Externals.h, SchM_Com.h and the Can, CanIf, PduR, Com and Os tables', (ecu) =>
 	{
 		const result = generateConfig(EXAMPLE, `/${ecu}_Bsw`, VERSION);
 		const golden = readdirSync(new URL(`bsw/${ecu}/`, EXAMPLE_URL)).sort();
 
 		expect(result.issues).toEqual([]);
-		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.c', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.c', 'PduR_Cfg.h', 'Rte_Cfg.h', 'SchM_Com.h']);
-		expect(golden).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.c', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.h', 'PduR_Cfg.c', 'PduR_Cfg.h', 'Rte_Cfg.h', 'SchM_Com.h']);
+		expect(result.files.map((file) => file.name)).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.c', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.c', 'Os_Cfg.h', 'PduR_Cfg.c', 'PduR_Cfg.h', 'Rte_Cfg.h', 'SchM_Com.h']);
+		expect(golden).toEqual(['CanIf_Cfg.c', 'CanIf_Cfg.h', 'Can_Cfg.c', 'Can_Cfg.h', 'ComStack_Cfg.h', 'Com_Cfg.c', 'Com_Cfg.h', 'Det_Cfg.h', 'Det_Externals.h', 'EcuC_Cfg.h', 'Os_Cfg.c', 'Os_Cfg.h', 'PduR_Cfg.c', 'PduR_Cfg.h', 'Rte_Cfg.h', 'SchM_Com.h']);
 
 		for (const file of result.files)
 		{
