@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           20-11-2026
- * Last Update:     10:53 PM, Friday, November 20, 2026
+ * Last Update:     10:57 AM, Saturday, November 21, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -50,7 +50,7 @@ const LIBS = (process.platform === 'win32') ? ['-lws2_32'] : [];
 
 /*the driver with everything it needs: Det, the virtual bus, the generated Can_Cfg.c*/
 const DRIVER = [join(RUNTIME, 'Can', 'Can.c'), join(work, 'Can_Cfg.c'), join(RUNTIME, 'Det', 'Det.c'), join(RUNTIME, 'VCan', 'VCan.c'), join(RUNTIME, 'VCan', 'VCan_Os.c')];
-const INCLUDES = [work, join(RUNTIME, 'PduR'), join(RUNTIME, 'CanIf'), join(RUNTIME, 'Can'), join(RUNTIME, 'ComStack'), join(RUNTIME, 'Det'), join(RUNTIME, 'VCan'), join(RUNTIME, 'test'), STUBS].flatMap((folder) => ['-I', folder]);
+const INCLUDES = [work, join(RUNTIME, 'Com'), join(RUNTIME, 'PduR'), join(RUNTIME, 'CanIf'), join(RUNTIME, 'Can'), join(RUNTIME, 'ComStack'), join(RUNTIME, 'Det'), join(RUNTIME, 'VCan'), join(RUNTIME, 'test'), STUBS].flatMap((folder) => ['-I', folder]);
 
 afterAll(() =>
 {

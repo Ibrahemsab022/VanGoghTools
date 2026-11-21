@@ -547,7 +547,7 @@ describe('generateConfig: Com_Cfg.c and SchM_Com.h, the tables and main function
 		expect(text).toContain('\t/*0: VehicleSpeed, in I-PDU 0*/\n\t{ 0u, 0u, 16u, COM_LITTLE_ENDIAN, COM_UINT16, COM_TRIGGERED_WITHOUT_REPETITION, 0xFFu, 0u }\n};');
 		expect(text).toContain('\t/*0: SpeedPdu*/\n\t{ COM_SEND, COM_TX_DIRECT, COM_IMMEDIATE, 0x0u, 0u, 2u, Com_au8Pdu_SpeedPdu, NULL_PTR, 0u }\n};');
 		expect(text).not.toContain('Rte_Cbk.h');
-		expect(text).toContain('void Com_MainFunctionTx_MainTx(void)\n{\n\tCom_MainTx(0u);\n}');
+		expect(text).toContain('void Com_MainFunctionTx_MainTx(void)\n{\n\tCom_vidMainTx(0u);\n}');
 		expect(generated('SensorEcu', 'SchM_Com.h')).toContain('/*[SWS_Com_00399]*/\nvoid Com_MainFunctionTx_MainTx(void);');
 	});
 

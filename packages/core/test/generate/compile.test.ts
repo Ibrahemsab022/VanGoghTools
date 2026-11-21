@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     10:53 PM, Friday, November 20, 2026
+ * Last Update:     10:57 AM, Saturday, November 21, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -134,13 +134,13 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 	});
 
 
-	/*R2, milestone M2: each ECU's Rte.c with its config headers, against test-only Com/Os stubs with the SWS signatures,
-	  and the real ComStack_Types.h of the runtime (X1)*/
+	/*R2, milestone M2: each ECU's Rte.c with its config headers, against the runtime's Com.h (X3c), a test-only Os stub
+	  with the SWS signatures, and the real ComStack_Types.h of the runtime (X1)*/
 	const STUBS = fileURLToPath(new URL('../fixtures/stubs/', import.meta.url));
 	const RUNTIME = fileURLToPath(new URL('../../../../runtime/', import.meta.url));
 
-	/*the ECU's config headers in work/<ecu>-bsw, its RTE in work/<ecu>-rte; gcc's result for Rte.c with these stubs*/
-	function compileRte(ecu: string, stubs: string): { status: number | null; output: string }
+	/*the ECU's config headers in work/<ecu>-bsw, its RTE in work/<ecu>-rte; gcc's result for Rte.c with Com.h from com*/
+	function compileRte(ecu: string, com: string): { status: number | null; output: string }
 	{
 		const inputs = readdirSync(EXAMPLE_URL).filter((name) => name.endsWith('.arxml')).map((name) => ({ name, text: readFileSync(new URL(name, EXAMPLE_URL), 'utf8') }));
 		const bsw = join(work, `${ecu}-bsw`);
@@ -154,7 +154,7 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 		config.files.forEach((file) => { writeFileSync(join(bsw, file.name), file.text); });
 		generated.files.forEach((file) => { writeFileSync(join(rte, file.name), file.text); });
 
-		const result = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-I', bsw, '-I', rte, '-I', stubs, '-I', join(RUNTIME, 'ComStack'), '-c', join(rte, 'Rte.c'), '-o', join(work, `${ecu}-rte.o`)], { encoding: 'utf8' });
+		const result = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-I', bsw, '-I', rte, '-I', com, '-I', STUBS, '-I', join(RUNTIME, 'ComStack'), '-c', join(rte, 'Rte.c'), '-o', join(work, `${ecu}-rte.o`)], { encoding: 'utf8' });
 
 		return { status: result.status, output: `${result.stdout}${result.stderr}` };
 	}
@@ -162,7 +162,7 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 
 	it.each(['SensorEcu', 'DashboardEcu'])('compiles the generated Rte.c of %s against the SWS_COM/SWS_OS signatures', (ecu) =>
 	{
-		expect(compileRte(ecu, STUBS)).toEqual({ status: 0, output: '' });
+		expect(compileRte(ecu, join(RUNTIME, 'Com'))).toEqual({ status: 0, output: '' });
 	});
 
 
@@ -183,19 +183,24 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 	});
 
 
-	/*X2, X3a, X3b: the runtime's Can, CanIf and PduR with the generated tables of each ECU (Com and CanSM as stubs)*/
-	it.each(['SensorEcu', 'DashboardEcu'])('compiles the runtime\'s Can.c, CanIf.c and PduR.c with the generated tables of %s', (ecu) =>
+	/*X2, X3: the runtime's Can, CanIf, PduR and Com with the generated tables of each ECU (CanSM as a stub); DashboardEcu's
+	  Com_Cfg.c calls the generated RTE's Rte_COMCbk*/
+	it.each(['SensorEcu', 'DashboardEcu'])('compiles the runtime\'s Can.c, CanIf.c, PduR.c and Com.c with the generated tables of %s', (ecu) =>
 	{
 		const inputs = readdirSync(EXAMPLE_URL).filter((name) => name.endsWith('.arxml')).map((name) => ({ name, text: readFileSync(new URL(name, EXAMPLE_URL), 'utf8') }));
 		const config = generateConfig(inputs, `/${ecu}_Bsw`, VERSION);
+		const generated = generateRte(inputs, `/${ecu}_Bsw`, VERSION);
 		const bsw = join(work, `${ecu}-can`);
-		const includes = [join(work, 'gen'), bsw, join(RUNTIME, 'PduR'), join(RUNTIME, 'CanIf'), join(RUNTIME, 'Can'), join(RUNTIME, 'ComStack'), join(RUNTIME, 'Det'), join(RUNTIME, 'VCan'), STUBS].flatMap((folder) => ['-I', folder]);
+		const rte = join(work, `${ecu}-can-rte`);
+		const includes = [join(work, 'gen'), bsw, rte, join(RUNTIME, 'Com'), join(RUNTIME, 'PduR'), join(RUNTIME, 'CanIf'), join(RUNTIME, 'Can'), join(RUNTIME, 'ComStack'), join(RUNTIME, 'Det'), join(RUNTIME, 'VCan'), STUBS].flatMap((folder) => ['-I', folder]);
 
-		expect(config.issues).toEqual([]);
+		expect([...config.issues, ...generated.issues]).toEqual([]);
 		mkdirSync(bsw, { recursive: true });
+		mkdirSync(rte, { recursive: true });
 		config.files.forEach((file) => { writeFileSync(join(bsw, file.name), file.text); });
+		generated.files.forEach((file) => { writeFileSync(join(rte, file.name), file.text); });
 
-		for (const source of [join(RUNTIME, 'Can', 'Can.c'), join(bsw, 'Can_Cfg.c'), join(RUNTIME, 'CanIf', 'CanIf.c'), join(bsw, 'CanIf_Cfg.c'), join(RUNTIME, 'PduR', 'PduR.c'), join(bsw, 'PduR_Cfg.c')])
+		for (const source of [join(RUNTIME, 'Can', 'Can.c'), join(bsw, 'Can_Cfg.c'), join(RUNTIME, 'CanIf', 'CanIf.c'), join(bsw, 'CanIf_Cfg.c'), join(RUNTIME, 'PduR', 'PduR.c'), join(bsw, 'PduR_Cfg.c'), join(RUNTIME, 'Com', 'Com.c'), join(bsw, 'Com_Cfg.c')])
 		{
 			const result = spawnSync('gcc', [...FLAGS, ...includes, '-c', source, '-o', join(work, `${ecu}-can.o`)], { encoding: 'utf8' });
 
@@ -204,17 +209,16 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 	});
 
 
-	it('rejects Rte.c when Com_SendSignal has another signature, so the stubs really check the calls [SWS_Com_00197]', () =>
+	it('rejects Rte.c when Com_SendSignal has another signature, so the compile really checks the calls [SWS_Com_00197]', () =>
 	{
-		const wrong = join(work, 'wrong-stubs');
+		const wrong = join(work, 'wrong-com');
+		const text = readFileSync(join(RUNTIME, 'Com', 'Com.h'), 'utf8');
 
+		const prototype = 'uint8 Com_SendSignal(Com_SignalIdType Copy_SignalId, const void *Copy_pSignalData);';
+
+		expect(text).toContain(prototype);
 		mkdirSync(wrong, { recursive: true });
-
-		for (const name of readdirSync(STUBS))
-		{
-			const text = readFileSync(join(STUBS, name), 'utf8');
-			writeFileSync(join(wrong, name), (name === 'Com.h') ? text.replace('const void *SignalDataPtr', 'const uint32 *SignalDataPtr') : text);
-		}
+		writeFileSync(join(wrong, 'Com.h'), text.replace(prototype, prototype.replace('const void', 'const uint32')));
 
 		const result = compileRte('SensorEcu', wrong);
 

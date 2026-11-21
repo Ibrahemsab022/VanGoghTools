@@ -13,7 +13,7 @@
 /*Com_ConfigType, Com_Signal_t, Com_IPdu_t and the COM_* table values*/
 #include "Com.h"
 
-/*Com_MainTx, Com_MainRx: what the main functions below do*/
+/*Com_vidMainTx, Com_vidMainRx: what the main functions below do*/
 #include "Com_Prv.h"
 
 /*the main functions of this configuration*/
@@ -77,5 +77,5 @@ const Com_ConfigType Com_Config =
 /*[SWS_Com_00399] the sent I-PDUs of MainTx*/
 void Com_MainFunctionTx_MainTx(void)
 {
-	Com_MainTx(0u);
+	Com_vidMainTx(0u);
 }

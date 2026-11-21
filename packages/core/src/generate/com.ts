@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           21-11-2026
- * Last Update:     10:36 AM, Saturday, November 21, 2026
+ * Last Update:     10:58 AM, Saturday, November 21, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -327,8 +327,8 @@ function sourceText(modulePath: string, signals: readonly SignalRow[], ipdus: re
 	const ipduLines = ipdus.map((row) => `\t/*${row.id}: ${row.name}*/\n\t{ ${row.send ? 'COM_SEND' : 'COM_RECEIVE'}, ${row.send ? `COM_TX_${row.txMode}` : 'COM_TX_NONE'}, ${row.deferred ? 'COM_DEFERRED' : 'COM_IMMEDIATE'}, ${hex(row.unused)}, ${row.mainFunction}u, ${row.length}u, Com_au8Pdu_${row.name}, ${row.deferred ? `Com_au8Deferred_${row.name}` : 'NULL_PTR'}, ${row.pdur}u }`);
 	const table = (type: string, name: string, intro: string, lines: readonly string[]): string => ((lines.length === 0) ? '/*none in this configuration*/' : `${intro}\nstatic const ${type} ${name}[${lines.length}] =\n{\n${lines.join(',\n')}\n};`);
 	const wrappers = [
-		...mains.rx.map((name, position) => ({ name: `Com_MainFunctionRx_${name}`, call: `Com_MainRx(${position}u)`, id: 'SWS_Com_00398', what: `the received I-PDUs of ${name}` })),
-		...mains.tx.map((name, position) => ({ name: `Com_MainFunctionTx_${name}`, call: `Com_MainTx(${position}u)`, id: 'SWS_Com_00399', what: `the sent I-PDUs of ${name}` })),
+		...mains.rx.map((name, position) => ({ name: `Com_MainFunctionRx_${name}`, call: `Com_vidMainRx(${position}u)`, id: 'SWS_Com_00398', what: `the received I-PDUs of ${name}` })),
+		...mains.tx.map((name, position) => ({ name: `Com_MainFunctionTx_${name}`, call: `Com_vidMainTx(${position}u)`, id: 'SWS_Com_00399', what: `the sent I-PDUs of ${name}` })),
 	].map((item) => `/*[${item.id}] ${item.what}*/\nvoid ${item.name}(void)\n{\n\t${item.call};\n}`);
 
 	return `${fileHeader('Com_Cfg.c', version)}/*the pre-compile configuration source of ${modulePath} (SWS_BSWGeneral Table 5.1)*/
@@ -338,7 +338,7 @@ function sourceText(modulePath: string, signals: readonly SignalRow[], ipdus: re
 /*Com_ConfigType, Com_Signal_t, Com_IPdu_t and the COM_* table values*/
 #include "Com.h"
 
-/*Com_MainTx, Com_MainRx: what the main functions below do*/
+/*Com_vidMainTx, Com_vidMainRx: what the main functions below do*/
 #include "Com_Prv.h"
 
 /*the main functions of this configuration*/
