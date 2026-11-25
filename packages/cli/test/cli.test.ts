@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     02:38 PM, Saturday, November 21, 2026
+ * Last Update:     09:46 PM, Wednesday, November 25, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -350,6 +350,9 @@ describe('vgt authoring commands (argument handling, no schema needed)', () =>
 		[['frame', 'new', 'N.arxml', '/N/F', '--can', '/N/Bus', '--id', '0x100', '--pdu', '/N/P', '--sender', '/E/A'], 'vgt frame new'],
 		[['config', 'add', 'B.arxml', '/B/Com'], 'vgt config add <file.arxml> </Path/To/New> --def <Definition>'],
 		[['config', 'add', 'B.arxml', '/B/Com', '--def', 'Com', '--def', 'PduR'], 'vgt config add'],
+		[['config', 'add', 'B.arxml', '/B/EcuM/L/Det', '--def', 'EcuMDriverInitItem', '--index', 'x'], 'vgt config add <file.arxml> </Path/To/New> --def <Definition> [--index <n>]'],
+		[['config', 'add', 'B.arxml', '/B/EcuM/L/Det', '--def', 'EcuMDriverInitItem', '--index', '-1'], 'vgt config add'],
+		[['config', 'add', 'B.arxml', '/B/EcuM/L/Det', '--def', 'EcuMDriverInitItem', '--index', '0', '--index', '1'], 'vgt config add'],
 		[['config', 'set', 'B.arxml', '/B/Com/ComGeneral', 'NoEquals'], 'vgt config set <file.arxml> </Path/To/Container> <Parameter>=<value> [--append]'],
 		[['config', 'set', 'B.arxml', '/B/Com/ComGeneral', '=1'], 'vgt config set'],
 		[['config', 'remove', 'B.arxml', '/B/Com', '--value'], 'vgt config remove <file.arxml> </Path/To/Module-or-Container> [--value <Parameter>]'],

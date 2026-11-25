@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     01:23 PM, Friday, November 20, 2026
+ * Last Update:     09:42 PM, Wednesday, November 25, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -267,6 +267,12 @@ function checkChildren<T extends { definitionPath: string | undefined; element: 
 
 			context.issues.push(issueAt(file, definitionRef, 'error', `"${value.definitionPath}" ${where}. A ${kind.what} value must use one of the ${kind.what} definitions of its parent's definition (${holderDefinition.path}); allowed here: ${names} [${kind.unknownId}].`));
 			continue;
+		}
+
+		/*[TPS_ECUC_06072] a definition with requiresIndex wants each of its values numbered, the order the code uses*/
+		if ((childText(definition.element, 'REQUIRES-INDEX') === 'true') && (childText(value.element, 'INDEX') === undefined))
+		{
+			context.issues.push(issueAt(file, value.element, 'error', `This ${kind.what} value of ${shortNameOf(definition.element)} has no INDEX, but its definition requires one (requiresIndex): the index says where it goes in an ordered list, e.g. which module is initialized first. Add it with "vgt config add ... --index <n>" [TPS_ECUC_06072].`));
 		}
 
 		found.set(definition.path, [...(found.get(definition.path) ?? []), value.element]);

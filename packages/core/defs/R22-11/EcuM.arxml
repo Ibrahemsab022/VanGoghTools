@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- VanGoghTools' own ECUC definitions for the ECU State Manager (the default application mode and the driver init lists 0 and I), based on AUTOSAR Classic R22-11 (SWS_ECUStateManager). Written from the SWS tables, not taken from AUTOSAR's parameter file; descriptions are our own. Each definition is preceded by the ID of the requirement it implements. The refinedModuleDef link to AUTOSAR's standardized definition [TPS_ECUC_06076] is added once that file can be imported (step C2). -->
+<AUTOSAR
+  xmlns="http://autosar.org/schema/r4.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://autosar.org/schema/r4.0 AUTOSAR_00051.xsd">
+  <AR-PACKAGES>
+    <AR-PACKAGE>
+      <SHORT-NAME>VanGoghTools</SHORT-NAME>
+      <AR-PACKAGES>
+        <AR-PACKAGE>
+          <SHORT-NAME>EcucDefs</SHORT-NAME>
+          <ELEMENTS>
+            <!-- [ECUC_EcuM_00225] -->
+            <ECUC-MODULE-DEF>
+              <SHORT-NAME>EcuM</SHORT-NAME>
+              <DESC>
+                <L-2 L="EN">The ECU State Manager: initializes the drivers, starts the OS and then the rest of the ECU.</L-2>
+              </DESC>
+              <CATEGORY>VENDOR_SPECIFIC_MODULE_DEFINITION</CATEGORY>
+              <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+              <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+              <CONTAINERS>
+                <!-- [ECUC_EcuM_00103] -->
+                <ECUC-PARAM-CONF-CONTAINER-DEF>
+                  <SHORT-NAME>EcuMConfiguration</SHORT-NAME>
+                  <DESC>
+                    <L-2 L="EN">The configuration of the ECU State Manager.</L-2>
+                  </DESC>
+                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                  <SUB-CONTAINERS>
+                    <!-- [ECUC_EcuM_00181] -->
+                    <ECUC-PARAM-CONF-CONTAINER-DEF>
+                      <SHORT-NAME>EcuMCommonConfiguration</SHORT-NAME>
+                      <DESC>
+                        <L-2 L="EN">What every ECU State Manager needs: the application mode and the init lists.</L-2>
+                      </DESC>
+                      <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                      <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                      <REFERENCES>
+                        <!-- [ECUC_EcuM_00104] -->
+                        <ECUC-REFERENCE-DEF>
+                          <SHORT-NAME>EcuMDefaultAppMode</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">The application mode StartOS gets after a reset.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <DESTINATION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF">/VanGoghTools/EcucDefs/Os/OsAppMode</DESTINATION-REF>
+                        </ECUC-REFERENCE-DEF>
+                      </REFERENCES>
+                      <SUB-CONTAINERS>
+                        <!-- [ECUC_EcuM_00111] -->
+                        <ECUC-PARAM-CONF-CONTAINER-DEF>
+                          <SHORT-NAME>EcuMDriverInitListOne</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Init block I: modules initialized in INDEX order before the OS starts, after block 0.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <SUB-CONTAINERS>
+                            <!-- [ECUC_EcuM_00110] -->
+                            <ECUC-PARAM-CONF-CONTAINER-DEF>
+                              <SHORT-NAME>EcuMDriverInitItem</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">One module to initialize; its INDEX is its place in the list.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                              <REQUIRES-INDEX>true</REQUIRES-INDEX>
+                              <PARAMETERS>
+                                <!-- [ECUC_EcuM_00224] -->
+                                <ECUC-ENUMERATION-PARAM-DEF>
+                                  <SHORT-NAME>EcuMModuleParameter</SHORT-NAME>
+                                  <DESC>
+                                    <L-2 L="EN">What the init function is given: NULL_PTR, a pointer to the post-build configuration, or nothing (VOID).</L-2>
+                                  </DESC>
+                                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                                  <LITERALS>
+                                    <ECUC-ENUMERATION-LITERAL-DEF>
+                                      <SHORT-NAME>NULL_PTR</SHORT-NAME>
+                                    </ECUC-ENUMERATION-LITERAL-DEF>
+                                    <ECUC-ENUMERATION-LITERAL-DEF>
+                                      <SHORT-NAME>POSTBUILD_PTR</SHORT-NAME>
+                                    </ECUC-ENUMERATION-LITERAL-DEF>
+                                    <ECUC-ENUMERATION-LITERAL-DEF>
+                                      <SHORT-NAME>VOID</SHORT-NAME>
+                                    </ECUC-ENUMERATION-LITERAL-DEF>
+                                  </LITERALS>
+                                </ECUC-ENUMERATION-PARAM-DEF>
+                                <!-- [ECUC_EcuM_00124] -->
+                                <ECUC-STRING-PARAM-DEF>
+                                  <SHORT-NAME>EcuMModuleService</SHORT-NAME>
+                                  <DESC>
+                                    <L-2 L="EN">The service that initializes the module, e.g. Init or PreInit; Init when not given.</L-2>
+                                  </DESC>
+                                  <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                                </ECUC-STRING-PARAM-DEF>
+                              </PARAMETERS>
+                              <REFERENCES>
+                                <!-- [ECUC_EcuM_00223] -->
+                                <ECUC-FOREIGN-REFERENCE-DEF>
+                                  <SHORT-NAME>EcuMModuleRef</SHORT-NAME>
+                                  <DESC>
+                                    <L-2 L="EN">The configuration of the module to initialize.</L-2>
+                                  </DESC>
+                                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                                  <DESTINATION-TYPE>ECUC-MODULE-CONFIGURATION-VALUES</DESTINATION-TYPE>
+                                </ECUC-FOREIGN-REFERENCE-DEF>
+                              </REFERENCES>
+                            </ECUC-PARAM-CONF-CONTAINER-DEF>
+                          </SUB-CONTAINERS>
+                        </ECUC-PARAM-CONF-CONTAINER-DEF>
+                        <!-- [ECUC_EcuM_00114] -->
+                        <ECUC-PARAM-CONF-CONTAINER-DEF>
+                          <SHORT-NAME>EcuMDriverInitListZero</SHORT-NAME>
+                          <DESC>
+                            <L-2 L="EN">Init block 0: the first modules initialized, in INDEX order; they may not use the post-build configuration.</L-2>
+                          </DESC>
+                          <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                          <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                          <SUB-CONTAINERS>
+                            <!-- [ECUC_EcuM_00110] -->
+                            <ECUC-PARAM-CONF-CONTAINER-DEF>
+                              <SHORT-NAME>EcuMDriverInitItem</SHORT-NAME>
+                              <DESC>
+                                <L-2 L="EN">One module to initialize; its INDEX is its place in the list.</L-2>
+                              </DESC>
+                              <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                              <UPPER-MULTIPLICITY-INFINITE>true</UPPER-MULTIPLICITY-INFINITE>
+                              <REQUIRES-INDEX>true</REQUIRES-INDEX>
+                              <PARAMETERS>
+                                <!-- [ECUC_EcuM_00224] -->
+                                <ECUC-ENUMERATION-PARAM-DEF>
+                                  <SHORT-NAME>EcuMModuleParameter</SHORT-NAME>
+                                  <DESC>
+                                    <L-2 L="EN">What the init function is given: NULL_PTR, a pointer to the post-build configuration, or nothing (VOID).</L-2>
+                                  </DESC>
+                                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                                  <LITERALS>
+                                    <ECUC-ENUMERATION-LITERAL-DEF>
+                                      <SHORT-NAME>NULL_PTR</SHORT-NAME>
+                                    </ECUC-ENUMERATION-LITERAL-DEF>
+                                    <ECUC-ENUMERATION-LITERAL-DEF>
+                                      <SHORT-NAME>POSTBUILD_PTR</SHORT-NAME>
+                                    </ECUC-ENUMERATION-LITERAL-DEF>
+                                    <ECUC-ENUMERATION-LITERAL-DEF>
+                                      <SHORT-NAME>VOID</SHORT-NAME>
+                                    </ECUC-ENUMERATION-LITERAL-DEF>
+                                  </LITERALS>
+                                </ECUC-ENUMERATION-PARAM-DEF>
+                                <!-- [ECUC_EcuM_00124] -->
+                                <ECUC-STRING-PARAM-DEF>
+                                  <SHORT-NAME>EcuMModuleService</SHORT-NAME>
+                                  <DESC>
+                                    <L-2 L="EN">The service that initializes the module, e.g. Init or PreInit; Init when not given.</L-2>
+                                  </DESC>
+                                  <LOWER-MULTIPLICITY>0</LOWER-MULTIPLICITY>
+                                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                                </ECUC-STRING-PARAM-DEF>
+                              </PARAMETERS>
+                              <REFERENCES>
+                                <!-- [ECUC_EcuM_00223] -->
+                                <ECUC-FOREIGN-REFERENCE-DEF>
+                                  <SHORT-NAME>EcuMModuleRef</SHORT-NAME>
+                                  <DESC>
+                                    <L-2 L="EN">The configuration of the module to initialize.</L-2>
+                                  </DESC>
+                                  <LOWER-MULTIPLICITY>1</LOWER-MULTIPLICITY>
+                                  <UPPER-MULTIPLICITY>1</UPPER-MULTIPLICITY>
+                                  <DESTINATION-TYPE>ECUC-MODULE-CONFIGURATION-VALUES</DESTINATION-TYPE>
+                                </ECUC-FOREIGN-REFERENCE-DEF>
+                              </REFERENCES>
+                            </ECUC-PARAM-CONF-CONTAINER-DEF>
+                          </SUB-CONTAINERS>
+                        </ECUC-PARAM-CONF-CONTAINER-DEF>
+                      </SUB-CONTAINERS>
+                    </ECUC-PARAM-CONF-CONTAINER-DEF>
+                  </SUB-CONTAINERS>
+                </ECUC-PARAM-CONF-CONTAINER-DEF>
+              </CONTAINERS>
+            </ECUC-MODULE-DEF>
+          </ELEMENTS>
+        </AR-PACKAGE>
+      </AR-PACKAGES>
+    </AR-PACKAGE>
+  </AR-PACKAGES>
+</AUTOSAR>

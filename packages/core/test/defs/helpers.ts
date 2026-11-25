@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           11-11-2026
- * Last Update:     01:23 PM, Friday, November 20, 2026
+ * Last Update:     09:45 PM, Wednesday, November 25, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -40,7 +40,7 @@ export interface Definition
 
 /******************* Constants *******************/
 
-export const MODULES = ['EcuC', 'Can', 'CanIf', 'PduR', 'Com', 'Os', 'Rte', 'Det'];
+export const MODULES = ['EcuC', 'Can', 'CanIf', 'PduR', 'Com', 'Os', 'Rte', 'Det', 'EcuM'];
 
 /*the definition element tags we write; literals aren't definitions of their own in the SWS tables*/
 export const DEFINITION_TAGS: ReadonlySet<string> = new Set([

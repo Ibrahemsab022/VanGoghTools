@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     09:42 PM, Wednesday, November 25, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -35,11 +35,11 @@ const HOLDER_TAGS: ReadonlySet<string> = new Set(['ECUC-MODULE-CONFIGURATION-VAL
 /**
  * 	Description:                This Function is used to add a module configuration or a container value
  * 	Parameters:                 - builder: lookups and insertion for the target file
- * 								- action: the new value's path and the short name (or path) of its definition
+ * 								- action: the new value's path, the short name (or path) of its definition and its index, if any
  * 	Returns:                    - Applied: the new value
  * 	Preconditions:              - None
  * 	Side effects:               Writes the value, with every mandatory parameter that has a default
- * 	Post Conditions:            Values sorted by definition name, then short name [TPS_ECUC_06066, TPS_ECUC_06067]
+ * 	Post Conditions:            Values sorted by definition name, then index (if any), then short name [TPS_ECUC_06066, TPS_ECUC_06067]
  * 	Synch/Asynch:               Synch.
  * 	Throws:                     Error when the parent or the definition doesn't fit
  */
@@ -85,14 +85,18 @@ export function configAdd(builder: Builder, action: Extract<AuthorAction, { kind
 
 	const defaults = defaultsOf(definition);
 
+	/*[TPS_ECUC_06072] the index goes between SHORT-NAME and DEFINITION-REF (EcucIndexableValue in the R22-11 schema)*/
+	const index = (action.index === undefined) ? [] : [{ name: 'INDEX', text: String(action.index) }];
+
 	builder.insertInto(holder.element, wrapper, {
 		name: 'ECUC-CONTAINER-VALUE',
 		children: [
 			{ name: 'SHORT-NAME', text: name },
+			...index,
 			definitionRef(definition),
 			...((defaults.length === 0) ? [] : [{ name: 'PARAMETER-VALUES', children: defaults.map((item) => item.spec) }]),
 		],
-	}, sortedBefore(holder.element, wrapper, [lastName(definition.path), name]));
+	}, sortedBefore(holder.element, wrapper, [lastName(definition.path), name], action.index));
 
 	for (const item of defaults)
 	{
@@ -292,14 +296,16 @@ function valuesOf(holder: XmlElement, wrappers: readonly string[], matches: (def
  * 	Parameters:                 - holder: the module or container value
  * 								- wrapper: CONTAINERS, SUB-CONTAINERS, PARAMETER-VALUES or REFERENCE-VALUES
  * 								- key: the definition's short name, then the short name or value
+ * 								- index: the new container's INDEX, undefined when it has none
  * 	Returns:                    - XmlElement: the first value that sorts after key, undefined = goes last
  * 	Preconditions:              - None
  * 	Side effects:               No side effects
  * 	Post Conditions:            [TPS_ECUC_06066] by definition short name, then [TPS_ECUC_06067] containers by short
- * 								name, [TPS_ECUC_06068, TPS_ECUC_06069] references and parameters by value (no index yet)
+ * 								name, [TPS_ECUC_06068, TPS_ECUC_06069] references and parameters by value; containers with
+ * 								an index by index first [TPS_ECUC_06067]
  * 	Synch/Asynch:               Synch.
  */
-function sortedBefore(holder: XmlElement, wrapper: string, key: readonly [string, string]): XmlElement | undefined
+function sortedBefore(holder: XmlElement, wrapper: string, key: readonly [string, string], index?: number): XmlElement | undefined
 {
 	const element = findChild(holder, wrapper);
 
@@ -308,9 +314,17 @@ function sortedBefore(holder: XmlElement, wrapper: string, key: readonly [string
 		const name = lastName(childText(child, 'DEFINITION-REF') ?? '');
 		const second = childText(child, 'SHORT-NAME') ?? childText(child, 'VALUE') ?? childText(child, 'VALUE-REF') ?? '';
 		const byName = compareText(name, key[0]);
+		const byIndex = compareIndex(parseInteger(childText(child, 'INDEX')), index);
 
-		return (byName > 0) || ((byName === 0) && (compareValues(second, key[1]) > 0));
+		return (byName > 0) || ((byName === 0) && ((byIndex > 0) || ((byIndex === 0) && (compareValues(second, key[1]) > 0))));
 	});
+}
+
+
+/*[TPS_ECUC_06067] by index first, the values without one after those with one*/
+function compareIndex(a: number | undefined, b: number | undefined): number
+{
+	return (a === undefined) ? ((b === undefined) ? 0 : 1) : (b === undefined) ? -1 : (a - b);
 }
 
 

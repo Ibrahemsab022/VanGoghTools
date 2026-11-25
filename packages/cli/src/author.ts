@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     01:23 PM, Friday, November 20, 2026
+ * Last Update:     09:42 PM, Wednesday, November 25, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -329,13 +329,23 @@ const COMMANDS: Readonly<Record<string, Command>> = {
 	},
 
 	'config add': {
-		usage: 'vgt config add <file.arxml> </Path/To/New> --def <Definition>',
+		usage: 'vgt config add <file.arxml> </Path/To/New> --def <Definition> [--index <n>]',
 		positional: 2,
-		flags: { '--def': true },
+		flags: { '--def': true, '--index': true },
 		build: ([, path = ''], flags) =>
 		{
 			const definition = single(flags, '--def');
-			return (definition === undefined) ? undefined : { kind: 'configAdd', path, definition };
+			const indexes = flags.get('--index') ?? [];
+
+			/*[TPS_ECUC_06072] the position of a value whose definition requires an index, a whole number from 0*/
+			const index = (indexes.length === 1) ? parseInteger(indexes[0]) : undefined;
+
+			if ((definition === undefined) || (indexes.length > 1) || ((indexes.length === 1) && ((index === undefined) || (index < 0))))
+			{
+				return undefined;
+			}
+
+			return (index === undefined) ? { kind: 'configAdd', path, definition } : { kind: 'configAdd', path, definition, index };
 		},
 	},
 

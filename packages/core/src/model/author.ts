@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     10:31 PM, Tuesday, November 17, 2026
+ * Last Update:     09:42 PM, Wednesday, November 25, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -70,7 +70,7 @@ export type AuthorAction =
 	| { kind: 'frame'; path: string; canPath: string; id: number; pduPath: string; senderPath: string; receiverPaths: readonly string[] }
 	| { kind: 'mapSwc'; systemPath: string; component: string; ecuPath: string }
 	| ({ kind: 'mapData'; systemPath: string; component: string; signalPath: string } & PortData)
-	| { kind: 'configAdd'; path: string; definition: string }
+	| { kind: 'configAdd'; path: string; definition: string; index?: number }
 	| { kind: 'configSet'; containerPath: string; name: string; value: string; append: boolean }
 	| { kind: 'configRemove'; path: string; value?: string }
 	| { kind: 'configDerive'; ecuPath: string };

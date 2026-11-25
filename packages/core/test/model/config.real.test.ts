@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     01:23 PM, Friday, November 20, 2026
+ * Last Update:     09:45 PM, Wednesday, November 25, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -151,6 +151,38 @@ describe.skipIf(xsdPath === undefined)('config add / set / remove - real R22-11 
 	});
 
 
+	it('writes INDEX between SHORT-NAME and DEFINITION-REF and sorts by it before the short name [TPS_ECUC_06067, TPS_ECUC_06072]', () =>
+	{
+		const list = '/Bsw/EcuM/EcuMConfiguration/EcuMCommonConfiguration/EcuMDriverInitListOne';
+		const result = run('EcuM.arxml',
+			{ kind: 'configAdd', path: '/Bsw/EcuM', definition: 'EcuM' },
+			{ kind: 'configAdd', path: '/Bsw/EcuM/EcuMConfiguration', definition: 'EcuMConfiguration' },
+			{ kind: 'configAdd', path: '/Bsw/EcuM/EcuMConfiguration/EcuMCommonConfiguration', definition: 'EcuMCommonConfiguration' },
+			{ kind: 'configAdd', path: list, definition: 'EcuMDriverInitListOne' },
+			{ kind: 'configAdd', path: `${list}/A_Com`, definition: 'EcuMDriverInitItem', index: 2 },
+			{ kind: 'configAdd', path: `${list}/Z_Can`, definition: 'EcuMDriverInitItem', index: 0 },
+			{ kind: 'configAdd', path: `${list}/M_CanIf`, definition: 'EcuMDriverInitItem', index: 1 });
+		const names = [...result.text.matchAll(/<SHORT-NAME>(\w+_\w+)<\/SHORT-NAME>\n\s*<INDEX>(\d+)<\/INDEX>\n\s*<DEFINITION-REF /g)].map((match) => `${match[2] ?? ''}:${match[1] ?? ''}`);
+
+		expect(names).toEqual(['0:Z_Can', '1:M_CanIf', '2:A_Com']);
+	});
+
+
+	it('refuses a container without INDEX when its definition requires one [TPS_ECUC_06072]', () =>
+	{
+		const list = '/Bsw/EcuM/EcuMConfiguration/EcuMCommonConfiguration/EcuMDriverInitListZero';
+		const before = run('EcuM.arxml',
+			{ kind: 'configAdd', path: '/Bsw/EcuM', definition: 'EcuM' },
+			{ kind: 'configAdd', path: '/Bsw/EcuM/EcuMConfiguration', definition: 'EcuMConfiguration' },
+			{ kind: 'configAdd', path: '/Bsw/EcuM/EcuMConfiguration/EcuMCommonConfiguration', definition: 'EcuMCommonConfiguration' },
+			{ kind: 'configAdd', path: list, definition: 'EcuMDriverInitListZero' });
+		const result = author({ files: [...EXAMPLE, { name: 'EcuM.arxml', text: before.text }], target: 'EcuM.arxml', schema, subtypes }, { kind: 'configAdd', path: `${list}/Det`, definition: 'EcuMDriverInitItem' });
+
+		expect(result.issues.map((issue) => issue.message)).toEqual([expect.stringContaining('has no INDEX, but its definition requires one (requiresIndex)') as unknown as string]);
+		expect(result.issues[0]?.message).toContain('--index <n>" [TPS_ECUC_06072]');
+	});
+
+
 	it('puts a removed parameter back where it was, sorted by definition name [TPS_ECUC_06066]', () =>
 	{
 		const signal = '/SensorEcu_Bsw/Com/ComConfig/VehicleSpeed';
@@ -239,7 +271,7 @@ describe.skipIf(xsdPath === undefined)('config add / set / remove - real R22-11 
 		expect(() => attempt({ kind: 'configSet', containerPath: '/SensorEcu_Bsw/Com/ComGeneral', name: 'Nope', value: '1', append: false }))
 			.toThrow('allowed here: ComEnableSignalGroupArrayApi, ComSupportedIPduGroups, ComVersionInfoApi [TPS_ECUC_03038, TPS_ECUC_03039].');
 		expect(() => attempt({ kind: 'configAdd', path: '/SensorEcu_Bsw/Dem', definition: 'Dem' }))
-			.toThrow('VanGoghTools ships: Can, CanIf, Com, Det, EcuC, Os, PduR, Rte [constr_3591].');
+			.toThrow('VanGoghTools ships: Can, CanIf, Com, Det, EcuC, EcuM, Os, PduR, Rte [constr_3591].');
 	});
 
 
