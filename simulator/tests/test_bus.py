@@ -4,7 +4,7 @@
 #  @author:         Ibrahim Saber
 #  @version:        1.0
 #  @date:           26-11-2026
-#  Last Update:     06:35 AM, Thursday, November 26, 2026
+#  Last Update:     07:16 AM, Thursday, November 26, 2026
 # ***************************************************************************************************
 # SPDX-License-Identifier: Apache-2.0
 
@@ -31,7 +31,7 @@ def test_the_example_speed_is_little_endian_lsb_first():
 
     assert description.ecus == ["DashboardEcu", "SensorEcu"]
     assert [item.name for item in description.sent_by("SensorEcu")] == ["SpeedFrame"]
-    assert description.sent_by("DashboardEcu") == []
+    assert [item.name for item in description.sent_by("DashboardEcu")] == ["WarningFrame"]
     assert message.encode({"VehicleSpeed": 0x1234}) == b"\x34\x12"
     assert message.decode(b"\x34\x12") == {"VehicleSpeed": 0x1234}
 

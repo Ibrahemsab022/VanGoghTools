@@ -21,6 +21,7 @@
 
 /*[SWS_Rte_02648, SWS_Rte_07109] one typedef per TYPE_REFERENCE data type, after the type it redefines.
   Data types named like a platform type (uint8, uint16, ...) already come from Platform_Types.h*/
+typedef uint8 OverSpeed_T;
 typedef uint16 VehicleSpeed_T;
 
 

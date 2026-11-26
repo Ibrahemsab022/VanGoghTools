@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     05:19 PM, Tuesday, November 10, 2026
+ * Last Update:     07:14 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -290,7 +290,7 @@ describe.skipIf(xsdPath === undefined)('author - real R22-11 schema, on the vehi
 	{
 		const runnable = (port: string, data: string): AuthorAction => ({ kind: 'runnable', swcPath: '/Swcs/Dashboard', name: 'R', accesses: [{ role: 'reads', port, data }] });
 
-		expect(() => run('Dashboard.arxml', runnable('Nope', 'Speed'))).toThrow('"/Swcs/Dashboard" has no port "Nope"; its ports: SpeedIn.');
+		expect(() => run('Dashboard.arxml', runnable('Nope', 'Speed'))).toThrow('"/Swcs/Dashboard" has no port "Nope"; its ports: SpeedIn, WarningOut.');
 		expect(() => run('Dashboard.arxml', runnable('SpeedIn', 'Nope'))).toThrow('"/Interfaces/VehicleSpeed_If" (the interface of port "SpeedIn") has no data element "Nope"; it has: Speed.');
 		expect(() => run('Dashboard.arxml', { kind: 'event', swcPath: '/Swcs/Dashboard', name: 'E', trigger: { kind: 'init' }, starts: 'Nope' }))
 			.toThrow('"/Swcs/Dashboard/Dashboard_Behavior" has no runnable "Nope"; its runnables: Dashboard_Init, Dashboard_OnSpeed.');
@@ -479,10 +479,11 @@ describe.skipIf(xsdPath === undefined)('author - real R22-11 schema, on the vehi
 		const composition = read('Composition.arxml');
 		const example = read('Network.arxml').text;
 
-		/*the example's network without its mappings, the three steps below have to give it back byte for byte*/
+		/*the example's network without its mappings, the four steps below have to give it back byte for byte*/
 		const unmapped = example.replace(/\n\s*<MAPPINGS>[\s\S]*<\/MAPPINGS>/, '');
 		const steps: AuthorAction[] = [
 			{ kind: 'mapData', systemPath: '/System/VehicleSpeedSystem', component: 'Sensor', port: 'SpeedOut', data: 'Speed', signalPath: '/Signals/VehicleSpeed_System' },
+			{ kind: 'mapData', systemPath: '/System/VehicleSpeedSystem', component: 'Dashboard', port: 'WarningOut', data: 'OverSpeed', signalPath: '/Signals/OverSpeed_System' },
 			{ kind: 'mapSwc', systemPath: '/System/VehicleSpeedSystem', component: 'Sensor', ecuPath: '/Ecus/SensorEcu' },
 			{ kind: 'mapSwc', systemPath: '/System/VehicleSpeedSystem', component: 'Dashboard', ecuPath: '/Ecus/DashboardEcu' },
 		];
@@ -502,14 +503,15 @@ describe.skipIf(xsdPath === undefined)('author - real R22-11 schema, on the vehi
 		expect(text).toBe(example);
 		expect(results.map((result) => result.added)).toEqual([
 			{ tag: 'SENDER-RECEIVER-TO-SIGNAL-MAPPING', path: '/System/VehicleSpeedSystem/VehicleSpeedSystem_Mapping' },
+			{ tag: 'SENDER-RECEIVER-TO-SIGNAL-MAPPING', path: '/System/VehicleSpeedSystem/VehicleSpeedSystem_Mapping' },
 			{ tag: 'SWC-TO-ECU-MAPPING', path: '/System/VehicleSpeedSystem/VehicleSpeedSystem_Mapping/Sensor_To_SensorEcu' },
 			{ tag: 'SWC-TO-ECU-MAPPING', path: '/System/VehicleSpeedSystem/VehicleSpeedSystem_Mapping/Dashboard_To_DashboardEcu' },
 		]);
 
 		/*the SWCs first: the second one puts the speed between two ECUs with no signal, so the edit is refused*/
 		const files = (network: string): { name: string; text: string }[] => [composition, { name: 'Network.arxml', text: network }];
-		const sensorOnly = run('Network.arxml', steps[1] as AuthorAction, files(unmapped));
-		const both = run('Network.arxml', steps[2] as AuthorAction, files(sensorOnly.text));
+		const sensorOnly = run('Network.arxml', steps[2] as AuthorAction, files(unmapped));
+		const both = run('Network.arxml', steps[3] as AuthorAction, files(sensorOnly.text));
 
 		expect(sensorOnly.issues).toEqual([]);
 		expect(both.issues.map((issue) => issue.message)).toEqual([expect.stringContaining('"Speed" travels over the network')]);

@@ -15,4 +15,7 @@ Frames this ECU sends [TPS_SystemTemplate 14.4.1]
         from Sensor/SpeedOut/Speed
 
 Frames this ECU receives [TPS_SystemTemplate 14.4.1]
-  none
+  WarningFrame: CAN id 0x200 (standard), 1 bytes, on /Network/VehicleCan/VehicleCan_Channel (500000 bit/s)
+    PDU WarningPdu: 1 bytes, at bit 0 of the frame
+      OverSpeed: start bit 0, 8 bits, little endian, system signal /Signals/OverSpeed_System
+        no component on this ECU reads it

@@ -18,20 +18,24 @@
 /******************* Sources *******************/
 
 /*[ECUC_PduR_00311] index = PduRSourcePduHandleId: the module the I-PDU comes from, the one it goes to and that module's id (CanIfTxPduId or ComIPduHandleId)*/
-static const PduR_Source_t PduR_astSources[1] =
+static const PduR_Source_t PduR_astSources[2] =
 {
 	/*0: SpeedPdu_FromCom, from Com SpeedPdu to CanIf Tx L-PDU SpeedPdu*/
-	{ PDUR_MODULE_COM, PDUR_MODULE_CANIF, 0u }
+	{ PDUR_MODULE_COM, PDUR_MODULE_CANIF, 0u },
+	/*1: WarningPdu_FromCanIf, from CanIf WarningPdu to Com I-PDU WarningPdu*/
+	{ PDUR_MODULE_CANIF, PDUR_MODULE_COM, 1u }
 };
 
 
 /******************* Destinations *******************/
 
 /*[ECUC_PduR_00322] index = PduRDestPduHandleId: whether its confirmation goes up [ECUC_PduR_00339], and the ComIPduHandleId it goes to*/
-static const PduR_Destination_t PduR_astDestinations[1] =
+static const PduR_Destination_t PduR_astDestinations[2] =
 {
 	/*0: SpeedPdu_ToCanIf*/
-	{ TRUE, 0u }
+	{ TRUE, 0u },
+	/*1: WarningPdu_ToCom*/
+	{ FALSE, 0u }
 };
 
 
@@ -41,8 +45,8 @@ static const PduR_Destination_t PduR_astDestinations[1] =
 const PduR_PBConfigType PduR_Config =
 {
 	0u, /* PduRConfigurationId [ECUC_PduR_00327] */
-	1u, /* sources */
+	2u, /* sources */
 	PduR_astSources,
-	1u, /* destinations */
+	2u, /* destinations */
 	PduR_astDestinations
 };

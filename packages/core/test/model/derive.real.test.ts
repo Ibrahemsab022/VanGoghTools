@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     05:28 AM, Thursday, November 26, 2026
+ * Last Update:     07:15 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -171,7 +171,9 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 		expect(at('PduR/PduRRoutingPaths/SpeedPdu_ToCom', 'PduRTransmissionConfirmation')).toEqual(['false']);
 		expect(at('Com/ComConfig/SpeedPdu', 'ComIPduDirection')).toEqual(['RECEIVE']);
 		expect(at('Com/ComConfig/SpeedPdu', 'ComIPduMainFunctionRef')).toEqual(['/DashboardEcu_Bsw/Com/ComConfig/MainRx']);
-		expect(result.text).not.toContain('MainTx');
+		/*the dashboard's only sent I-PDU is the warning*/
+		expect(at('Com/ComConfig/WarningPdu', 'ComIPduMainFunctionRef')).toEqual(['/DashboardEcu_Bsw/Com/ComConfig/MainTx']);
+		expect(result.text.split('/DashboardEcu_Bsw/Com/ComConfig/MainTx<')).toHaveLength(2);
 	});
 
 
@@ -199,9 +201,10 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 		expect(at('Os/Alarm_Bsw/OsAlarmAction/OsAlarmActivateTask', 'OsAlarmActivateTaskRef')).toEqual([`${os}/Task_Bsw`]);
 		expect(at('Os/Alarm_Bsw/OsAlarmAutostart', 'OsAlarmCycleTime')).toEqual(['10']);
 
-		/*[ECUC_Com_00165] the handle the RTE passes to Com_SendSignal [SWS_Rte_03007]; no COM callbacks on a sender*/
+		/*[ECUC_Com_00165] the handle the RTE passes to Com_SendSignal [SWS_Rte_03007]; a COM callback only for the received warning*/
 		expect(at('Com/ComConfig/VehicleSpeed', 'ComHandleId')).toEqual(['0']);
-		expect(result.text).not.toContain('RteComUser');
+		expect(at('Rte/ComUser/ComUserModuleCnf/OverSpeed', 'ComUserCbkHandleId')).toEqual(['0']);
+		expect(result.text.split('/RteComUser/ComUserModuleCnf/ComUserSignal<')).toHaveLength(2);
 		expect(at('Os/SystemTimer', 'OsSecondsPerTick')).toEqual(['0.001']);
 
 		/*[ECUC_Os_00005, ECUC_Os_00008, ECUC_Os_00010, ECUC_Os_00012] 10 ticks of 1 ms, then every 10 ticks*/

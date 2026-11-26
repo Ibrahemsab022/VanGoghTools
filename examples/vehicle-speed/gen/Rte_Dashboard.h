@@ -46,6 +46,22 @@ extern Std_ReturnType Rte_Read_Dashboard_SpeedIn_Speed(VehicleSpeed_T *Copy_pDat
 /*[SWS_Rte_01274, SWS_Rte_03707] the name your code calls, mapped straight to it (single instance)*/
 #define Rte_Read_SpeedIn_Speed Rte_Read_Dashboard_SpeedIn_Speed
 
+/**************************************************************************************************************
+ * 	Description:                This Function is used to send OverSpeed through port WarningOut (explicit sender/receiver)
+ * 	Parameters:                 - OverSpeed_T Copy_Data: the value to send, passed by value [SWS_Rte_01017]
+ * 	Returns:                    - Std_ReturnType: RTE_E_OK, or one of the RTE errors in Rte.h
+ * 	Preconditions:              - None
+ * 	Side effects:               The receivers get the new value
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch., non-blocking [SWS_Rte_06016]
+ * 	Reentrant/NonReentrant:     Not specified by SWS_Rte for this API
+ *************************************************************************************************************/
+/*[SWS_Rte_01071, SWS_Rte_03837] the function the RTE generation phase provides*/
+extern Std_ReturnType Rte_Write_Dashboard_WarningOut_OverSpeed(OverSpeed_T Copy_Data);
+
+/*[SWS_Rte_01274, SWS_Rte_03707] the name your code calls, mapped straight to it (single instance)*/
+#define Rte_Write_WarningOut_OverSpeed Rte_Write_Dashboard_WarningOut_OverSpeed
+
 
 /******************* Runnables *******************/
 
@@ -73,7 +89,7 @@ void Dashboard_Init(void);
  * 	Parameters:                 - void
  * 	Returns:                    - void
  * 	Preconditions:              - None
- * 	Side effects:               Through Rte_Read_SpeedIn_Speed
+ * 	Side effects:               Through Rte_Write_WarningOut_OverSpeed, Rte_Read_SpeedIn_Speed
  * 	Post Conditions:            None
  * 	Synch/Asynch:               Synch.
  * 	Reentrant/NonReentrant:     Non (CAN-BE-INVOKED-CONCURRENTLY is false, the RTE never runs it twice at once [TPS_SWCT_01305])

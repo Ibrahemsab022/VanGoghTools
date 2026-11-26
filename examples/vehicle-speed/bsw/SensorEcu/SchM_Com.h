@@ -14,6 +14,9 @@
 /******************* Function Prototypes *******************/
 
 /*one main function per ComMainFunctionRx/ComMainFunctionTx container, named after it; the OS calls them (X4)*/
+/*[SWS_Com_00398]*/
+void Com_MainFunctionRx_MainRx(void);
+
 /*[SWS_Com_00399]*/
 void Com_MainFunctionTx_MainTx(void);
 

@@ -20,13 +20,18 @@
 static const CanIf_TxPdu_t CanIf_astTxPdus[1] =
 {
 	/*0: SpeedPdu, PduR destination SpeedPdu_ToCanIf*/
-	{ 0x100u, FALSE, 0u, 0u, 2u, TRUE, 0u }
+	{ 0x100u, FALSE, 1u, 0u, 2u, TRUE, 0u }
 };
 
 
 /******************* Rx L-PDUs *******************/
 
-/*none in this configuration*/
+/*[ECUC_CanIf_00249] index = CanIfRxPduId: CAN id, extended, HRH (CanObjectId), controller, length, length check [ECUC_CanIf_00846], PduRSourcePduHandleId [ECUC_PduR_00311]*/
+static const CanIf_RxPdu_t CanIf_astRxPdus[1] =
+{
+	/*0: WarningPdu, PduR source WarningPdu_FromCanIf*/
+	{ 0x200u, FALSE, 0u, 0u, 1u, TRUE, 1u }
+};
 
 
 /******************* Config set *******************/
@@ -37,6 +42,6 @@ const CanIf_ConfigType CanIf_Config =
 	1u, /* CanIfCtrlCfgs [ECUC_CanIf_00546] */
 	1u, /* Tx L-PDUs */
 	CanIf_astTxPdus,
-	0u, /* Rx L-PDUs */
-	NULL_PTR
+	1u, /* Rx L-PDUs */
+	CanIf_astRxPdus
 };

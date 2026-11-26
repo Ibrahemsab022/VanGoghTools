@@ -50,6 +50,7 @@ void Dashboard_OnSpeed(void);
 
 /*[SWS_Rte_03837] the APIs this file implements, declared like in the application headers*/
 Std_ReturnType Rte_Read_Dashboard_SpeedIn_Speed(VehicleSpeed_T *Copy_pData);
+Std_ReturnType Rte_Write_Dashboard_WarningOut_OverSpeed(OverSpeed_T Copy_Data);
 
 
 /******************* Globals *******************/
@@ -96,6 +97,44 @@ Std_ReturnType Rte_Read_Dashboard_SpeedIn_Speed(VehicleSpeed_T *Copy_pData)
 	else
 	{
 		/*[SWS_Rte_01093] RTE_E_OK, the value is in *Copy_pData*/
+	}
+
+	return Local_u8ErrorState;
+}
+
+
+/**************************************************************************************************************
+ * 	Description:                This Function is used to send OverSpeed of port WarningOut to COM
+ * 	Parameters:                 - OverSpeed_T Copy_Data: the value to send
+ * 	Returns:                    - Std_ReturnType: RTE_E_OK, RTE_E_COM_BUSY, RTE_E_COM_STOPPED
+ * 	Preconditions:              - Rte_Start was called
+ * 	Side effects:               Updates the COM signal (ComConf_ComSignal_OverSpeed)
+ * 	Post Conditions:            COM sends the I-PDU as configured
+ * 	Synch/Asynch:               Synch.
+ * 	Reentrant/NonReentrant:     Not specified by SWS_Rte for this API
+ *************************************************************************************************************/
+Std_ReturnType Rte_Write_Dashboard_WarningOut_OverSpeed(OverSpeed_T Copy_Data)
+{
+	Std_ReturnType Local_u8ErrorState = RTE_E_OK;
+	uint8 Local_u8ComState = Com_SendSignal(ComConf_ComSignal_OverSpeed, &Copy_Data);
+
+	/*COM is busy with a large I-PDU right now*/
+	if (Local_u8ComState == COM_BUSY)
+	{
+		/*[SWS_Rte_01390]*/
+		Local_u8ErrorState = RTE_E_COM_BUSY;
+	}
+
+	/*COM_SERVICE_NOT_AVAILABLE: the I-PDU group is stopped*/
+	else if (Local_u8ComState != E_OK)
+	{
+		/*[SWS_Rte_07822]*/
+		Local_u8ErrorState = RTE_E_COM_STOPPED;
+	}
+
+	else
+	{
+		/*[SWS_Rte_07820] RTE_E_OK, the value is in COM*/
 	}
 
 	return Local_u8ErrorState;
@@ -252,7 +291,7 @@ TASK(Task_Init)
  * 	Parameters:                 - void
  * 	Returns:                    - void
  * 	Preconditions:              - The OS activated the task
- * 	Side effects:               Runs Can_MainFunction_Read, Com_MainFunctionRx_MainRx, Can_MainFunction_Write, Can_MainFunction_Mode
+ * 	Side effects:               Runs Can_MainFunction_Read, Com_MainFunctionRx_MainRx, Com_MainFunctionTx_MainTx, Can_MainFunction_Write, Can_MainFunction_Mode
  * 	Post Conditions:            The task terminates
  * 	Synch/Asynch:               Synch.
  * 	Reentrant/NonReentrant:     Non
@@ -262,6 +301,7 @@ TASK(Task_Bsw)
 	/*receive first, so a frame reaches COM in this cycle, then send, then the controller modes*/
 	Can_MainFunction_Read();
 	Com_MainFunctionRx_MainRx();
+	Com_MainFunctionTx_MainTx();
 	Can_MainFunction_Write();
 	Can_MainFunction_Mode();
 

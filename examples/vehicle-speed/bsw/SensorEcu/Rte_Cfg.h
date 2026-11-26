@@ -24,7 +24,8 @@
 
 /******************* Symbolic names *******************/
 
-/*none in this configuration*/
+/*[TPS_ECUC_02108, SWS_BSW_00200] <Mip>Conf_<container definition>_<container>, for the modules using these handles*/
+#define RteConf_ComUserSignal_OverSpeed 0u /* [ECUC_Com_10033] ComUserCbkHandleId */
 
 
 #endif /* RTE_CFG_H */

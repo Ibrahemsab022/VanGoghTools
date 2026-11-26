@@ -149,6 +149,39 @@ Std_ReturnType Rte_Stop(void)
 }
 
 
+/**************************************************************************************************************
+ * 	Description:                This Function is used by COM to tell the RTE that a signal arrived: OverSpeed
+ * 	Parameters:                 - CbkHandleIdType Copy_ComUserCbkHandleId: the ComUserCbkHandleId of the signal (RteConf_ComUserSignal_<name>)
+ * 	Returns:                    - void
+ * 	Preconditions:              - None
+ * 	Side effects:               Starts the data-received runnables of that signal
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ * 	Reentrant/NonReentrant:     Non
+ *************************************************************************************************************/
+void Rte_COMCbk(CbkHandleIdType Copy_ComUserCbkHandleId)
+{
+	/*[SWS_Rte_02538] before Rte_Start and after Rte_Stop no runnable is started*/
+	if (Rte_bStarted == TRUE)
+	{
+		switch (Copy_ComUserCbkHandleId)
+		{
+			case RteConf_ComUserSignal_OverSpeed:
+			{
+				/*OverSpeed arrived [SWS_Rte_01292]*/
+				break;
+			}
+
+			default:
+			{
+				/*not a handle of this RTE: ignored, reporting it [SWS_Rte_06633] comes with Det (X1)*/
+				break;
+			}
+		}
+	}
+}
+
+
 /*[SWS_Rte_04557] the task body in the OS code section, CODE since the tasks name no SwAddrMethod yet*/
 #define OS_START_SEC_CODE
 #include "Os_MemMap.h"
@@ -215,7 +248,7 @@ TASK(Task_Init)
  * 	Parameters:                 - void
  * 	Returns:                    - void
  * 	Preconditions:              - The OS activated the task
- * 	Side effects:               Runs Can_MainFunction_Read, Com_MainFunctionTx_MainTx, Can_MainFunction_Write, Can_MainFunction_Mode
+ * 	Side effects:               Runs Can_MainFunction_Read, Com_MainFunctionRx_MainRx, Com_MainFunctionTx_MainTx, Can_MainFunction_Write, Can_MainFunction_Mode
  * 	Post Conditions:            The task terminates
  * 	Synch/Asynch:               Synch.
  * 	Reentrant/NonReentrant:     Non
@@ -224,6 +257,7 @@ TASK(Task_Bsw)
 {
 	/*receive first, so a frame reaches COM in this cycle, then send, then the controller modes*/
 	Can_MainFunction_Read();
+	Com_MainFunctionRx_MainRx();
 	Com_MainFunctionTx_MainTx();
 	Can_MainFunction_Write();
 	Can_MainFunction_Mode();

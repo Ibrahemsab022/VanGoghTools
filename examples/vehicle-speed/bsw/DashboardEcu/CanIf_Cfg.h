@@ -47,6 +47,7 @@
 /*[TPS_ECUC_02108, SWS_BSW_00200] <Mip>Conf_<container definition>_<container>, for the modules using these handles*/
 #define CanIfConf_CanIfCtrlCfg_VehicleCan_Channel 0u /* [ECUC_CanIf_00647] CanIfCtrlId */
 #define CanIfConf_CanIfRxPduCfg_SpeedPdu 0u /* [ECUC_CanIf_00597] CanIfRxPduId */
+#define CanIfConf_CanIfTxPduCfg_WarningPdu 0u /* [ECUC_CanIf_00591] CanIfTxPduId */
 
 
 #endif /* CANIF_CFG_H */

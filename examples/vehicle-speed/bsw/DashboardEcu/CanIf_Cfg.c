@@ -16,7 +16,12 @@
 
 /******************* Tx L-PDUs *******************/
 
-/*none in this configuration*/
+/*[ECUC_CanIf_00248] index = CanIfTxPduId: CAN id, extended, HTH (CanObjectId), controller, length, truncation [ECUC_CanIf_00845], PduRDestPduHandleId [ECUC_PduR_00322]*/
+static const CanIf_TxPdu_t CanIf_astTxPdus[1] =
+{
+	/*0: WarningPdu, PduR destination WarningPdu_ToCanIf*/
+	{ 0x200u, FALSE, 1u, 0u, 1u, TRUE, 1u }
+};
 
 
 /******************* Rx L-PDUs *******************/
@@ -35,8 +40,8 @@ static const CanIf_RxPdu_t CanIf_astRxPdus[1] =
 const CanIf_ConfigType CanIf_Config =
 {
 	1u, /* CanIfCtrlCfgs [ECUC_CanIf_00546] */
-	0u, /* Tx L-PDUs */
-	NULL_PTR,
+	1u, /* Tx L-PDUs */
+	CanIf_astTxPdus,
 	1u, /* Rx L-PDUs */
 	CanIf_astRxPdus
 };

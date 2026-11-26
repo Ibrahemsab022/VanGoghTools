@@ -9,7 +9,10 @@ Connectors inside this ECU, the RTE connects them locally [TPS_SystemTemplate 14
   none
 
 Frames this ECU sends [TPS_SystemTemplate 14.4.1]
-  none
+  WarningFrame: CAN id 0x200 (standard), 1 bytes, on /Network/VehicleCan/VehicleCan_Channel (500000 bit/s)
+    PDU WarningPdu: 1 bytes, at bit 0 of the frame
+      OverSpeed: start bit 0, 8 bits, little endian, system signal /Signals/OverSpeed_System
+        from Dashboard/WarningOut/OverSpeed
 
 Frames this ECU receives [TPS_SystemTemplate 14.4.1]
   SpeedFrame: CAN id 0x100 (standard), 2 bytes, on /Network/VehicleCan/VehicleCan_Channel (500000 bit/s)

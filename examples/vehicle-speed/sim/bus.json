@@ -38,6 +38,37 @@
               ]
             }
           ]
+        },
+        {
+          "name": "WarningFrame",
+          "path": "/Frames/WarningFrame",
+          "id": 512,
+          "extended": false,
+          "length": 1,
+          "senders": [
+            "DashboardEcu"
+          ],
+          "receivers": [
+            "SensorEcu"
+          ],
+          "pdus": [
+            {
+              "name": "WarningPdu",
+              "path": "/Pdus/WarningPdu",
+              "startPosition": 0,
+              "length": 1,
+              "signals": [
+                {
+                  "name": "OverSpeed",
+                  "path": "/Signals/OverSpeed",
+                  "startPosition": 0,
+                  "length": 8,
+                  "byteOrder": "MOST-SIGNIFICANT-BYTE-LAST",
+                  "systemSignal": "/Signals/OverSpeed_System"
+                }
+              ]
+            }
+          ]
         }
       ]
     }

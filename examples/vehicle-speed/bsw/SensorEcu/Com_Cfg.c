@@ -19,25 +19,32 @@
 /*the main functions of this configuration*/
 #include "SchM_Com.h"
 
+/*[SWS_Rte_03796] the RTE's COM callbacks*/
+#include "Rte_Cbk.h"
+
 
 /******************* Buffers *******************/
 
 /*one buffer per I-PDU, the I-PDU as it goes on the bus; Com_Init fills it [SWS_Com_00217]*/
 /*0: SpeedPdu, 2 bytes*/
 static uint8 Com_au8Pdu_SpeedPdu[2];
+/*1: WarningPdu, 1 byte*/
+static uint8 Com_au8Pdu_WarningPdu[1];
 
 /*what Com remembers about each I-PDU between calls*/
-static Com_IPduState_t Com_astState[1];
+static Com_IPduState_t Com_astState[2];
 
 
 /******************* Signals *******************/
 
 /*[ECUC_Com_00165] index = ComHandleId: I-PDU, ComBitPosition (LSB for little endian, MSB for big endian), ComBitSize,
   ComSignalEndianness, ComSignalType, ComTransferProperty, ComUser callback (0xFFu: none) and ComUserCbkHandleId*/
-static const Com_Signal_t Com_astSignals[1] =
+static const Com_Signal_t Com_astSignals[2] =
 {
 	/*0: VehicleSpeed, in I-PDU 0*/
-	{ 0u, 0u, 16u, COM_LITTLE_ENDIAN, COM_UINT16, COM_TRIGGERED_WITHOUT_REPETITION, 0xFFu, 0u }
+	{ 0u, 0u, 16u, COM_LITTLE_ENDIAN, COM_UINT16, COM_TRIGGERED_WITHOUT_REPETITION, 0xFFu, 0u },
+	/*1: OverSpeed, in I-PDU 1*/
+	{ 1u, 0u, 8u, COM_LITTLE_ENDIAN, COM_UINT8, COM_PENDING, 0u, 0u }
 };
 
 
@@ -45,16 +52,22 @@ static const Com_Signal_t Com_astSignals[1] =
 
 /*[ECUC_Com_00175] index = ComIPduHandleId: direction, ComTxModeMode, ComIPduSignalProcessing, ComTxIPduUnusedAreasDefault,
   main function, length (EcuC PduLength), buffers and the PduRSourcePduHandleId Com sends with [SWS_Com_00138]*/
-static const Com_IPdu_t Com_astIPdus[1] =
+static const Com_IPdu_t Com_astIPdus[2] =
 {
 	/*0: SpeedPdu*/
-	{ COM_SEND, COM_TX_DIRECT, COM_IMMEDIATE, 0x0u, 0u, 2u, Com_au8Pdu_SpeedPdu, NULL_PTR, 0u }
+	{ COM_SEND, COM_TX_DIRECT, COM_IMMEDIATE, 0x0u, 0u, 2u, Com_au8Pdu_SpeedPdu, NULL_PTR, 0u },
+	/*1: WarningPdu*/
+	{ COM_RECEIVE, COM_TX_NONE, COM_IMMEDIATE, 0x0u, 0u, 1u, Com_au8Pdu_WarningPdu, NULL_PTR, 0u }
 };
 
 
 /******************* Callbacks *******************/
 
-/*none in this configuration*/
+/*[SWS_Com_91019] (draft) the COM_RX_ACK callbacks of the ComUsers, in path order*/
+static const Com_RxAckCallback_t Com_apfCallbacks[1] =
+{
+	Rte_COMCbk
+};
 
 
 /******************* Config set *******************/
@@ -62,17 +75,23 @@ static const Com_IPdu_t Com_astIPdus[1] =
 /*[SWS_Com_00825] what Com works with; Com_Init may also get NULL_PTR, everything here is pre-compile*/
 const Com_ConfigType Com_Config =
 {
-	1u, /* signals */
+	2u, /* signals */
 	Com_astSignals,
-	1u, /* I-PDUs */
+	2u, /* I-PDUs */
 	Com_astIPdus,
 	Com_astState,
-	0u, /* callbacks */
-	NULL_PTR
+	1u, /* callbacks */
+	Com_apfCallbacks
 };
 
 
 /******************* Main functions *******************/
+
+/*[SWS_Com_00398] the received I-PDUs of MainRx*/
+void Com_MainFunctionRx_MainRx(void)
+{
+	Com_vidMainRx(0u);
+}
 
 /*[SWS_Com_00399] the sent I-PDUs of MainTx*/
 void Com_MainFunctionTx_MainTx(void)

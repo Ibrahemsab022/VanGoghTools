@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     05:28 AM, Thursday, November 26, 2026
+ * Last Update:     07:11 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -335,12 +335,14 @@ describe('generateConfig: Can_Cfg.c, the tables of the runtime\'s Can driver', (
 	{
 		const text = generateConfig(EXAMPLE, '/DashboardEcu_Bsw', VERSION).files.find((file) => file.name === 'Can_Cfg.c')?.text ?? '';
 
-		expect(text).toContain(`static const Can_HardwareObject_t Can_astHardwareObjects[1] =
+		expect(text).toContain(`static const Can_HardwareObject_t Can_astHardwareObjects[2] =
 {
 	/*0: SpeedFrame_Rx, RECEIVE STANDARD on VehicleCan_Channel*/
-	{ 0u, FALSE, FALSE, 0x100u, 0x7FFu }
+	{ 0u, FALSE, FALSE, 0x100u, 0x7FFu },
+	/*1: WarningFrame_Tx, TRANSMIT STANDARD on VehicleCan_Channel*/
+	{ 0u, TRUE, FALSE, 0x0u, 0x0u }
 };`);
-		expect(text).toContain('const Can_ConfigType Can_Config =\n{\n\t1u, /* CanControllers [ECUC_Can_00316] */\n\t1u, /* CanHardwareObjects */\n\tCan_astHardwareObjects\n};\n');
+		expect(text).toContain('const Can_ConfigType Can_Config =\n{\n\t1u, /* CanControllers [ECUC_Can_00316] */\n\t2u, /* CanHardwareObjects */\n\tCan_astHardwareObjects\n};\n');
 		expect(text).not.toContain('Last Update');
 	});
 
@@ -369,7 +371,8 @@ describe('generateConfig: Can_Cfg.c, the tables of the runtime\'s Can driver', (
 
 	it('refuses CanObjectIds that don\'t start at 0 without gaps [ECUC_Can_00326]', () =>
 	{
-		expect(refusal(dashboard(/(CanObjectId<\/DEFINITION-REF>\s*<VALUE>)0/, '$13'))).toContain('CanObjectId = 3, but the CanObjectIds of Can start at 0');
+		/*0, 3 instead of 0, 1: a gap*/
+		expect(refusal(dashboard(/(CanObjectId<\/DEFINITION-REF>\s*<VALUE>)1/, '$13'))).toContain('CanObjectId = 3, but the CanObjectIds of Can start at 0');
 	});
 });
 
@@ -405,9 +408,9 @@ describe('generateConfig: CanIf_Cfg.c, the L-PDU tables of the runtime\'s CanIf'
 	{
 		const text = canIf('SensorEcu');
 
-		expect(text).toContain('\t/*0: SpeedPdu, PduR destination SpeedPdu_ToCanIf*/\n\t{ 0x100u, FALSE, 0u, 0u, 2u, TRUE, 0u }\n};');
-		expect(text).toContain('/******************* Rx L-PDUs *******************/\n\n/*none in this configuration*/');
-		expect(text).toContain('const CanIf_ConfigType CanIf_Config =\n{\n\t1u, /* CanIfCtrlCfgs [ECUC_CanIf_00546] */\n\t1u, /* Tx L-PDUs */\n\tCanIf_astTxPdus,\n\t0u, /* Rx L-PDUs */\n\tNULL_PTR\n};');
+		/*HTH 1: SensorEcu's Can numbers its receive object (WarningFrame_Rx) first*/
+		expect(text).toContain('\t/*0: SpeedPdu, PduR destination SpeedPdu_ToCanIf*/\n\t{ 0x100u, FALSE, 1u, 0u, 2u, TRUE, 0u }\n};');
+		expect(text).toContain('const CanIf_ConfigType CanIf_Config =\n{\n\t1u, /* CanIfCtrlCfgs [ECUC_CanIf_00546] */\n\t1u, /* Tx L-PDUs */\n\tCanIf_astTxPdus,\n\t1u, /* Rx L-PDUs */\n\tCanIf_astRxPdus\n};');
 	});
 
 
@@ -477,8 +480,8 @@ describe('generateConfig: PduR_Cfg.c, the routing tables of the runtime\'s PduR'
 	{
 		const text = pdur('SensorEcu');
 
-		expect(text).toContain('\t/*0: SpeedPdu_FromCom, from Com SpeedPdu to CanIf Tx L-PDU SpeedPdu*/\n\t{ PDUR_MODULE_COM, PDUR_MODULE_CANIF, 0u }\n};');
-		expect(text).toContain('\t/*0: SpeedPdu_ToCanIf*/\n\t{ TRUE, 0u }\n};');
+		expect(text).toContain('\t/*0: SpeedPdu_FromCom, from Com SpeedPdu to CanIf Tx L-PDU SpeedPdu*/\n\t{ PDUR_MODULE_COM, PDUR_MODULE_CANIF, 0u },\n');
+		expect(text).toContain('\t/*0: SpeedPdu_ToCanIf*/\n\t{ TRUE, 0u },\n');
 		expect(text).toContain('const PduR_PBConfigType PduR_Config =\n{\n\t0u, /* PduRConfigurationId [ECUC_PduR_00327] */');
 	});
 
@@ -487,8 +490,8 @@ describe('generateConfig: PduR_Cfg.c, the routing tables of the runtime\'s PduR'
 	{
 		const text = pdur('DashboardEcu');
 
-		expect(text).toContain('\t/*0: SpeedPdu_FromCanIf, from CanIf SpeedPdu to Com I-PDU SpeedPdu*/\n\t{ PDUR_MODULE_CANIF, PDUR_MODULE_COM, 0u }\n};');
-		expect(text).toContain('\t/*0: SpeedPdu_ToCom*/\n\t{ FALSE, 0u }\n};');
+		expect(text).toContain('\t/*0: SpeedPdu_FromCanIf, from CanIf SpeedPdu to Com I-PDU SpeedPdu*/\n\t{ PDUR_MODULE_CANIF, PDUR_MODULE_COM, 0u },\n');
+		expect(text).toContain('\t/*0: SpeedPdu_ToCom*/\n\t{ FALSE, 0u },\n');
 	});
 
 
@@ -538,15 +541,17 @@ describe('generateConfig: Com_Cfg.c and SchM_Com.h, the tables and main function
 	const generated = (ecu: string, name: string): string => generateConfig(EXAMPLE, `/${ecu}_Bsw`, VERSION).files.find((file) => file.name === name)?.text ?? '';
 	const value = (name: string): RegExp => new RegExp(`(${name}</DEFINITION-REF>\\s*<VALUE>)[^<]*`);
 
+	/*a parameter of the VehicleSpeed signal, not of OverSpeed, which comes first in SensorEcu's Com*/
+	const speed = (name: string): RegExp => new RegExp(`(<SHORT-NAME>VehicleSpeed</SHORT-NAME>[\\s\\S]*?${name}</DEFINITION-REF>\\s*<VALUE>)[^<]*`);
+
 
 	it('writes the sent signal and its DIRECT I-PDU with the PduR id Com sends with [ECUC_Com_00165, 00175, SWS_Com_00138]', () =>
 	{
 		const text = generated('SensorEcu', 'Com_Cfg.c');
 
 		expect(text).toContain('static uint8 Com_au8Pdu_SpeedPdu[2];');
-		expect(text).toContain('\t/*0: VehicleSpeed, in I-PDU 0*/\n\t{ 0u, 0u, 16u, COM_LITTLE_ENDIAN, COM_UINT16, COM_TRIGGERED_WITHOUT_REPETITION, 0xFFu, 0u }\n};');
-		expect(text).toContain('\t/*0: SpeedPdu*/\n\t{ COM_SEND, COM_TX_DIRECT, COM_IMMEDIATE, 0x0u, 0u, 2u, Com_au8Pdu_SpeedPdu, NULL_PTR, 0u }\n};');
-		expect(text).not.toContain('Rte_Cbk.h');
+		expect(text).toContain('\t/*0: VehicleSpeed, in I-PDU 0*/\n\t{ 0u, 0u, 16u, COM_LITTLE_ENDIAN, COM_UINT16, COM_TRIGGERED_WITHOUT_REPETITION, 0xFFu, 0u },\n');
+		expect(text).toContain('\t/*0: SpeedPdu*/\n\t{ COM_SEND, COM_TX_DIRECT, COM_IMMEDIATE, 0x0u, 0u, 2u, Com_au8Pdu_SpeedPdu, NULL_PTR, 0u },\n');
 		expect(text).toContain('void Com_MainFunctionTx_MainTx(void)\n{\n\tCom_vidMainTx(0u);\n}');
 		expect(generated('SensorEcu', 'SchM_Com.h')).toContain('/*[SWS_Com_00399]*/\nvoid Com_MainFunctionTx_MainTx(void);');
 	});
@@ -573,22 +578,22 @@ describe('generateConfig: Com_Cfg.c and SchM_Com.h, the tables and main function
 
 	it('refuses float, array and opaque signals and sizes beyond the type [SWS_Com_00675, 00472, 00098]', () =>
 	{
-		expect(refusal(changed('SensorEcu', value('ComSignalType'), '$1FLOAT32'))).toContain('[SWS_Com_00675]');
-		expect(refusal(changed('SensorEcu', value('ComSignalEndianness'), '$1OPAQUE'))).toContain('[SWS_Com_00472]');
-		expect(refusal(changed('SensorEcu', value('ComSignalType'), '$1UINT8'))).toContain('ComBitSize = 16, but a UINT8 signal has 1 to 8 bits');
+		expect(refusal(changed('SensorEcu', speed('ComSignalType'), '$1FLOAT32'))).toContain('[SWS_Com_00675]');
+		expect(refusal(changed('SensorEcu', speed('ComSignalEndianness'), '$1OPAQUE'))).toContain('[SWS_Com_00472]');
+		expect(refusal(changed('SensorEcu', speed('ComSignalType'), '$1UINT8'))).toContain('ComBitSize = 16, but a UINT8 signal has 1 to 8 bits');
 	});
 
 
 	it('refuses a signal outside its I-PDU, counting big endian down from the MSB [ECUC_Com_00259, TPS_SystemTemplate startPosition]', () =>
 	{
 		/*little endian: bits 1..16 need a third byte*/
-		expect(refusal(changed('SensorEcu', value('ComBitPosition'), '$11'))).toContain('ComBitPosition 1 with 16 bits doesn\'t fit');
+		expect(refusal(changed('SensorEcu', speed('ComBitPosition'), '$11'))).toContain('ComBitPosition 1 with 16 bits doesn\'t fit');
 
 		/*big endian from bit 0: the MSB alone fills byte 0, the other 15 bits need two more bytes*/
-		expect(refusal(changed('SensorEcu', value('ComSignalEndianness'), '$1BIG_ENDIAN'))).toContain('BIG_ENDIAN: the position is the most significant bit');
+		expect(refusal(changed('SensorEcu', speed('ComSignalEndianness'), '$1BIG_ENDIAN'))).toContain('BIG_ENDIAN: the position is the most significant bit');
 
 		/*big endian from bit 7: bytes 0 and 1 exactly*/
-		const fits = changed('SensorEcu', /(ComBitPosition<\/DEFINITION-REF>\s*<VALUE>)0([\s\S]*ComSignalEndianness<\/DEFINITION-REF>\s*<VALUE>)LITTLE_ENDIAN/, '$17$2BIG_ENDIAN');
+		const fits = changed('SensorEcu', /(<SHORT-NAME>VehicleSpeed<\/SHORT-NAME>[\s\S]*?ComBitPosition<\/DEFINITION-REF>\s*<VALUE>)0([\s\S]*?ComSignalEndianness<\/DEFINITION-REF>\s*<VALUE>)LITTLE_ENDIAN/, '$17$2BIG_ENDIAN');
 
 		expect(fits.issues).toEqual([]);
 		expect(fits.files.find((file) => file.name === 'Com_Cfg.c')?.text).toContain('{ 0u, 7u, 16u, COM_BIG_ENDIAN, COM_UINT16,');

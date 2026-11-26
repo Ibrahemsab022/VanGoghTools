@@ -4,7 +4,7 @@
 #  @author:         Ibrahim Saber
 #  @version:        1.0
 #  @date:           26-11-2026
-#  Last Update:     06:35 AM, Thursday, November 26, 2026
+#  Last Update:     07:17 AM, Thursday, November 26, 2026
 # ***************************************************************************************************
 # SPDX-License-Identifier: Apache-2.0
 
@@ -14,7 +14,7 @@ import pytest
 from conftest import EXAMPLE
 
 from vgtsim import SimError
-from vgtsim.bus import load
+from vgtsim.bus import from_dict, load
 from vgtsim.cli import main
 from vgtsim.restbus import RestBus
 from vgtsim.vcan import VgtBus
@@ -65,8 +65,12 @@ def test_explains_what_it_cant_simulate(port):
         with pytest.raises(SimError, match="Nope isn't on this bus; its ECUs are DashboardEcu, SensorEcu."):
             RestBus(sender, load(BUS_JSON), ["Nope"], 10)
 
-        with pytest.raises(SimError, match="DashboardEcu send no frames on this bus"):
-            RestBus(sender, load(BUS_JSON), ["DashboardEcu"], 10)
+        # both example ECUs send something, so a bus where B only receives
+        listener = from_dict({"format": 1, "channels": [{"frames": [{"name": "F", "id": 0x100, "extended": False, "length": 1, "senders": ["A"], "receivers": ["B"],
+                                                                       "pdus": [{"name": "P", "startPosition": 0, "length": 1, "signals": [{"name": "S", "startPosition": 0, "length": 8, "byteOrder": "MOST-SIGNIFICANT-BYTE-LAST"}]}]}]}]})
+
+        with pytest.raises(SimError, match="B send no frames on this bus"):
+            RestBus(sender, listener, ["B"], 10)
 
         restbus = RestBus(sender, load(BUS_JSON), ["SensorEcu"], 10)
 

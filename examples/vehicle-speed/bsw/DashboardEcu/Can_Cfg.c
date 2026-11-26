@@ -17,10 +17,12 @@
 /******************* Hardware objects *******************/
 
 /*[ECUC_Can_00324, ECUC_Can_00326] the hardware objects of /DashboardEcu_Bsw/Can/CanConfigSet, index = CanObjectId; filter code/mask [ECUC_Can_00469, 00470]*/
-static const Can_HardwareObject_t Can_astHardwareObjects[1] =
+static const Can_HardwareObject_t Can_astHardwareObjects[2] =
 {
 	/*0: SpeedFrame_Rx, RECEIVE STANDARD on VehicleCan_Channel*/
-	{ 0u, FALSE, FALSE, 0x100u, 0x7FFu }
+	{ 0u, FALSE, FALSE, 0x100u, 0x7FFu },
+	/*1: WarningFrame_Tx, TRANSMIT STANDARD on VehicleCan_Channel*/
+	{ 0u, TRUE, FALSE, 0x0u, 0x0u }
 };
 
 
@@ -30,6 +32,6 @@ static const Can_HardwareObject_t Can_astHardwareObjects[1] =
 const Can_ConfigType Can_Config =
 {
 	1u, /* CanControllers [ECUC_Can_00316] */
-	1u, /* CanHardwareObjects */
+	2u, /* CanHardwareObjects */
 	Can_astHardwareObjects
 };

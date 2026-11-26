@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           10-11-2026
- * Last Update:     09:03 PM, Tuesday, November 10, 2026
+ * Last Update:     07:09 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -140,6 +140,8 @@ describe.skipIf(xsdPath === undefined)('generateEcuExtract - real R22-11 schema,
 		].join('\n'));
 		/*the frame is still sent by SensorEcu and the speed still mapped to its signal, so the outer port stays too*/
 		expect(sensor).toContain('<SHORT-NAME>Sensor_SpeedOut_Delegation</SHORT-NAME>');
+		/*[TPS_SYST_02384, TPS_SYST_02385] SensorEcu receives the dashboard's WarningFrame, but WarningOut is a P-port: no outer R-port for it*/
+		expect(sensor).not.toContain('Dashboard_WarningOut');
 		expect(dashboard).not.toContain('<COMPONENTS>');
 		expect(dashboard).not.toContain('<MAPPINGS>');
 

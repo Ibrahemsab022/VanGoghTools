@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     06:25 PM, Saturday, November 14, 2026
+ * Last Update:     07:14 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -258,14 +258,14 @@ describe.skipIf(xsdPath === undefined)('editing - real R22-11 schema, on copies 
 		const { before, after } = await edited('DataTypes', (doc) =>
 		{
 			const added = insertElement(doc, at(doc, 'AR-PACKAGES', 'AR-PACKAGE', 'ELEMENTS'),
-				{ name: 'IMPLEMENTATION-DATA-TYPE', children: [{ name: 'SHORT-NAME', text: 'uint8' }] }, schema);
+				{ name: 'IMPLEMENTATION-DATA-TYPE', children: [{ name: 'SHORT-NAME', text: 'uint32' }] }, schema);
 			insertElement(doc, added, { name: 'CATEGORY', text: 'VALUE' }, schema);
 		});
 
 		expect(after).toBe(insertedAfter(before, '</IMPLEMENTATION-DATA-TYPE>', [
 			'',
 			'        <IMPLEMENTATION-DATA-TYPE>',
-			'          <SHORT-NAME>uint8</SHORT-NAME>',
+			'          <SHORT-NAME>uint32</SHORT-NAME>',
 			'          <CATEGORY>VALUE</CATEGORY>',
 			'        </IMPLEMENTATION-DATA-TYPE>',
 		].join('\n')));

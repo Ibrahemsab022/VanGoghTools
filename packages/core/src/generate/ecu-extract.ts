@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           10-11-2026
- * Last Update:     09:03 PM, Tuesday, November 10, 2026
+ * Last Update:     07:08 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -421,7 +421,11 @@ function outerPorts(model: ArModel, view: EcuView): OuterPort[]
 				const port = types.get(typeOf.get(component) ?? '')?.ports.find((candidate) => candidate.shortName === portName);
 				const name = `${component}_${portName}`;
 
-				if ((port === undefined) || (port.interfacePath === undefined) || (signal.systemSignalPath === undefined))
+				/*an outer P-port delegates to inner P-ports, an outer R-port to inner R-ports [TPS_SYST_02384, TPS_SYST_02385]:
+				  data mapped on a sender's P-port gives no outer port to an ECU that only receives its frame*/
+				const wrongSide = (port?.element.name === ((frame.direction === 'sent') ? 'R-PORT-PROTOTYPE' : 'P-PORT-PROTOTYPE'));
+
+				if ((port === undefined) || wrongSide || (port.interfacePath === undefined) || (signal.systemSignalPath === undefined))
 				{
 					continue;
 				}

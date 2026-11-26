@@ -17,5 +17,8 @@
 /*[SWS_Com_00398]*/
 void Com_MainFunctionRx_MainRx(void);
 
+/*[SWS_Com_00399]*/
+void Com_MainFunctionTx_MainTx(void);
+
 
 #endif /* SCHM_COM_H */

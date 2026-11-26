@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     06:39 AM, Thursday, November 26, 2026
+ * Last Update:     07:14 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -202,7 +202,7 @@ describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - re
 		const lines = (await run(['config', 'derive', 'Sensor.arxml', '--ecu', '/Ecus/SensorEcu'], memoryFolder(files))).output.split('\n');
 
 		expect(lines.slice(0, 2)).toEqual([
-			'Derived the BSW configuration of /Ecus/SensorEcu into Sensor.arxml: EcuC, Com, PduR, CanIf, Can, Det, Os, Rte, EcuM (63 containers)',
+			'Derived the BSW configuration of /Ecus/SensorEcu into Sensor.arxml: EcuC, Com, PduR, CanIf, Can, Det, Os, Rte, EcuM (78 containers)',
 			'Virtual-ECU profile values, the extract doesn\'t say these (change them with "vgt config set"):',
 		]);
 		expect(lines).toContain('  /SensorEcu_Bsw/Can/CanConfigSet/VehicleCan_Channel/Baudrate_500k/CanControllerSeg2 = 2  (bit timing: 16 time quanta, sample point at 87.5 %)');

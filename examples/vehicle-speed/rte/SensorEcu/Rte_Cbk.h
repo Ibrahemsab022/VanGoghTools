@@ -16,10 +16,24 @@
 /*[SWS_Rte_08915]*/
 #include "Rte_Type.h"
 
+/*CbkHandleIdType [SWS_COMTYPE_91001]*/
+#include "ComStack_Types.h"
+
 
 /******************* Function Prototypes *******************/
 
-/*none, COM reports no received signal to this RTE*/
+/**************************************************************************************************************
+ * 	Description:                This Function is used by COM to tell the RTE that a signal arrived: OverSpeed
+ * 	Parameters:                 - CbkHandleIdType Copy_ComUserCbkHandleId: the ComUserCbkHandleId of the signal (RteConf_ComUserSignal_<name>)
+ * 	Returns:                    - void
+ * 	Preconditions:              - None
+ * 	Side effects:               Starts the data-received runnables of that signal
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ * 	Reentrant/NonReentrant:     Non
+ *************************************************************************************************************/
+/*[SWS_Rte_91123, SWS_Rte_04616] (draft) configured as COM_RX_ACK callback of the RTE's ComUserModuleCnf*/
+void Rte_COMCbk(CbkHandleIdType Copy_ComUserCbkHandleId);
 
 
 #endif /* RTE_CBK_H */

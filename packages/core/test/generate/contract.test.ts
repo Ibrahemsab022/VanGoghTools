@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     07:33 PM, Saturday, November 7, 2026
+ * Last Update:     07:08 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -147,7 +147,7 @@ describe('generateContract refusals', () =>
 	it('explains implicit accesses, only explicit Rte_Write / Rte_Read are generated so far', () =>
 	{
 		const inputs = withChange('SpeedSensor.arxml', 'DATA-SEND-POINTS>', 'DATA-WRITE-ACCESSS>');
-		const result = generateContract(inputs.map((file) => ({ ...file, text: file.text.replace('</DATA-SEND-POINTS>', '</DATA-WRITE-ACCESSS>') })), VERSION);
+		const result = generateContract(inputs.map((file) => ((file.name === 'SpeedSensor.arxml') ? { ...file, text: file.text.replace('</DATA-SEND-POINTS>', '</DATA-WRITE-ACCESSS>') } : file)), VERSION);
 
 		expect(result.files).toEqual([]);
 		expect(result.issues).toEqual([expect.objectContaining({

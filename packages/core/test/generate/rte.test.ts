@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           18-11-2026
- * Last Update:     05:28 AM, Thursday, November 26, 2026
+ * Last Update:     07:15 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -139,8 +139,11 @@ describe('generateRte: what Rte.c does', () =>
 
 		expect(dashboard).toContain('#include "Can.h"\n#include "SchM_Com.h"');
 		expect(dashboard).toContain('DeclareTask(Task_Bsw);');
-		expect(body(dashboard)).toContain('\tCan_MainFunction_Read();\n\tCom_MainFunctionRx_MainRx();\n\tCan_MainFunction_Write();\n\tCan_MainFunction_Mode();\n');
-		expect(body(sensor)).toContain('\tCan_MainFunction_Read();\n\tCom_MainFunctionTx_MainTx();\n\tCan_MainFunction_Write();\n\tCan_MainFunction_Mode();\n');
+		/*both ECUs send and receive now: the speed one way, the dashboard's warning the other*/
+		for (const text of [dashboard, sensor])
+		{
+			expect(body(text)).toContain('\tCan_MainFunction_Read();\n\tCom_MainFunctionRx_MainRx();\n\tCom_MainFunctionTx_MainTx();\n\tCan_MainFunction_Write();\n\tCan_MainFunction_Mode();\n');
+		}
 	});
 
 
@@ -164,7 +167,12 @@ describe('generateRte: what Rte.c does', () =>
 		expect(main).toContain('Std_ReturnType Rte_Stop(void);');
 		expect(cbk).toContain('#include "Rte_Type.h"');
 		expect(cbk).toContain('void Rte_COMCbk(CbkHandleIdType Copy_ComUserCbkHandleId);');
-		expect(fileOf('SensorEcu', 'Rte_Cbk.h')).not.toContain('Rte_COMCbk(');
+		/*SensorEcu receives the warning but no SWC there reads it: the callback has its case, and it starts nothing*/
+		const sensor = fileOf('SensorEcu', 'Rte.c');
+		const callback = sensor.slice(sensor.indexOf('void Rte_COMCbk(CbkHandleIdType Copy_ComUserCbkHandleId)'));
+
+		expect(callback).toContain('case RteConf_ComUserSignal_OverSpeed:\n\t\t\t{\n\t\t\t\t/*OverSpeed arrived [SWS_Rte_01292]*/\n\t\t\t\tbreak;\n\t\t\t}');
+		expect(callback).not.toContain('ActivateTask');
 	});
 });
 

@@ -35,6 +35,7 @@
 /*[TPS_ECUC_02108, SWS_BSW_00200] <Mip>Conf_<container definition>_<container>, for the modules using these handles*/
 #define CanConf_CanController_VehicleCan_Channel 0u /* [ECUC_Can_00316] CanControllerId */
 #define CanConf_CanHardwareObject_SpeedFrame_Rx 0u /* [ECUC_Can_00326] CanObjectId */
+#define CanConf_CanHardwareObject_WarningFrame_Tx 1u /* [ECUC_Can_00326] CanObjectId */
 
 
 #endif /* CAN_CFG_H */

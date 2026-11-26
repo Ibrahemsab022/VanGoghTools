@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           10-11-2026
- * Last Update:     09:20 PM, Saturday, November 14, 2026
+ * Last Update:     07:15 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -49,7 +49,7 @@ function golden(name: string): string
 
 describe('extractEcu', () =>
 {
-	it('gives the sensor ECU its SWC and the frame it sends [TPS_SYST_01139, TPS_SYST_01140]', () =>
+	it('gives the sensor ECU its SWC, the frame it sends and the one it receives [TPS_SYST_01139, TPS_SYST_01140]', () =>
 	{
 		const view = extractEcu(loadModel(EXAMPLE).model, '/Ecus/SensorEcu');
 
@@ -73,6 +73,13 @@ describe('extractEcu', () =>
 					length: 16,
 					data: [{ name: 'Sensor/SpeedOut/Speed', derived: false }],
 				}] }],
+			}, {
+				/*the dashboard's warning: nothing on SensorEcu reads it*/
+				direction: 'received',
+				framePath: '/Frames/WarningFrame',
+				identifier: 0x200,
+				length: 1,
+				pdus: [{ pduPath: '/Pdus/WarningPdu', signals: [{ signalPath: '/Signals/OverSpeed', length: 8, data: [] }] }],
 			}],
 		});
 	});
@@ -82,8 +89,8 @@ describe('extractEcu', () =>
 	{
 		const view = extractEcu(loadModel(EXAMPLE).model, '/Ecus/DashboardEcu');
 
-		expect(view.frames.map((frame) => frame.direction)).toEqual(['received']);
-		expect(view.frames[0]?.pdus[0]?.signals[0]?.data).toEqual([{ name: 'Dashboard/SpeedIn/Speed', derived: true }]);
+		expect(view.frames.map((frame) => frame.direction)).toEqual(['sent', 'received']);
+		expect(view.frames[1]?.pdus[0]?.signals[0]?.data).toEqual([{ name: 'Dashboard/SpeedIn/Speed', derived: true }]);
 	});
 
 

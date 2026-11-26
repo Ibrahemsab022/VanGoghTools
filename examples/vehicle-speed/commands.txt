@@ -5,13 +5,17 @@
 # the .arxml files next to this one (minus the comment lines at their top) and the files in gen/, bsw/ and rte/.
 # A CI test replays this file and compares, so it can't drift from the example.
 
-# 1. The data types: uint16 comes from Platform_Types.h, VehicleSpeed_T is our own name for it
-#    (a TYPE_REFERENCE, it becomes "typedef uint16 VehicleSpeed_T;" in Rte_Type.h).
+# 1. The data types: uint16 and uint8 come from Platform_Types.h, VehicleSpeed_T and OverSpeed_T are our own names
+#    for them (a TYPE_REFERENCE, it becomes "typedef uint16 VehicleSpeed_T;" in Rte_Type.h).
 vgt datatype new DataTypes.arxml /DataTypes/uint16
 vgt datatype new DataTypes.arxml /DataTypes/VehicleSpeed_T --type-of /DataTypes/uint16
+vgt datatype new DataTypes.arxml /DataTypes/uint8
+vgt datatype new DataTypes.arxml /DataTypes/OverSpeed_T --type-of /DataTypes/uint8
 
-# 2. The sender/receiver interface between the two SWCs: one data element, Speed.
+# 2. The sender/receiver interfaces: Speed goes from the sensor to the dashboard, OverSpeed (0 or 1) is the dashboard's
+#    warning on the bus.
 vgt interface new Interfaces.arxml /Interfaces/VehicleSpeed_If --data Speed:/DataTypes/VehicleSpeed_T
+vgt interface new Interfaces.arxml /Interfaces/OverSpeed_If --data OverSpeed:/DataTypes/OverSpeed_T
 
 # 3. The sensor: provides the speed, sends it every 10 ms.
 vgt swc new SpeedSensor.arxml /Swcs/SpeedSensor
@@ -21,11 +25,12 @@ vgt runnable add SpeedSensor.arxml /Swcs/SpeedSensor SpeedSensor_Run --sends Spe
 vgt event add SpeedSensor.arxml /Swcs/SpeedSensor Ev_Init --init --starts SpeedSensor_Init
 vgt event add SpeedSensor.arxml /Swcs/SpeedSensor Ev_10ms --timing 0.01 --starts SpeedSensor_Run
 
-# 4. The dashboard: requires the speed, reacts whenever a new value arrives.
+# 4. The dashboard: requires the speed, reacts whenever a new value arrives and sends the over-speed warning.
 vgt swc new Dashboard.arxml /Swcs/Dashboard
 vgt port add Dashboard.arxml /Swcs/Dashboard SpeedIn --requires /Interfaces/VehicleSpeed_If
+vgt port add Dashboard.arxml /Swcs/Dashboard WarningOut --provides /Interfaces/OverSpeed_If
 vgt runnable add Dashboard.arxml /Swcs/Dashboard Dashboard_Init
-vgt runnable add Dashboard.arxml /Swcs/Dashboard Dashboard_OnSpeed --receives SpeedIn/Speed
+vgt runnable add Dashboard.arxml /Swcs/Dashboard Dashboard_OnSpeed --receives SpeedIn/Speed --sends WarningOut/OverSpeed
 vgt event add Dashboard.arxml /Swcs/Dashboard Ev_Init --init --starts Dashboard_Init
 vgt event add Dashboard.arxml /Swcs/Dashboard Ev_SpeedReceived --data-received SpeedIn/Speed --starts Dashboard_OnSpeed
 
@@ -37,7 +42,8 @@ vgt component add Composition.arxml /Compositions/VehicleSpeed Dashboard --type 
 vgt connector add Composition.arxml /Compositions/VehicleSpeed Speed --provider Sensor/SpeedOut --requester Dashboard/SpeedIn
 
 # 6. The system and its CAN network: two ECUs on a 500 kbit/s bus, the speed travels as a 16-bit
-#    signal in a 2-byte PDU, inside CAN frame 0x100 sent by SensorEcu and received by DashboardEcu.
+#    signal in a 2-byte PDU, inside CAN frame 0x100 sent by SensorEcu and received by DashboardEcu. The warning goes
+#    back as an 8-bit signal in frame 0x200; a frame needs a receiver, so SensorEcu receives it (no SWC there reads it).
 #    Each command prints every AUTOSAR element it wrote (triggerings, ports, ...).
 vgt system new Network.arxml /System/VehicleSpeedSystem --root /Compositions/VehicleSpeed
 vgt ecu new Network.arxml /Ecus/SensorEcu
@@ -46,11 +52,16 @@ vgt can new Network.arxml /Network/VehicleCan --baudrate 500000 --ecus /Ecus/Sen
 vgt signal new Network.arxml /Signals/VehicleSpeed --length 16
 vgt pdu new Network.arxml /Pdus/SpeedPdu --length 2 --signal /Signals/VehicleSpeed@0
 vgt frame new Network.arxml /Frames/SpeedFrame --can /Network/VehicleCan --id 0x100 --pdu /Pdus/SpeedPdu --sender /Ecus/SensorEcu --receivers /Ecus/DashboardEcu
+vgt signal new Network.arxml /Signals/OverSpeed --length 8
+vgt pdu new Network.arxml /Pdus/WarningPdu --length 1 --signal /Signals/OverSpeed@0
+vgt frame new Network.arxml /Frames/WarningFrame --can /Network/VehicleCan --id 0x200 --pdu /Pdus/WarningPdu --sender /Ecus/DashboardEcu --receivers /Ecus/SensorEcu
 
-# 7. The mapping: the speed travels as system signal VehicleSpeed_System (mapped on the sender's port, that's enough
-#    in a system description), the sensor runs on SensorEcu and the dashboard on DashboardEcu. The data comes first:
+# 7. The mapping: the speed travels as system signal VehicleSpeed_System and the warning as OverSpeed_System (each
+#    mapped on its sender's port, that's enough in a system description), the sensor runs on SensorEcu and the
+#    dashboard on DashboardEcu. The data comes first:
 #    once both SWCs sit on different ECUs, vgt refuses a connector whose data has no signal yet.
 vgt map data Network.arxml /System/VehicleSpeedSystem Sensor/SpeedOut/Speed --signal /Signals/VehicleSpeed_System
+vgt map data Network.arxml /System/VehicleSpeedSystem Dashboard/WarningOut/OverSpeed --signal /Signals/OverSpeed_System
 vgt map swc Network.arxml /System/VehicleSpeedSystem Sensor --ecu /Ecus/SensorEcu
 vgt map swc Network.arxml /System/VehicleSpeedSystem Dashboard --ecu /Ecus/DashboardEcu
 
