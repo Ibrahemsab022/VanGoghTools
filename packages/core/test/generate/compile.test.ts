@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     05:29 AM, Thursday, November 26, 2026
+ * Last Update:     05:36 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -192,7 +192,7 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 		const generated = generateRte(inputs, `/${ecu}_Bsw`, VERSION);
 		const bsw = join(work, `${ecu}-can`);
 		const rte = join(work, `${ecu}-can-rte`);
-		const includes = [join(work, 'gen'), bsw, rte, join(RUNTIME, 'Com'), join(RUNTIME, 'PduR'), join(RUNTIME, 'CanIf'), join(RUNTIME, 'Can'), join(RUNTIME, 'ComStack'), join(RUNTIME, 'Det'), join(RUNTIME, 'VCan'), join(RUNTIME, 'Os'), STUBS].flatMap((folder) => ['-I', folder]);
+		const includes = [join(work, 'gen'), bsw, rte, join(RUNTIME, 'Com'), join(RUNTIME, 'PduR'), join(RUNTIME, 'CanIf'), join(RUNTIME, 'Can'), join(RUNTIME, 'ComStack'), join(RUNTIME, 'Det'), join(RUNTIME, 'VCan'), join(RUNTIME, 'Os'), join(RUNTIME, 'CanSM'), STUBS].flatMap((folder) => ['-I', folder]);
 
 		expect([...config.issues, ...generated.issues]).toEqual([]);
 		mkdirSync(bsw, { recursive: true });

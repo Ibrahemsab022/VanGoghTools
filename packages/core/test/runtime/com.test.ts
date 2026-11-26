@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           21-11-2026
- * Last Update:     10:57 AM, Saturday, November 21, 2026
+ * Last Update:     05:36 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -51,7 +51,7 @@ const LIBS = (process.platform === 'win32') ? ['-lws2_32'] : [];
 /*Com alone, PduR and the RTE faked by the test; and Com with everything below it for the two virtual ECUs*/
 const COM = [join(RUNTIME, 'Com', 'Com.c'), join(work, 'Com_Cfg.c'), join(RUNTIME, 'Det', 'Det.c')];
 const STACK = [...COM, join(RUNTIME, 'PduR', 'PduR.c'), join(work, 'PduR_Cfg.c'), join(RUNTIME, 'CanIf', 'CanIf.c'), join(work, 'CanIf_Cfg.c'), join(RUNTIME, 'Can', 'Can.c'), join(work, 'Can_Cfg.c'), join(RUNTIME, 'VCan', 'VCan.c'), join(RUNTIME, 'VCan', 'VCan_Os.c')];
-const INCLUDES = [work, join(RUNTIME, 'Com'), join(RUNTIME, 'PduR'), join(RUNTIME, 'CanIf'), join(RUNTIME, 'Can'), join(RUNTIME, 'ComStack'), join(RUNTIME, 'Det'), join(RUNTIME, 'VCan'), join(RUNTIME, 'test'), STUBS].flatMap((folder) => ['-I', folder]);
+const INCLUDES = [work, join(RUNTIME, 'Com'), join(RUNTIME, 'PduR'), join(RUNTIME, 'CanIf'), join(RUNTIME, 'Can'), join(RUNTIME, 'ComStack'), join(RUNTIME, 'Det'), join(RUNTIME, 'VCan'), join(RUNTIME, 'CanSM'), join(RUNTIME, 'test'), STUBS].flatMap((folder) => ['-I', folder]);
 
 afterAll(() =>
 {
