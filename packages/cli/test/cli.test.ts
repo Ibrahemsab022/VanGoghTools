@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     06:02 AM, Thursday, November 26, 2026
+ * Last Update:     06:09 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -530,7 +530,8 @@ describe('vgt generate build / vgt build', () =>
 
 		const result = await run(['build', ...ARGS], filesFrom(WITH_SRC));
 
-		expect(programs).toEqual([['make', '-C', join('build', 'SensorEcu')]]);
+		/*--out as the student typed it*/
+		expect(programs).toEqual([['make', '-C', 'build/SensorEcu']]);
 		expect(result.exitCode).toBe(0);
 		expect(result.output.split('\n').slice(1)).toEqual(['gcc -std=c99 ...', `Built ${join('build', 'SensorEcu', 'SensorEcu')}.`]);
 	});
@@ -554,7 +555,7 @@ describe('vgt generate build / vgt build', () =>
 
 		expect(none.exitCode).toBe(1);
 		expect(none.output).toContain('error: there\'s no "make" (or "mingw32-make") on the PATH');
-		expect(failed).toMatchObject({ exitCode: 1, output: expect.stringContaining(`Com.c:1: error: boom\nerror: make failed in ${join('build', 'SensorEcu')}, see its output above.`) });
+		expect(failed).toMatchObject({ exitCode: 1, output: expect.stringContaining('Com.c:1: error: boom\nerror: make failed in build/SensorEcu, see its output above.') });
 	});
 
 
