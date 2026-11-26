@@ -1,58 +1,50 @@
 /***************************************************************************************************
  * @file:           ecu.test.ts
- * @brief:          Builds both vehicle-speed ECUs from the generated files and the runtime, boots them on one virtual bus and watches the speed arrive
+ * @brief:          Builds both vehicle-speed ECUs with their generated Makefile, boots them on one virtual bus and watches the speed arrive
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           26-11-2026
- * Last Update:     05:30 AM, Thursday, November 26, 2026
+ * Last Update:     05:59 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { generateConfig } from '../../src/generate/config.js';
-import { generateContract } from '../../src/generate/contract.js';
-import { generateRte } from '../../src/generate/rte.js';
+import { generateBuild } from '../../src/generate/build.js';
 import { VERSION } from '../../src/index.js';
 
 
 /******************* Setup *******************/
 
-const FLAGS = ['-std=c99', '-pedantic', '-Wall', '-Wextra', '-Werror'];
-
 const hasGcc = spawnSync('gcc', ['--version'], { encoding: 'utf8' }).status === 0;
 
-/*CI sets VGT_REQUIRE_GCC=1: there a missing compiler is a failure, never a quiet skip*/
-if (!hasGcc && (process.env['VGT_REQUIRE_GCC'] === '1'))
+/*GNU make is "mingw32-make" in a plain MinGW install*/
+const MAKE = ['make', 'mingw32-make'].find((name) => spawnSync(name, ['--version'], { encoding: 'utf8' }).status === 0);
+const hasToolchain = hasGcc && (MAKE !== undefined);
+
+/*CI sets VGT_REQUIRE_GCC=1: there a missing compiler or make is a failure, never a quiet skip*/
+if (!hasToolchain && (process.env['VGT_REQUIRE_GCC'] === '1'))
 {
-	throw new Error('VGT_REQUIRE_GCC=1 but "gcc" isn\'t on the PATH. The example ECUs must be booted in CI.');
+	throw new Error('VGT_REQUIRE_GCC=1 but "gcc" or "make" (or "mingw32-make") isn\'t on the PATH. The example ECUs must be built and booted in CI.');
 }
 
-if (!hasGcc)
+if (!hasToolchain)
 {
-	console.warn('[ecu.test] skipped: "gcc" isn\'t on the PATH, install it to boot the example ECUs.');
+	console.warn('[ecu.test] skipped: "gcc" or "make" isn\'t on the PATH, install both to build and boot the example ECUs.');
 }
 
 const RUNTIME = fileURLToPath(new URL('../../../../runtime/', import.meta.url));
 const EXAMPLE_URL = new URL('../../../../examples/vehicle-speed/', import.meta.url);
 const SRC = fileURLToPath(new URL('src/', EXAMPLE_URL));
 const work = mkdtempSync(join(tmpdir(), 'vgt-ecu-'));
-const exe = (name: string): string => join(work, (process.platform === 'win32') ? `${name}.exe` : name);
-
-/*Winsock lives in its own library*/
-const LIBS = (process.platform === 'win32') ? ['-lws2_32'] : [];
-
-/*the whole stack under the RTE, the same for both ECUs*/
-const MODULES = ['Os/Os.c', 'Os/Os_Host.c', 'EcuM/EcuM.c', 'EcuM/EcuM_Main.c', 'CanSM/CanSM.c', 'Com/Com.c', 'PduR/PduR.c', 'CanIf/CanIf.c', 'Can/Can.c', 'VCan/VCan.c', 'VCan/VCan_Os.c', 'Det/Det.c'].map((path) => join(RUNTIME, path));
-const GENERATED = ['Can_Cfg.c', 'CanIf_Cfg.c', 'PduR_Cfg.c', 'Com_Cfg.c', 'Os_Cfg.c', 'EcuM_Callout_Stubs.c'];
-const FOLDERS = ['Os', 'EcuM', 'CanSM', 'Com', 'PduR', 'CanIf', 'Can', 'ComStack', 'Det', 'VCan'].map((folder) => join(RUNTIME, folder));
+const exe = (name: string): string => join(work, name, (process.platform === 'win32') ? `${name}.exe` : name);
 
 /*how many speeds the dashboard has to show, and how long that may take*/
 const SPEEDS = 20;
@@ -83,34 +75,24 @@ function inputs(): { name: string; text: string }[]
 }
 
 
-/*writes generated files into a folder of work/*/
-function writeAll(folder: string, files: readonly { name: string; text: string }[]): string
+/*one virtual ECU built the way "vgt build" does it: its generated build folder in work/<ecu>/, then make; the
+  application folder is work/app/ (a copy of the example's src/, so it's on the same drive as the build folder),
+  and DashboardEcu links the probe in place of Dashboard.c through make's APP_SRCS; make's status and output*/
+function build(ecu: string, application: string | undefined): { status: number | null; output: string }
 {
-	const path = join(work, folder);
+	const result = generateBuild(inputs(), `/${ecu}_Bsw`, '../app', VERSION);
 
-	mkdirSync(path, { recursive: true });
-	files.forEach((file) => { writeFileSync(join(path, file.name), file.text); });
+	expect(result.issues).toEqual([]);
+	result.files.forEach((file) =>
+	{
+		mkdirSync(dirname(join(work, ecu, file.name)), { recursive: true });
+		writeFileSync(join(work, ecu, file.name), file.text);
+	});
 
-	return path;
-}
+	const overrides = (application === undefined) ? [] : [`APP_SRCS=../app/${application}`];
+	const made = spawnSync(MAKE ?? 'make', ['-s', '-C', join(work, ecu), ...overrides], { encoding: 'utf8' });
 
-
-/*one virtual ECU: the runtime, its generated configuration and RTE, and its application; gcc's status and output*/
-function build(ecu: string, application: string): { status: number | null; output: string }
-{
-	const all = inputs();
-	const config = generateConfig(all, `/${ecu}_Bsw`, VERSION);
-	const rte = generateRte(all, `/${ecu}_Bsw`, VERSION);
-
-	expect([...config.issues, ...rte.issues]).toEqual([]);
-
-	const bsw = writeAll(`${ecu}-bsw`, config.files);
-	const rteFolder = writeAll(`${ecu}-rte`, rte.files);
-	const includes = [join(work, 'gen'), bsw, rteFolder, ...FOLDERS, SRC].flatMap((folder) => ['-I', folder]);
-	const sources = [...MODULES, ...GENERATED.map((name) => join(bsw, name)), join(rteFolder, 'Rte.c'), application];
-	const result = spawnSync('gcc', [...FLAGS, ...includes, ...sources, '-o', exe(ecu), ...LIBS], { encoding: 'utf8' });
-
-	return { status: result.status, output: `${result.stdout}${result.stderr}` };
+	return { status: made.status, output: `${made.stdout}${made.stderr}` };
 }
 
 
@@ -123,22 +105,21 @@ function randomBus(): number
 
 /******************* Tests *******************/
 
-describe.skipIf(!hasGcc)('the vehicle-speed example as two virtual ECUs (gcc): EcuM boots each one, the Os schedules its runnables (roadmap X4)', () =>
+describe.skipIf(!hasToolchain)('the vehicle-speed example as two virtual ECUs built by their generated Makefiles (gcc, make): EcuM boots each one, the Os schedules its runnables (roadmap X4, X5)', () =>
 {
-	/*the contract headers both applications compile against*/
+	/*the applications both ECUs build with, and the probe next to them*/
 	beforeAll(() =>
 	{
-		const contract = generateContract(inputs(), VERSION);
-
-		expect(contract.issues).toEqual([]);
-		writeAll('gen', contract.files);
+		mkdirSync(join(work, 'app'));
+		readdirSync(SRC).forEach((name) => { copyFileSync(join(SRC, name), join(work, 'app', name)); });
+		copyFileSync(join(RUNTIME, 'EcuM', 'test', 'Probe_Dashboard.c'), join(work, 'app', 'Probe_Dashboard.c'));
 	});
 
 
 	it('SensorEcu sends a rising speed every 10 ms and DashboardEcu shows it: EcuM_Init, StartOS, Task_Startup, Task_Bsw and the runnables [SWS_EcuM_02411, SWS_EcuM_02806]', async () =>
 	{
-		expect(build('SensorEcu', join(SRC, 'SpeedSensor.c'))).toEqual({ status: 0, output: '' });
-		expect(build('DashboardEcu', join(RUNTIME, 'EcuM', 'test', 'Probe_Dashboard.c'))).toEqual({ status: 0, output: '' });
+		expect(build('SensorEcu', undefined)).toEqual({ status: 0, output: '' });
+		expect(build('DashboardEcu', 'Probe_Dashboard.c')).toEqual({ status: 0, output: '' });
 
 		const env = { ...process.env, VGT_VCAN_BUS: String(randomBus()) };
 		const started = Date.now();

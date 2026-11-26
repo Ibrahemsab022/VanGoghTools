@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           18-11-2026
- * Last Update:     05:29 AM, Thursday, November 26, 2026
+ * Last Update:     05:56 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -153,7 +153,7 @@ export function generateRte(inputs: readonly { name: string; text: string }[], p
 function planRte(model: ArModel, rte: EcucModuleValues, com: EcucModuleValues, issues: ModelIssue[]): RtePlan | undefined
 {
 	const file = model.byPath.get(rte.path)?.[0]?.file as ModelFile;
-	const instances = rte.containers.filter((item) => lastName(item.definitionPath ?? '') === 'RteSwComponentInstance');
+	const instances = rteInstances(rte);
 	const prototypes = instances.map((instance) => referenceTo(instance, 'RteSoftwareComponentInstanceRef')?.valuePath ?? '');
 	const view = viewOf(model, prototypes);
 
@@ -290,6 +290,30 @@ function bswTask(os: EcucModuleValues, com: EcucModuleValues, hasCan: boolean): 
 	];
 
 	return { task: BSW_TASK, calls, headers: [...(hasCan ? ['Can.h'] : []), 'SchM_Com.h'] };
+}
+
+
+/**
+ * 	Description:                This Function is used to find the ECU whose RTE a package configures: the one all its
+ * 								RteSwComponentInstances run on [ECUC_Rte_09005, TPS_SYST_01140]
+ * 	Parameters:                 - model: the checked model
+ * 								- rte: the package's Rte module configuration
+ * 	Returns:                    - EcuView of that ECU, or undefined when the instances aren't mapped onto one ECU
+ * 	Preconditions:              - None
+ * 	Side effects:               No side effects
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ */
+export function rteEcuView(model: ArModel, rte: EcucModuleValues): EcuView | undefined
+{
+	return viewOf(model, rteInstances(rte).map((instance) => referenceTo(instance, 'RteSoftwareComponentInstanceRef')?.valuePath ?? ''));
+}
+
+
+/*the RteSwComponentInstance containers of an Rte configuration*/
+function rteInstances(rte: EcucModuleValues): EcucContainerValue[]
+{
+	return rte.containers.filter((item) => lastName(item.definitionPath ?? '') === 'RteSwComponentInstance');
 }
 
 
