@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     06:28 AM, Thursday, November 26, 2026
+ * Last Update:     06:39 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -138,8 +138,8 @@ describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - re
 			expect(files.get(join('build', ecu, 'Makefile')), ecu).toBe(readFileSync(new URL(`build/${ecu}/Makefile`, EXAMPLE_URL), 'utf8'));
 		}
 
-		/*the simulator's bus description (step 14)*/
-		expect(files.get(join('sim', 'bus.json'))).toBe(readFileSync(new URL('sim/bus.json', EXAMPLE_URL), 'utf8'));
+		/*the simulator's bus description (step 14), stored under --out as typed*/
+		expect(files.get('sim/bus.json')).toBe(readFileSync(new URL('sim/bus.json', EXAMPLE_URL), 'utf8'));
 
 		for (const path of [...generated, ...views, ...configs])
 		{
