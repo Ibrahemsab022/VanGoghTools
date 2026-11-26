@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     06:01 AM, Thursday, November 26, 2026
+ * Last Update:     06:28 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { dirname, join, relative, sep } from 'node:path';
 
-import { checkBehaviors, checkCompositions, checkEcucValues, checkMappings, checkReferences, checkRteConfig, checkSystem, generateBuild, generateConfig, generateContract, generateRte, generateEcuExtract, generateEcuView, loadBundledDefinitions, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
+import { checkBehaviors, checkCompositions, checkEcucValues, checkMappings, checkReferences, checkRteConfig, checkSystem, generateBuild, generateBusDescription, generateConfig, generateContract, generateRte, generateEcuExtract, generateEcuView, loadBundledDefinitions, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
 import type { fetchSchema, ModelIssue, SchemaIndex, validateAgainstSchema } from '@vangoghtools/core';
 
 import { AUTHOR_USAGE, runAuthor } from './author.js';
@@ -60,7 +60,7 @@ export interface CliIo
 
 /******************* Constants *******************/
 
-const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE, 'vgt generate contract <folder> --out <dir>', 'vgt generate config <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate rte <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>']
+const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE, 'vgt generate contract <folder> --out <dir>', 'vgt generate config <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate rte <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>', 'vgt export bus <folder> --out <bus.json>']
 	.map((line, index) => ((index === 0) ? `Usage: ${line}` : `       ${line}`)).join('\n');
 
 
@@ -132,6 +132,12 @@ export async function run(args: readonly string[], io: CliIo): Promise<CliResult
 	if ((args[0] === 'extract') && (args.length === 6) && (args[2] === '--ecu') && (args[4] === '--out'))
 	{
 		return extract(args[1] ?? '', args[3] ?? '', args[5] ?? '', io);
+	}
+
+	/*vgt export bus <folder> --out <bus.json>*/
+	if ((args[0] === 'export') && (args[1] === 'bus') && (args.length === 5) && (args[3] === '--out'))
+	{
+		return exportBus(args[2] ?? '', args[4] ?? '', io);
 	}
 
 	/*vgt swc new, vgt port add, ... (undefined means it isn't one of them)*/
@@ -522,6 +528,53 @@ function extract(folder: string, ecuPath: string, out: string, io: CliIo): CliRe
 
 		io.writeFile(out, result.text);
 		return { exitCode: 0, output: `Wrote the ${arxml ? 'ECU_EXTRACT' : 'view'} of ${ecuPath} to ${out}` };
+	}
+
+	catch (error)
+	{
+		return { exitCode: 1, output: `error: ${messageOf(error)}` };
+	}
+}
+
+
+/**************************************************************************************************************
+ * 	Description:                This Function is used to write the bus description the simulator reads (vgt-sim)
+ * 	Parameters:                 - folder: the project folder, every .arxml in it is loaded
+ * 								- out: the .json file
+ * 								- io: file access
+ * 	Returns:                    - CliResult: the written file, or why nothing was written (exit code 1)
+ * 	Preconditions:              - None
+ * 	Side effects:               Writes the file through io.writeFile, only when there's no issue at all
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ *************************************************************************************************************/
+function exportBus(folder: string, out: string, io: CliIo): CliResult
+{
+	if (!out.toLowerCase().endsWith('.json'))
+	{
+		return { exitCode: 1, output: `error: ${out} has to end in .json, the bus description is JSON so the Python simulator can read it without parsing ARXML.` };
+	}
+
+	try
+	{
+		const inputs = io.listArxml(folder).map((path) => ({ name: path, text: io.readFile(path) }));
+
+		if (inputs.length === 0)
+		{
+			return { exitCode: 1, output: `error: ${folder} has no .arxml files, there's no system to describe.` };
+		}
+
+		const result = generateBusDescription(inputs, VERSION);
+
+		if (result.issues.length > 0)
+		{
+			const lines = result.issues.map((issue) => `${issue.file}:${issue.line}:${issue.column}: ${issue.severity}: ${issue.message}`);
+
+			return { exitCode: 1, output: ['error: nothing was written, fix these first:', ...lines].join('\n') };
+		}
+
+		io.writeFile(out, result.text);
+		return { exitCode: 0, output: `Wrote the bus description to ${out}; run it with "vgt-sim run ${out}"` };
 	}
 
 	catch (error)

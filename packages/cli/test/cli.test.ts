@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     06:09 AM, Thursday, November 26, 2026
+ * Last Update:     06:28 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -564,5 +564,29 @@ describe('vgt generate build / vgt build', () =>
 		expect((await run(['build', 'examples/vehicle-speed', '--package', '/SensorEcu_Bsw'], NO_FILES)).output).toContain('vgt build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>');
 		expect((await run(['generate', 'build', '.'], NO_FILES)).output).toContain('vgt generate build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>');
 		expect(await run(['generate', 'build', '.', '--package', '/Nope', '--src', 'src', '--out', 'b'], filesFrom(EXAMPLE))).toMatchObject({ exitCode: 1, output: expect.stringContaining('error: "/Nope" isn\'t a package of this folder.') });
+	});
+});
+
+
+describe('vgt export bus', () =>
+{
+	const EXAMPLE = ['DataTypes', 'Interfaces', 'SpeedSensor', 'Dashboard', 'Composition', 'Network'].map((name) => `examples/vehicle-speed/${name}.arxml`);
+
+
+	it('writes the committed sim/bus.json and says how to run it', async () =>
+	{
+		const result = await run(['export', 'bus', 'examples/vehicle-speed', '--out', 'sim/bus.json'], filesFrom(EXAMPLE));
+
+		expect(result).toEqual({ exitCode: 0, output: 'Wrote the bus description to sim/bus.json; run it with "vgt-sim run sim/bus.json"' });
+		expect(written).toEqual([{ path: 'sim/bus.json', text: readFileSync(new URL('../../../examples/vehicle-speed/sim/bus.json', import.meta.url), 'utf8') }]);
+	});
+
+
+	it('refuses another extension, explains an empty folder, and shows the usage for missing arguments', async () =>
+	{
+		expect((await run(['export', 'bus', '.', '--out', 'bus.txt'], NO_FILES)).output).toBe('error: bus.txt has to end in .json, the bus description is JSON so the Python simulator can read it without parsing ARXML.');
+		expect((await run(['export', 'bus', 'empty', '--out', 'bus.json'], NO_FILES)).output).toBe('error: empty has no .arxml files, there\'s no system to describe.');
+		expect((await run(['export', 'bus', '.'], NO_FILES)).output).toContain('vgt export bus <folder> --out <bus.json>');
+		expect(written).toEqual([]);
 	});
 });

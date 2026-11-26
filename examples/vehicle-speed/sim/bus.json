@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "generator": "VanGoghTools 0.0.1",
+  "autosar": "R22-11",
+  "system": "/System/VehicleSpeedSystem",
+  "channels": [
+    {
+      "path": "/Network/VehicleCan/VehicleCan_Channel",
+      "baudrate": 500000,
+      "frames": [
+        {
+          "name": "SpeedFrame",
+          "path": "/Frames/SpeedFrame",
+          "id": 256,
+          "extended": false,
+          "length": 2,
+          "senders": [
+            "SensorEcu"
+          ],
+          "receivers": [
+            "DashboardEcu"
+          ],
+          "pdus": [
+            {
+              "name": "SpeedPdu",
+              "path": "/Pdus/SpeedPdu",
+              "startPosition": 0,
+              "length": 2,
+              "signals": [
+                {
+                  "name": "VehicleSpeed",
+                  "path": "/Signals/VehicleSpeed",
+                  "startPosition": 0,
+                  "length": 16,
+                  "byteOrder": "MOST-SIGNIFICANT-BYTE-LAST",
+                  "systemSignal": "/Signals/VehicleSpeed_System"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

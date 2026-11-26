@@ -101,3 +101,8 @@ vgt generate rte . --package /DashboardEcu_Bsw --out rte/DashboardEcu
 #     Start both ECUs and they talk over the virtual CAN bus.
 vgt generate build . --package /SensorEcu_Bsw --src src --out build/SensorEcu
 vgt generate build . --package /DashboardEcu_Bsw --src src --out build/DashboardEcu
+
+# 14. The bus for the simulator: every frame on the CAN channel with its id, its sender and receivers and where each
+#     signal sits in it, as JSON (sim/bus.json), so the Python simulator never has to read ARXML. "vgt-sim run
+#     sim/bus.json --simulate SensorEcu --set VehicleSpeed=88" then plays SensorEcu next to the DashboardEcu executable.
+vgt export bus . --out sim/bus.json
