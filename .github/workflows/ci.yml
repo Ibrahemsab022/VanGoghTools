@@ -84,3 +84,17 @@ jobs:
           VGT_REQUIRE_SCHEMA: '1'
           VGT_REQUIRE_GCC: '1'
           VGT_REQUIRE_SPECS: '1'
+
+      # the simulator (roadmap T1): its own tests, then both example ECUs (built through the vgt CLI) against it
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - run: pip install -e "simulator[test]"
+
+      - run: ruff check simulator
+
+      - run: pytest simulator
+        env:
+          # building and running the example ECUs must happen here, a skip counts as a failure
+          VGT_REQUIRE_GCC: '1'

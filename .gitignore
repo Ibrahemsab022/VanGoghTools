@@ -14,3 +14,10 @@ coverage/
 # "vgt build" output in the example: only the generated Makefiles are committed (golden files)
 examples/vehicle-speed/build/*/*
 !examples/vehicle-speed/build/*/Makefile
+
+# Python (simulator/)
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
