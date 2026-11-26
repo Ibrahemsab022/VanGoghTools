@@ -61,14 +61,16 @@ vgt extract . --ecu /Ecus/DashboardEcu --out extract/DashboardEcu.txt
 vgt extract . --ecu /Ecus/SensorEcu --out extract/SensorEcu.arxml
 vgt extract . --ecu /Ecus/DashboardEcu --out extract/DashboardEcu.arxml
 
-# 9. The BSW configuration of each ECU (EcuC, Com, PduR, CanIf, Can, Det), derived from what the ECU sends and receives
-#    (the extract above): PDUs, signals, routing paths, CAN ids, hardware objects, the controller's baudrate. Os + Rte
-#    come from the events of the ECU's SWCs: Task_Init runs the init runnables, one Task_<n>ms per timing period with
-#    a cyclic alarm, Task_DataReceived the data-received ones, and every event is mapped onto its task. Det comes
-#    without hooks, and EcuC picks the smallest PduIdType/PduLengthType that fits the ECU's PDUs. What the
-#    system can't say (polling, bit timing, priorities, main function periods...) comes from VanGoghTools' virtual-ECU
-#    profile; the command lists those values, and "vgt config set" changes any of them, checked against the module's
-#    definition.
+# 9. The BSW configuration of each ECU (EcuC, Com, PduR, CanIf, Can, Det, EcuM), derived from what the ECU sends and
+#    receives (the extract above): PDUs, signals, routing paths, CAN ids, hardware objects, the controller's baudrate.
+#    Os + Rte come from the events of the ECU's SWCs: Task_Init runs the init runnables, one Task_<n>ms per timing
+#    period with a cyclic alarm, Task_DataReceived the data-received ones, and every event is mapped onto its task.
+#    Two more tasks run the ECU itself: Task_Startup starts by itself and calls EcuM_StartupTwo, and Task_Bsw runs
+#    the BSW main functions every 10 ms. EcuM gets the application mode and its init lists (Det, then Can, CanIf,
+#    PduR, Com, in INDEX order). Det comes without hooks, and EcuC picks the smallest PduIdType/PduLengthType that
+#    fits the ECU's PDUs. What the system can't say (polling, bit timing, priorities, main function periods...)
+#    comes from VanGoghTools' virtual-ECU profile; the command lists those values, and "vgt config set" changes any
+#    of them, checked against the module's definition.
 vgt config derive SensorEcu_Bsw.arxml --ecu /Ecus/SensorEcu
 vgt config derive DashboardEcu_Bsw.arxml --ecu /Ecus/DashboardEcu
 
@@ -80,13 +82,14 @@ vgt generate contract . --out gen
 #     Also ComStack_Cfg.h (PduIdType and PduLengthType, from EcuC) and Det_Externals.h (the prototypes of the
 #     configured Det hooks), Can_Cfg.c (the hardware objects of the runtime's Can driver), CanIf_Cfg.c (its
 #     L-PDUs with their Can and PduR ids), PduR_Cfg.c (the routing between Com and CanIf), Com_Cfg.c (the signals
-#     and I-PDUs of the runtime's Com, with the RTE's callback), SchM_Com.h (Com's main functions) and Os_Cfg.c
-#     (the tasks, counters and alarms of the runtime's Os; Os_Cfg.h names them, e.g. Task_10ms).
+#     and I-PDUs of the runtime's Com, with the RTE's callback), SchM_Com.h (Com's main functions), Os_Cfg.c
+#     (the tasks, counters and alarms of the runtime's Os; Os_Cfg.h names them, e.g. Task_10ms) and
+#     EcuM_Callout_Stubs.c (the init lists as EcuM_AL_DriverInitZero/One, and the body of Task_Startup).
 vgt generate config . --package /SensorEcu_Bsw --out bsw/SensorEcu
 vgt generate config . --package /DashboardEcu_Bsw --out bsw/DashboardEcu
 
 # 12. The RTE of each ECU: Rte.c with the APIs on top of COM (Rte_Write -> Com_SendSignal, Rte_Read ->
 #     Com_ReceiveSignal), the task bodies that call the runnables in their mapped order, Rte_Start/Rte_Stop and the
-#     callback COM calls when a signal arrives (Rte_COMCbk). Linking comes with the BSW runtime (phase 6).
+#     callback COM calls when a signal arrives (Rte_COMCbk), and Task_Bsw, which calls the BSW main functions.
 vgt generate rte . --package /SensorEcu_Bsw --out rte/SensorEcu
 vgt generate rte . --package /DashboardEcu_Bsw --out rte/DashboardEcu

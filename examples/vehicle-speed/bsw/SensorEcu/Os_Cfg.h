@@ -37,6 +37,7 @@
 /*[SWS_Os_00001, OSEK OS 2.2.3 13.2.5, 13.6.4, 13.7.3] each task, alarm, counter and application mode by its container's name,
   the index of its row in Os_Cfg.c; and the constants of each counter*/
 #define Alarm_10ms 0u /* [ECUC_Os_00003] OsAlarm */
+#define Alarm_Bsw 1u /* [ECUC_Os_00003] OsAlarm */
 #define OSDEFAULTAPPMODE 0u /* [ECUC_Os_00022] OsAppMode */
 #define OSMAXALLOWEDVALUE_SystemTimer 65535u /* [ECUC_Os_00027, OSEK OS 2.2.3 13.6.4] */
 #define OSMINCYCLE_SystemTimer 1u /* [ECUC_Os_00028, OSEK OS 2.2.3 13.6.4] */
@@ -44,7 +45,9 @@
 #define RES_SCHEDULER 0u /* [ECUC_Os_00049] OsUseResScheduler */
 #define SystemTimer 0u /* [ECUC_Os_00026] OsCounter */
 #define Task_10ms 0u /* [ECUC_Os_00073] OsTask */
-#define Task_Init 1u /* [ECUC_Os_00073] OsTask */
+#define Task_Bsw 1u /* [ECUC_Os_00073] OsTask */
+#define Task_Init 2u /* [ECUC_Os_00073] OsTask */
+#define Task_Startup 3u /* [ECUC_Os_00073] OsTask */
 
 
 #endif /* OS_CFG_H */

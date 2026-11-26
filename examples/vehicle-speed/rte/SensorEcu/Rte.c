@@ -25,11 +25,16 @@
 /*the OS services the task bodies use*/
 #include "Os.h"
 
+/*the BSW main functions the BSW task calls*/
+#include "Can.h"
+#include "SchM_Com.h"
+
 
 /******************* Tasks *******************/
 
 /*the tasks this RTE activates or runs*/
 DeclareTask(Task_10ms);
+DeclareTask(Task_Bsw);
 DeclareTask(Task_Init);
 
 
@@ -193,6 +198,35 @@ TASK(Task_Init)
 		Rte_bSensor_Ev_Init_Pending = FALSE;
 		SpeedSensor_Init();
 	}
+
+	/*a basic task ends itself*/
+	(void)TerminateTask();
+}
+#define OS_STOP_SEC_CODE
+#include "Os_MemMap.h"
+
+
+/*[SWS_Rte_04557] the task body in the OS code section, CODE since the tasks name no SwAddrMethod yet*/
+#define OS_START_SEC_CODE
+#include "Os_MemMap.h"
+/**************************************************************************************************************
+ * 	Description:                This Function is the body of Task_Bsw, the OS runs it every period: the BSW main functions, a stand-in
+ * 	                            until BSW events are mapped onto tasks (SchM)
+ * 	Parameters:                 - void
+ * 	Returns:                    - void
+ * 	Preconditions:              - The OS activated the task
+ * 	Side effects:               Runs Can_MainFunction_Read, Com_MainFunctionTx_MainTx, Can_MainFunction_Write, Can_MainFunction_Mode
+ * 	Post Conditions:            The task terminates
+ * 	Synch/Asynch:               Synch.
+ * 	Reentrant/NonReentrant:     Non
+ *************************************************************************************************************/
+TASK(Task_Bsw)
+{
+	/*receive first, so a frame reaches COM in this cycle, then send, then the controller modes*/
+	Can_MainFunction_Read();
+	Com_MainFunctionTx_MainTx();
+	Can_MainFunction_Write();
+	Can_MainFunction_Mode();
 
 	/*a basic task ends itself*/
 	(void)TerminateTask();

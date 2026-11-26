@@ -20,33 +20,55 @@
 /******************* Task bodies *******************/
 
 /*[OSEK OS 2.2.3 13.2.5] the RTE or the application defines each body with TASK(<name>)*/
+TASK(Task_Bsw);
 TASK(Task_DataReceived);
 TASK(Task_Init);
+TASK(Task_Startup);
 
 
 /******************* Tasks *******************/
 
 /*[ECUC_Os_00073] index = the task's name in Os_Cfg.h: body, OsTaskPriority (0 is the lowest), OsTaskSchedule and the
   application modes it autostarts in, one bit per OsAppMode [ECUC_Os_00075, 00076, 00080]*/
-static const Os_Task_t Os_astTasks[2] =
+static const Os_Task_t Os_astTasks[4] =
 {
-	/*0: Task_DataReceived*/
+	/*0: Task_Bsw*/
+	{ Os_Task_Task_Bsw, 1u, OS_SCHEDULE_FULL, 0x00000000u },
+	/*1: Task_DataReceived*/
 	{ Os_Task_Task_DataReceived, 0u, OS_SCHEDULE_FULL, 0x00000000u },
-	/*1: Task_Init*/
-	{ Os_Task_Task_Init, 1u, OS_SCHEDULE_FULL, 0x00000000u }
+	/*2: Task_Init*/
+	{ Os_Task_Task_Init, 2u, OS_SCHEDULE_FULL, 0x00000000u },
+	/*3: Task_Startup*/
+	{ Os_Task_Task_Startup, 3u, OS_SCHEDULE_FULL, 0x00000001u }
 };
 
-static Os_TaskState_t Os_astTaskStates[2];
+static Os_TaskState_t Os_astTaskStates[4];
 
 
 /******************* Counters *******************/
 
-/*none in this configuration*/
+/*[ECUC_Os_00026] index = the counter's name in Os_Cfg.h: OsCounterMaxAllowedValue, OsCounterTicksPerBase, OsCounterMinCycle,
+  OsCounterType and, for a HARDWARE counter, the microseconds of one tick (OsSecondsPerTick) [ECUC_Os_00027 - 00030, 00255]*/
+static const Os_Counter_t Os_astCounters[1] =
+{
+	/*0: SystemTimer*/
+	{ 65535u, 1u, 1u, OS_COUNTER_HARDWARE, 1000u }
+};
+
+static Os_CounterState_t Os_astCounterStates[1];
 
 
 /******************* Alarms *******************/
 
-/*none in this configuration*/
+/*[ECUC_Os_00003] index = the alarm's name in Os_Cfg.h: counter, task it activates, OsAlarmAutostartType, OsAlarmAlarmTime,
+  OsAlarmCycleTime and the application modes it autostarts in [ECUC_Os_00005, 00008 - 00013]*/
+static const Os_Alarm_t Os_astAlarms[1] =
+{
+	/*0: Alarm_Bsw, activates Task_Bsw*/
+	{ 0u, 0u, OS_AUTOSTART_RELATIVE, 10u, 10u, 0x00000001u }
+};
+
+static Os_AlarmState_t Os_astAlarmStates[1];
 
 
 /******************* Config set *******************/
@@ -54,14 +76,14 @@ static Os_TaskState_t Os_astTaskStates[2];
 /*what the Os works with; everything here is pre-compile*/
 const Os_ConfigType Os_Config =
 {
-	2u, /* tasks */
+	4u, /* tasks */
 	Os_astTasks,
 	Os_astTaskStates,
-	0u, /* counters */
-	NULL_PTR,
-	NULL_PTR,
-	0u, /* alarms */
-	NULL_PTR,
-	NULL_PTR,
+	1u, /* counters */
+	Os_astCounters,
+	Os_astCounterStates,
+	1u, /* alarms */
+	Os_astAlarms,
+	Os_astAlarmStates,
 	1u /* application modes [ECUC_Os_00022] */
 };

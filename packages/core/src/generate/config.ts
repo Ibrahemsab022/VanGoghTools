@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           17-11-2026
- * Last Update:     02:37 PM, Saturday, November 21, 2026
+ * Last Update:     05:29 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -25,6 +25,7 @@ import { childText, lastName, readEcucModuleValues, shortNameOf } from '../model
 import { canConfigSource } from './can.js';
 import { canIfConfigSource } from './canif.js';
 import { comConfigSource } from './com.js';
+import { ecumCalloutSource, ecumSymbols } from './ecum.js';
 import { osConfigSource, osSymbols } from './os.js';
 import { pdurConfigSource } from './pdur.js';
 import type { ContractResult } from './contract.js';
@@ -61,6 +62,7 @@ const NUMERIC_DEFS: ReadonlySet<string> = new Set(['ECUC-BOOLEAN-PARAM-DEF', 'EC
 
 /*what the symbolic names section says about its names*/
 const SYMBOLS_INTRO = '/*[TPS_ECUC_02108, SWS_BSW_00200] <Mip>Conf_<container definition>_<container>, for the modules using these handles*/';
+const ECUM_SYMBOLS_INTRO = '/*the application mode EcuM_Init starts the OS in (SWS_EcuM Figure 7.4), a name from Os_Cfg.h*/';
 const OS_SYMBOLS_INTRO = '/*[SWS_Os_00001, OSEK OS 2.2.3 13.2.5, 13.6.4, 13.7.3] each task, alarm, counter and application mode by its container\'s name,\n  the index of its row in Os_Cfg.c; and the constants of each counter*/';
 
 
@@ -69,7 +71,7 @@ const OS_SYMBOLS_INTRO = '/*[SWS_Os_00001, OSEK OS 2.2.3 13.2.5, 13.6.4, 13.7.3]
 /**
  * 	Description:                This Function is used to generate <Module>_Cfg.h for every module configuration of one package,
  * 								plus ComStack_Cfg.h from EcuC, Det_Externals.h from Det, and Can_Cfg.c, CanIf_Cfg.c, PduR_Cfg.c,
- * 								Com_Cfg.c with SchM_Com.h, and Os_Cfg.c
+ * 								Com_Cfg.c with SchM_Com.h, Os_Cfg.c and EcuM_Callout_Stubs.c
  * 	Parameters:                 - inputs: every .arxml of the project
  * 								- packagePath: the package with one ECU's module configurations, e.g. /SensorEcu_Bsw
  * 								- version: the tool version, written into each file's header
@@ -128,8 +130,14 @@ export function generateConfig(inputs: readonly { name: string; text: string }[]
 			found.symbols.sort((a, b) => ((a.name < b.name) ? -1 : 1));
 		}
 
+		/*[SWS_EcuM_02411] StartOS(ECUM_DEFAULT_APP_MODE)*/
+		if (mip === 'EcuM')
+		{
+			found.symbols.push(...ecumSymbols(module));
+		}
+
 		issues.push(...found.issues);
-		files.set(name, headerText(name, module.path, found, version, (mip === 'Os') ? OS_SYMBOLS_INTRO : SYMBOLS_INTRO));
+		files.set(name, headerText(name, module.path, found, version, (mip === 'Os') ? OS_SYMBOLS_INTRO : (mip === 'EcuM') ? ECUM_SYMBOLS_INTRO : SYMBOLS_INTRO));
 
 		/*[SWS_Comtype_00015, SWS_Comtype_00030] the ECU's PduIdType and PduLengthType come from EcuC's Pdu collection*/
 		const idType = valuesOf(module, 'PduIdTypeEnum')[0];
@@ -153,6 +161,19 @@ export function generateConfig(inputs: readonly { name: string; text: string }[]
 
 			issues.push(...com.issues);
 			com.files.forEach((item) => { files.set(item.name, item.text); });
+		}
+
+		/*[SWS_EcuM_02990] the init list callouts and the startup task go into EcuM_Callout_Stubs.c*/
+		if (mip === 'EcuM')
+		{
+			const callouts = ecumCalloutSource(module, modules, file, version);
+
+			issues.push(...callouts.issues);
+
+			if (callouts.text !== undefined)
+			{
+				files.set('EcuM_Callout_Stubs.c', callouts.text);
+			}
 		}
 
 		/*SWS_BSWGeneral Table 5.1: the tables of Can, CanIf, PduR and Os go into their pre-compile configuration sources*/

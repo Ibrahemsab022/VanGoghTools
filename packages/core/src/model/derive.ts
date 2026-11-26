@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           derive.ts
- * @brief:          Derives one ECU's EcuC, Com, PduR, CanIf and Can configuration from its ECU extract
+ * @brief:          Derives one ECU's EcuC, Com, PduR, CanIf, Can, Det, Os, Rte and EcuM configuration from its ECU extract
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     02:36 PM, Saturday, November 21, 2026
+ * Last Update:     05:29 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -40,6 +40,14 @@ const OFF = 'not used by the virtual ECU';
 const TICK_SECONDS = 0.001;
 const APP_MODE = 'OSDEFAULTAPPMODE';
 
+/*the task that runs the BSW main functions, every 10 ms like their configured periods (PERIOD); a stand-in until BSW
+  events are mapped onto tasks*/
+export const BSW_TASK = 'Task_Bsw';
+const BSW_PERIOD_MS = 10;
+
+/*the autostart task that calls EcuM_StartupTwo [SWS_EcuM_02806]; the generators find both tasks by name*/
+export const STARTUP_TASK = 'Task_Startup';
+
 /*PduR's view of the two modules around it [ECUC_PduR_00295]: which APIs each one has, the rest is false*/
 const PDUR_APIS: Readonly<Record<'Com' | 'CanIf', readonly string[]>> = {
 	Com: ['PduRCommunicationInterface', 'PduRRxIndication', 'PduRTransmit', 'PduRTxConfirmation', 'PduRUpperModule'],
@@ -67,7 +75,7 @@ interface TaskPlan
 /**
  * 	Description:                This Function is used to write one ECU's whole BSW configuration into a new file: the
  * 								communication stack (EcuC, Com, PduR, CanIf, Can) from what its ECU extract sends and
- * 								receives, Os + Rte from the events of its software components, and Det
+ * 								receives, Os + Rte from the events of its software components, Det, and EcuM
  * 	Parameters:                 - builder: lookups and insertion for the (empty) target file
  * 								- action: the ECU-INSTANCE
  * 	Returns:                    - Applied: the package /<Ecu>_Bsw, verb Derived
@@ -97,7 +105,7 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 
 	const adds: Extract<AuthorAction, { kind: 'configAdd' }>[] = [];
 	const sets: { action: Extract<AuthorAction, { kind: 'configSet' }>; note?: string }[] = [];
-	const add = (path: string, definition: string): void => { adds.push({ kind: 'configAdd', path, definition }); };
+	const add = (path: string, definition: string, index?: number): void => { adds.push((index === undefined) ? { kind: 'configAdd', path, definition } : { kind: 'configAdd', path, definition, index }); };
 	const set = (containerPath: string, name: string, value: string | number | undefined, note?: string, append = false): void =>
 	{
 		/*a value the model doesn't have stays missing, C3 reports it as a warning*/
@@ -438,6 +446,7 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 	set(`${pkg}/Det/DetGeneral`, 'DetVersionInfoApi', 'false', OFF);
 
 	deriveOsRte(builder, view, pkg, pdus.filter((item) => !item.sent).flatMap((item) => item.pdu.signals), add, set);
+	deriveEcuM(pkg, add, set);
 
 	/*every container first (parents come before children in the list), then the values, so references go either way*/
 	for (const item of adds)
@@ -471,8 +480,10 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
  * 	Returns:                    - void
  * 	Preconditions:              - None
  * 	Side effects:               Adds to the lists of deriveConfig()
- * 	Post Conditions:            Basic tasks only (BCC1): Task_Init (highest, Rte_Start activates it [SWS_Rte_06761]), one Task_<n>ms per timing period
- * 								with a cyclic alarm (shorter period, higher priority), Task_DataReceived (lowest)
+ * 	Post Conditions:            Basic tasks only (BCC1): Task_Startup (highest, autostart, calls EcuM_StartupTwo [SWS_EcuM_02806]),
+ * 								Task_Init (Rte_Start activates it [SWS_Rte_06761]), Task_Bsw (the BSW main functions, 10 ms),
+ * 								one Task_<n>ms per timing period with a cyclic alarm (shorter period, higher priority),
+ * 								Task_DataReceived (lowest)
  * 	Synch/Asynch:               Synch.
  * 	Throws:                     Error for an event kind the layout doesn't cover, or a period that isn't a whole ms
  */
@@ -480,7 +491,9 @@ function deriveOsRte(builder: Builder, view: EcuView, pkg: string, receivedSigna
 {
 	const behaviors = readInternalBehaviors(builder.model);
 	const components = [...view.components].sort((a, b) => ((a.path < b.path) ? -1 : 1));
+	const startup: TaskPlan = { name: STARTUP_TASK, periodMs: undefined, events: [] };
 	const init: TaskPlan = { name: 'Task_Init', periodMs: undefined, events: [] };
+	const bsw: TaskPlan = { name: BSW_TASK, periodMs: BSW_PERIOD_MS, events: [] };
 	const received: TaskPlan = { name: 'Task_DataReceived', periodMs: undefined, events: [] };
 	const periodic = new Map<number, TaskPlan>();
 
@@ -524,8 +537,9 @@ function deriveOsRte(builder: Builder, view: EcuView, pkg: string, receivedSigna
 		}
 	}
 
-	/*highest priority first: init, then rate-monotonic (shorter period, higher priority), then data received*/
-	const tasks = [init, ...[...periodic.values()].sort((a, b) => (a.periodMs ?? 0) - (b.periodMs ?? 0)), received].filter((plan) => plan.events.length > 0);
+	/*highest priority first: startup, init, the BSW, then rate-monotonic (shorter period, higher priority), then data received;
+	  startup and BSW have no RTE events, they always exist*/
+	const tasks = [startup, init, bsw, ...[...periodic.values()].sort((a, b) => (a.periodMs ?? 0) - (b.periodMs ?? 0)), received].filter((plan) => (plan === startup) || (plan === bsw) || (plan.events.length > 0));
 	const os = `${pkg}/Os`;
 	const appMode = `${os}/${APP_MODE}`;
 	const counter = `${os}/SystemTimer`;
@@ -547,15 +561,13 @@ function deriveOsRte(builder: Builder, view: EcuView, pkg: string, receivedSigna
 		set(`${os}/OsOS/OsHooks`, hook, 'false', OFF);
 	}
 
-	if (periodic.size > 0)
-	{
-		add(counter, 'OsCounter');
-		set(counter, 'OsCounterMaxAllowedValue', 65535, 'a 16-bit tick counter');
-		set(counter, 'OsCounterMinCycle', 1, 'alarms may cycle every tick');
-		set(counter, 'OsCounterTicksPerBase', 1, 'one tick per counter unit');
-		set(counter, 'OsCounterType', 'HARDWARE', 'the host\'s clock is the timer unit of the virtual ECU [ECUC_Os_00255]');
-		set(counter, 'OsSecondsPerTick', String(TICK_SECONDS), '1 ms system tick of the virtual ECU');
-	}
+	/*the BSW alarm always counts on it*/
+	add(counter, 'OsCounter');
+	set(counter, 'OsCounterMaxAllowedValue', 65535, 'a 16-bit tick counter');
+	set(counter, 'OsCounterMinCycle', 1, 'alarms may cycle every tick');
+	set(counter, 'OsCounterTicksPerBase', 1, 'one tick per counter unit');
+	set(counter, 'OsCounterType', 'HARDWARE', 'the host\'s clock is the timer unit of the virtual ECU [ECUC_Os_00255]');
+	set(counter, 'OsSecondsPerTick', String(TICK_SECONDS), '1 ms system tick of the virtual ECU');
 
 	tasks.forEach((plan, index) =>
 	{
@@ -564,12 +576,19 @@ function deriveOsRte(builder: Builder, view: EcuView, pkg: string, receivedSigna
 		/*[ECUC_Os_00073] basic tasks, one activation at a time, preemptive; priority 0 is the lowest [ECUC_Os_00075]*/
 		add(task, 'OsTask');
 		set(task, 'OsTaskActivation', 1, 'basic task (BCC1): one activation at a time');
-		set(task, 'OsTaskPriority', tasks.length - 1 - index, 'init first, then shorter periods, data received last');
+		set(task, 'OsTaskPriority', tasks.length - 1 - index, 'startup first, then init, the BSW, shorter periods, data received last');
 		set(task, 'OsTaskSchedule', 'FULL', 'preemptive scheduling');
+
+		/*[SWS_EcuM_02806, ECUC_Os_00080] the task that calls EcuM_StartupTwo starts by itself in the default application mode*/
+		if (plan === startup)
+		{
+			add(`${task}/OsTaskAutostart`, 'OsTaskAutostart');
+			set(`${task}/OsTaskAutostart`, 'OsTaskAppModeRef', appMode, 'STARTUP II runs right after StartOS [SWS_EcuM_02806]');
+		}
 
 		if (plan.periodMs !== undefined)
 		{
-			const alarm = `${os}/Alarm_${plan.periodMs}ms`;
+			const alarm = `${os}/${alarmOf(plan)}`;
 			const action = `${alarm}/OsAlarmAction/OsAlarmActivateTask`;
 
 			/*[ECUC_Os_00404] the period is information for the RTE [SWS_Rte_CONSTR_09123]*/
@@ -640,14 +659,62 @@ function deriveOsRte(builder: Builder, view: EcuView, pkg: string, receivedSigna
 			/*[ECUC_Rte_09024] the alarm that activates a periodic task*/
 			if (plan.periodMs !== undefined)
 			{
-				set(mapping, 'RteUsedOsAlarmRef', `${pkg}/Os/Alarm_${plan.periodMs}ms`);
+				set(mapping, 'RteUsedOsAlarmRef', `${pkg}/Os/${alarmOf(plan)}`);
 			}
 		});
 	}
 }
 
 
+/******************* EcuM *******************/
+
+/**
+ * 	Description:                This Function is used to configure the ECU State Manager: StartOS's application mode and
+ * 								the driver init lists, Det in block 0 and the communication stack bottom up in block I
+ * 	Parameters:                 - pkg: the target package, e.g. /SensorEcu_Bsw
+ * 								- add, set: collect the containers and values, written by deriveConfig()
+ * 	Returns:                    - void
+ * 	Preconditions:              - deriveOsRte() added the OsAppMode, the other modules are in the same package
+ * 	Side effects:               Adds to the lists of deriveConfig()
+ * 	Post Conditions:            Every item has its INDEX [TPS_ECUC_06072]; Os isn't in a list, EcuM_Init starts it [SWS_EcuM_02411]
+ * 	Synch/Asynch:               Synch.
+ */
+function deriveEcuM(pkg: string, add: (path: string, definition: string, index?: number) => void, set: (containerPath: string, name: string, value: string | number | undefined, note?: string) => void): void
+{
+	const common = `${pkg}/EcuM/EcuMConfiguration/EcuMCommonConfiguration`;
+
+	/*[ECUC_EcuM_00103, ECUC_EcuM_00181, ECUC_EcuM_00104]*/
+	add(`${pkg}/EcuM`, 'EcuM');
+	add(`${pkg}/EcuM/EcuMConfiguration`, 'EcuMConfiguration');
+	add(common, 'EcuMCommonConfiguration');
+	set(common, 'EcuMDefaultAppMode', `${pkg}/Os/${APP_MODE}`);
+
+	/*[SWS_EcuM_02559] Det first, so the others can report errors (SWS_EcuM Table 7.3); then the stack from the driver up*/
+	for (const [list, modules] of [['EcuMDriverInitListZero', ['Det']], ['EcuMDriverInitListOne', ['Can', 'CanIf', 'PduR', 'Com']]] as const)
+	{
+		add(`${common}/${list}`, list);
+
+		modules.forEach((module, index) =>
+		{
+			const item = `${common}/${list}/${module}`;
+
+			/*[ECUC_EcuM_00110, ECUC_EcuM_00223, ECUC_EcuM_00224] <Mip>_Init(NULL_PTR): the pre-compile configuration needs no pointer*/
+			add(item, 'EcuMDriverInitItem', index);
+			set(item, 'EcuMModuleParameter', 'NULL_PTR', 'pre-compile configurations, the init functions get no pointer');
+			set(item, 'EcuMModuleRef', `${pkg}/${module}`);
+		});
+	}
+}
+
+
 /******************* Helpers *******************/
+
+/*the alarm of a periodic task: Task_10ms -> Alarm_10ms, Task_Bsw -> Alarm_Bsw*/
+function alarmOf(plan: TaskPlan): string
+{
+	return plan.name.replace(/^Task_/, 'Alarm_');
+}
+
 
 /*every PDU of the ECU's frames, by PDU path; CanIf maps one PDU onto one CAN frame*/
 function pdusOf(frames: readonly EcuViewFrame[]): PduOnBus[]

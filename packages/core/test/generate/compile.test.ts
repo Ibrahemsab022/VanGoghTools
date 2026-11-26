@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     02:51 PM, Saturday, November 21, 2026
+ * Last Update:     05:29 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -134,8 +134,8 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 	});
 
 
-	/*R2, milestone M2: each ECU's Rte.c with its config headers, against the runtime's Com.h (X3c), Os.h (X4a) and
-	  ComStack_Types.h (X1)*/
+	/*R2, milestone M2: each ECU's Rte.c with its config headers, against the runtime's Com.h (X3c), Os.h (X4a),
+	  ComStack_Types.h (X1) and Can.h (X2), whose main functions Task_Bsw calls (X4b)*/
 	const STUBS = fileURLToPath(new URL('../fixtures/stubs/', import.meta.url));
 	const RUNTIME = fileURLToPath(new URL('../../../../runtime/', import.meta.url));
 
@@ -154,7 +154,7 @@ describe.skipIf(!hasGcc)('the example compiles against the generated contract he
 		config.files.forEach((file) => { writeFileSync(join(bsw, file.name), file.text); });
 		generated.files.forEach((file) => { writeFileSync(join(rte, file.name), file.text); });
 
-		const result = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-I', bsw, '-I', rte, '-I', com, '-I', join(RUNTIME, 'Os'), '-I', join(RUNTIME, 'ComStack'), '-c', join(rte, 'Rte.c'), '-o', join(work, `${ecu}-rte.o`)], { encoding: 'utf8' });
+		const result = spawnSync('gcc', [...FLAGS, '-I', join(work, 'gen'), '-I', bsw, '-I', rte, '-I', com, '-I', join(RUNTIME, 'Os'), '-I', join(RUNTIME, 'Can'), '-I', join(RUNTIME, 'ComStack'), '-c', join(rte, 'Rte.c'), '-o', join(work, `${ecu}-rte.o`)], { encoding: 'utf8' });
 
 		return { status: result.status, output: `${result.stdout}${result.stderr}` };
 	}

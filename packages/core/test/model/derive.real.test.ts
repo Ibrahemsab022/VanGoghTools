@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     10:41 AM, Saturday, November 21, 2026
+ * Last Update:     05:28 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -175,7 +175,7 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 	});
 
 
-	it('maps the sensor\'s init event onto Task_Init and its 10 ms event onto Task_10ms with a cyclic 10 ms alarm', () =>
+	it('maps the sensor\'s init event onto Task_Init and its 10 ms event onto Task_10ms with a cyclic 10 ms alarm, below Task_Startup and Task_Bsw', () =>
 	{
 		const result = derive('/Ecus/SensorEcu');
 		const at = (path: string, name: string): string[] => valuesIn(result.text, `/SensorEcu_Bsw/${path}`, name);
@@ -184,13 +184,20 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 		expect(result.issues).toEqual([]);
 		expect(checkRteConfig(loadModel([...EXAMPLE, { name: 'Bsw.arxml', text: result.text }]).model)).toEqual([]);
 
-		/*[ECUC_Os_00075] init above the periodic task; [ECUC_Os_00404] the period for the RTE*/
-		expect(at('Os/Task_Init', 'OsTaskPriority')).toEqual(['1']);
+		/*[ECUC_Os_00075] startup, init, the BSW, then the periodic task; [ECUC_Os_00404] the period for the RTE*/
+		expect(at('Os/Task_Startup', 'OsTaskPriority')).toEqual(['3']);
+		expect(at('Os/Task_Init', 'OsTaskPriority')).toEqual(['2']);
+		expect(at('Os/Task_Bsw', 'OsTaskPriority')).toEqual(['1']);
 		expect(at('Os/Task_10ms', 'OsTaskPriority')).toEqual(['0']);
 		expect(at('Os/Task_10ms', 'OsTaskPeriod')).toEqual(['0.01']);
 
-		/*[SWS_Rte_06761] Rte_Start activates Task_Init, so it isn't started by the OS on its own*/
-		expect(result.text).not.toContain('OsTaskAutostart');
+		/*[SWS_EcuM_02806, ECUC_Os_00080] only the startup task starts by itself; [SWS_Rte_06761] Rte_Start activates Task_Init*/
+		expect(at('Os/Task_Startup/OsTaskAutostart', 'OsTaskAppModeRef')).toEqual([`${os}/OSDEFAULTAPPMODE`]);
+		expect(result.text.split('<SHORT-NAME>OsTaskAutostart</SHORT-NAME>')).toHaveLength(2);
+
+		/*the BSW main functions every 10 ms, the period derive gives them (ComMainTxTimeBase and the like)*/
+		expect(at('Os/Alarm_Bsw/OsAlarmAction/OsAlarmActivateTask', 'OsAlarmActivateTaskRef')).toEqual([`${os}/Task_Bsw`]);
+		expect(at('Os/Alarm_Bsw/OsAlarmAutostart', 'OsAlarmCycleTime')).toEqual(['10']);
 
 		/*[ECUC_Com_00165] the handle the RTE passes to Com_SendSignal [SWS_Rte_03007]; no COM callbacks on a sender*/
 		expect(at('Com/ComConfig/VehicleSpeed', 'ComHandleId')).toEqual(['0']);
@@ -214,14 +221,15 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 	});
 
 
-	it('maps the dashboard\'s data-received event onto Task_DataReceived, the lowest priority, without an alarm or counter', () =>
+	it('maps the dashboard\'s data-received event onto Task_DataReceived, the lowest priority, without an alarm of its own', () =>
 	{
 		const result = derive('/Ecus/DashboardEcu');
 		const at = (path: string, name: string): string[] => valuesIn(result.text, `/DashboardEcu_Bsw/${path}`, name);
 
 		expect(checkRteConfig(loadModel([...EXAMPLE, { name: 'Bsw.arxml', text: result.text }]).model)).toEqual([]);
 		expect(at('Os/Task_DataReceived', 'OsTaskPriority')).toEqual(['0']);
-		expect(at('Os/Task_Init', 'OsTaskPriority')).toEqual(['1']);
+		expect(at('Os/Task_Bsw', 'OsTaskPriority')).toEqual(['1']);
+		expect(at('Os/Task_Init', 'OsTaskPriority')).toEqual(['2']);
 		expect(at('Rte/Dashboard/Ev_SpeedReceived', 'RteMappedToTaskRef')).toEqual(['/DashboardEcu_Bsw/Os/Task_DataReceived']);
 
 		/*[ECUC_Com_10028, ECUC_Com_10033, ECUC_Com_10035, ECUC_Com_10025] COM calls Rte_COMCbk when VehicleSpeed arrives [SWS_Rte_04616]*/
@@ -236,8 +244,24 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 
 		/*[ECUC_Com_00232] only a sent signal triggers an I-PDU*/
 		expect(at('Com/ComConfig/VehicleSpeed', 'ComTransferProperty')).toEqual([]);
-		expect(result.text).not.toContain('<SHORT-NAME>SystemTimer</SHORT-NAME>');
-		expect(result.text).not.toContain('Alarm_');
+		expect(result.text.match(/<SHORT-NAME>Alarm_\w+<\/SHORT-NAME>/g)).toEqual(['<SHORT-NAME>Alarm_Bsw</SHORT-NAME>']);
+	});
+
+
+	it('configures EcuM: the default application mode and the init lists, Det first, then the stack bottom up, in INDEX order [SWS_EcuM_02559, TPS_ECUC_06072]', () =>
+	{
+		const result = derive('/Ecus/SensorEcu');
+		const common = '/SensorEcu_Bsw/EcuM/EcuMConfiguration/EcuMCommonConfiguration';
+		const at = (path: string, name: string): string[] => valuesIn(result.text, `${common}/${path}`, name);
+		const items = (list: string): string[] => [...result.text.slice(result.text.indexOf(`<SHORT-NAME>${list}</SHORT-NAME>`)).matchAll(/<SHORT-NAME>(\w+)<\/SHORT-NAME>\n\s*<INDEX>(\d+)<\/INDEX>/g)]
+			.map((match) => `${match[2] ?? ''}:${match[1] ?? ''}`);
+
+		expect(result.issues).toEqual([]);
+		expect(valuesIn(result.text, common, 'EcuMDefaultAppMode')).toEqual(['/SensorEcu_Bsw/Os/OSDEFAULTAPPMODE']);
+		expect(items('EcuMDriverInitListZero')[0]).toBe('0:Det');
+		expect(items('EcuMDriverInitListOne').slice(0, 4)).toEqual(['0:Can', '1:CanIf', '2:PduR', '3:Com']);
+		expect(at('EcuMDriverInitListOne/Com', 'EcuMModuleRef')).toEqual(['/SensorEcu_Bsw/Com']);
+		expect(at('EcuMDriverInitListOne/Com', 'EcuMModuleParameter')).toEqual(['NULL_PTR']);
 	});
 
 

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           18-11-2026
- * Last Update:     10:16 PM, Wednesday, November 18, 2026
+ * Last Update:     05:28 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -128,6 +128,29 @@ describe('generateRte: what Rte.c does', () =>
 		expect(callback).toContain('case RteConf_ComUserSignal_VehicleSpeed:');
 		expect(callback).toContain('(void)ActivateTask(Task_DataReceived);');
 		expect(text.slice(text.indexOf('TASK(Task_DataReceived)'))).toContain('Dashboard_OnSpeed();');
+	});
+
+
+	it('writes Task_Bsw: Can read, COM receive, COM send, Can write, then the controller modes, every main function the package has (SchM stand-in)', () =>
+	{
+		const dashboard = fileOf('DashboardEcu', 'Rte.c');
+		const sensor = fileOf('SensorEcu', 'Rte.c');
+		const body = (text: string): string => text.slice(text.indexOf('TASK(Task_Bsw)'), text.indexOf('(void)TerminateTask();', text.indexOf('TASK(Task_Bsw)')));
+
+		expect(dashboard).toContain('#include "Can.h"\n#include "SchM_Com.h"');
+		expect(dashboard).toContain('DeclareTask(Task_Bsw);');
+		expect(body(dashboard)).toContain('\tCan_MainFunction_Read();\n\tCom_MainFunctionRx_MainRx();\n\tCan_MainFunction_Write();\n\tCan_MainFunction_Mode();\n');
+		expect(body(sensor)).toContain('\tCan_MainFunction_Read();\n\tCom_MainFunctionTx_MainTx();\n\tCan_MainFunction_Write();\n\tCan_MainFunction_Mode();\n');
+	});
+
+
+	it('writes no BSW task when Os has no task named Task_Bsw, the integrator calls the main functions then', () =>
+	{
+		const text = fileOf('DashboardEcu', 'Rte.c', withChange('DashboardEcu_Bsw.arxml', /Task_Bsw/g, 'Task_Other'));
+
+		expect(text).not.toContain('Task_Bsw');
+		expect(text).not.toContain('Task_Other');
+		expect(text).not.toContain('SchM_Com.h');
 	});
 
 

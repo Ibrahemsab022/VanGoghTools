@@ -4,13 +4,14 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           18-11-2026
- * Last Update:     10:16 PM, Wednesday, November 18, 2026
+ * Last Update:     05:29 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { readInternalBehaviors } from '../model/behavior.js';
+import { BSW_TASK } from '../model/derive.js';
 import { extractEcu } from '../model/extract.js';
 import { issueAt, loadModel } from '../model/load.js';
 import { parseInteger, readEcuInstances } from '../model/system.js';
@@ -61,6 +62,16 @@ interface RtePlan
 	activations: Activation[];
 	tasks: string[];
 	callbacks: Callback[];
+	bsw: BswTask | undefined;
+}
+
+
+/*the BSW task the RTE writes as its SchM part: the main functions it calls, in order, and the headers declaring them*/
+interface BswTask
+{
+	task: string;
+	calls: string[];
+	headers: string[];
 }
 
 
@@ -96,8 +107,7 @@ export function generateRte(inputs: readonly { name: string; text: string }[], p
 	};
 	const rte = moduleOf('Rte');
 	const com = moduleOf('Com');
-
-	moduleOf('Os');
+	const os = moduleOf('Os');
 
 	/*generated code of a broken or incomplete configuration would only move the problem into the C compiler*/
 	const errors = generationErrors(model, loadIssues, modules);
@@ -114,6 +124,8 @@ export function generateRte(inputs: readonly { name: string; text: string }[], p
 	{
 		return { files: [], issues };
 	}
+
+	plan.bsw = bswTask(os, com, modules.some((module) => lastName(module.definitionPath ?? '') === 'Can'));
 
 	const files: GeneratedFile[] = [
 		{ name: 'Rte.c', text: rteSource(plan, version) },
@@ -167,7 +179,7 @@ function planRte(model: ArModel, rte: EcucModuleValues, com: EcucModuleValues, i
 	const behaviors = readInternalBehaviors(model);
 	const types = readSwComponentTypes(model);
 	const signals = view.frames.flatMap((frame) => frame.pdus.flatMap((pdu) => pdu.signals.map((signal) => ({ signal, sent: frame.direction === 'sent' }))));
-	const plan: RtePlan = { ecu: lastName(view.ecuPath), apis: [], runnables: [], activations: [], tasks: [], callbacks: [] };
+	const plan: RtePlan = { ecu: lastName(view.ecuPath), apis: [], runnables: [], activations: [], tasks: [], callbacks: [], bsw: undefined };
 	const seenTypes = new Set<string>();
 
 	instances.forEach((instance, index) =>
@@ -244,6 +256,40 @@ function planRte(model: ArModel, rte: EcucModuleValues, com: EcucModuleValues, i
 	plan.callbacks = callbacksOf(rte, plan.activations, signals.filter((item) => !item.sent).map((item) => item.signal));
 
 	return plan;
+}
+
+
+/**
+ * 	Description:                This Function is used to plan the BSW task's body: the main functions of the package's
+ * 								Can and Com, receive side first, then send, then the controller modes
+ * 	Parameters:                 - os, com: the package's Os and Com module configurations
+ * 								- hasCan: whether the package configures Can
+ * 	Returns:                    - BswTask, or undefined when Os has no task named Task_Bsw
+ * 	Preconditions:              - None
+ * 	Side effects:               No side effects
+ * 	Post Conditions:            A stand-in for BSW events mapped onto tasks: in AUTOSAR the RTE schedules the BSW main
+ * 								functions too (SchM), from the BSW module descriptions VanGoghTools doesn't have yet
+ * 	Synch/Asynch:               Synch.
+ */
+function bswTask(os: EcucModuleValues, com: EcucModuleValues, hasCan: boolean): BswTask | undefined
+{
+	if (!os.containers.some((item) => (lastName(item.definitionPath ?? '') === 'OsTask') && (item.shortName === BSW_TASK)))
+	{
+		return undefined;
+	}
+
+	const walk = (container: EcucContainerValue): EcucContainerValue[] => [container, ...container.subContainers.flatMap(walk)];
+	const mains = (definition: string): string[] => com.containers.flatMap(walk).filter((item) => lastName(item.definitionPath ?? '') === definition).map((item) => item.shortName).sort();
+
+	/*a frame read in this cycle reaches COM, the RTE and the receiving runnable; what COM sends is written out in the same cycle*/
+	const calls = [
+		...(hasCan ? ['Can_MainFunction_Read'] : []),
+		...mains('ComMainFunctionRx').map((name) => `Com_MainFunctionRx_${name}`),
+		...mains('ComMainFunctionTx').map((name) => `Com_MainFunctionTx_${name}`),
+		...(hasCan ? ['Can_MainFunction_Write', 'Can_MainFunction_Mode'] : []),
+	];
+
+	return { task: BSW_TASK, calls, headers: [...(hasCan ? ['Can.h'] : []), 'SchM_Com.h'] };
 }
 
 
@@ -407,12 +453,13 @@ function rteSource(plan: RtePlan, version: string): string
 		'',
 		'/*the OS services the task bodies use*/',
 		'#include "Os.h"',
+		...((plan.bsw === undefined) ? [] : ['', '/*the BSW main functions the BSW task calls*/', ...plan.bsw.headers.map((header) => `#include "${header}"`)]),
 		'',
 		'',
 		'/******************* Tasks *******************/',
 		'',
 		'/*the tasks this RTE activates or runs*/',
-		...plan.tasks.map((task) => `DeclareTask(${task});`),
+		...[...plan.tasks, ...((plan.bsw === undefined) ? [] : [plan.bsw.task])].sort().map((task) => `DeclareTask(${task});`),
 		'',
 		'',
 		'/******************* Function Prototypes *******************/',
@@ -466,6 +513,11 @@ function rteSource(plan: RtePlan, version: string): string
 	for (const task of plan.tasks)
 	{
 		lines.push(...taskBody(task, plan.activations.filter((item) => item.task === task), flag), '', '');
+	}
+
+	if (plan.bsw !== undefined)
+	{
+		lines.push(...bswBody(plan.bsw), '', '');
 	}
 
 	return fileHeader('Rte.c', version) + `${lines.join('\n').trimEnd()}\n`;
@@ -620,6 +672,28 @@ function taskBody(task: string, activations: readonly Activation[], flag: (item:
 		...steps,
 		'\t/*a basic task ends itself*/',
 		'\t(void)TerminateTask();',
+		'}',
+		'#define OS_STOP_SEC_CODE',
+		'#include "Os_MemMap.h"',
+	];
+}
+
+
+/*the BSW task's body: every main function once per activation, in the planned order*/
+function bswBody(bsw: BswTask): string[]
+{
+	return [
+		'/*[SWS_Rte_04557] the task body in the OS code section, CODE since the tasks name no SwAddrMethod yet*/',
+		'#define OS_START_SEC_CODE',
+		'#include "Os_MemMap.h"',
+		...docBlock([`This Function is the body of ${bsw.task}, the OS runs it every period: the BSW main functions, a stand-in`, 'until BSW events are mapped onto tasks (SchM)'], ['- void'], '- void', '- The OS activated the task', `Runs ${bsw.calls.join(', ')}`, 'The task terminates', 'Synch.', 'Non'),
+		`TASK(${bsw.task})`,
+		'{',
+		'	/*receive first, so a frame reaches COM in this cycle, then send, then the controller modes*/',
+		...bsw.calls.map((call) => `	${call}();`),
+		'',
+		'	/*a basic task ends itself*/',
+		'	(void)TerminateTask();',
 		'}',
 		'#define OS_STOP_SEC_CODE',
 		'#include "Os_MemMap.h"',
