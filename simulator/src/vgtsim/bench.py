@@ -4,7 +4,7 @@
 #  @author:         Ibrahim Saber
 #  @version:        1.0
 #  @date:           26-11-2026
-#  Last Update:     07:22 AM, Thursday, November 26, 2026
+#  Last Update:     07:30 AM, Thursday, November 26, 2026
 # ***************************************************************************************************
 # SPDX-License-Identifier: Apache-2.0
 
@@ -112,7 +112,9 @@ class Bench:
         deadline = time.monotonic() + (within_ms / 1000.0)
 
         with self._changed:
-            seen = len(self._frames)
+            # "from now on" by position, never by timestamp: Windows' clock is coarse enough for an older frame to have the call's time
+            first = len(self._frames)
+            seen = first
 
             while True:
                 for frame in self._frames[seen:]:
@@ -127,10 +129,10 @@ class Bench:
 
                 self._changed.wait(left)
 
-            earlier = [frame.timestamp for frame in self._frames if (frame.timestamp < called) and (frame.arbitration_id == message.frame_id)]
-            values = [self._decode(message, frame).get(name) for frame in self._frames if (frame.timestamp >= called) and (frame.arbitration_id == message.frame_id)]
+            earlier = [frame.timestamp for frame in self._frames[:first] if frame.arbitration_id == message.frame_id]
+            values = [self._decode(message, frame).get(name) for frame in self._frames[first:] if frame.arbitration_id == message.frame_id]
 
-        raise AssertionError(self._why_not(name, value, within_ms, message, values, (called - earlier[-1]) * 1000.0 if earlier else None))
+        raise AssertionError(self._why_not(name, value, within_ms, message, values, max(0.0, (called - earlier[-1]) * 1000.0) if earlier else None))
 
     def start_ecu(self, path: str) -> subprocess.Popen:
         """
