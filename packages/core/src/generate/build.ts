@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           26-11-2026
- * Last Update:     05:56 AM, Thursday, November 26, 2026
+ * Last Update:     06:01 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -17,6 +17,18 @@ import { lastName } from '../model/views.js';
 import { generateConfig, packageModules } from './config.js';
 import { type ContractResult, generateContract, type GeneratedFile } from './contract.js';
 import { generateRte, rteEcuView } from './rte.js';
+
+
+/******************* Types *******************/
+
+/** The build folder's files, or the issues that prevent them; and the ECU and the SWC types it builds */
+export interface BuildResult extends ContractResult
+{
+	ecu: string;
+
+	/*one <Swc>.c each is expected in the application folder*/
+	applications: string[];
+}
 
 
 /******************* Constants *******************/
@@ -51,14 +63,14 @@ const CFLAGS = '-std=c99 -pedantic -Wall -Wextra -Werror';
  * 								- srcDir: the application folder as the Makefile reaches it (relative to the build folder,
  * 								  forward slashes), it holds one <Swc>.c per SWC type on the ECU
  * 								- version: the tool version, written into each file's header
- * 	Returns:                    - ContractResult: the files (names relative to the build folder), or the issues that prevent them
+ * 	Returns:                    - BuildResult: the files (names relative to the build folder), or the issues that prevent them
  * 	Preconditions:              - None
  * 	Side effects:               Reads the runtime sources from disk
  * 	Post Conditions:            The same input gives byte-identical files (rule 11)
  * 	Synch/Asynch:               Synch.
  * 	Throws:                     Error with an explanation for an unknown package, one without Rte, Os or Com, or a srcDir make can't use
  */
-export function generateBuild(inputs: readonly { name: string; text: string }[], packagePath: string, srcDir: string, version: string): ContractResult
+export function generateBuild(inputs: readonly { name: string; text: string }[], packagePath: string, srcDir: string, version: string): BuildResult
 {
 	/*make splits words at blanks, a folder with one would break every source path*/
 	if (/\s/.test(srcDir))
@@ -73,7 +85,7 @@ export function generateBuild(inputs: readonly { name: string; text: string }[],
 
 	if (issues.length > 0)
 	{
-		return { files: [], issues };
+		return { files: [], issues, ecu: '', applications: [] };
 	}
 
 	/*the generators above already checked the package, its Rte and the mapping, so the ECU is there*/
@@ -104,7 +116,7 @@ export function generateBuild(inputs: readonly { name: string; text: string }[],
 		includes: ['gen', 'bsw', 'rte', ...folders.map((folder) => `runtime/${folder}`), '$(SRC)'],
 	}, version);
 
-	return { files: [...generated, ...runtime, { name: 'Makefile', text: makefile }], issues: [] };
+	return { files: [...generated, ...runtime, { name: 'Makefile', text: makefile }], issues: [], ecu: lastName(view.ecuPath), applications: swcs };
 }
 
 

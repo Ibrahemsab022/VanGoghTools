@@ -73,6 +73,11 @@ jobs:
       # the example is compiled against the generated contract headers (MinGW gcc on the Windows runner)
       - run: gcc --version
 
+      # and both example ECUs are built with their generated Makefiles (GNU make, mingw32-make in MinGW)
+      - name: make --version
+        shell: bash
+        run: make --version || mingw32-make --version
+
       - run: npm run verify
         env:
           # the real-schema, gcc and spec-ID tests must run here, a skip counts as a failure

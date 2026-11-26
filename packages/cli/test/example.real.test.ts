@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     05:28 AM, Thursday, November 26, 2026
+ * Last Update:     06:02 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -86,7 +86,8 @@ function memoryFolder(files: Map<string, string>): CliIo
 		loadSubtypes: () => subtypes,
 		loadSchemaIndex: () => schema,
 		writeFile: (path, text) => { files.set(path, text); },
-		listArxml: (dir) => [...files.keys()].filter((path) => dirname(path) === dir).sort(),
+		listArxml: (dir) => [...files.keys()].filter((path) => (dirname(path) === dir) && path.endsWith('.arxml')).sort(),
+		runProgram: () => { throw new Error('no programs run in this test'); },
 	};
 }
 
@@ -107,7 +108,8 @@ describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - re
 {
 	it('builds exactly the committed example, and it passes the schema and the model checks', async () =>
 	{
-		const files = new Map<string, string>();
+		/*the application sources step 13 builds with, as the student wrote them*/
+		const files = new Map(readdirSync(new URL('src/', EXAMPLE_URL)).map((name) => [join('src', name), readFileSync(new URL(`src/${name}`, EXAMPLE_URL), 'utf8')]));
 		const io = memoryFolder(files);
 
 		for (const args of COMMANDS)
@@ -128,6 +130,12 @@ describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - re
 		for (const name of NAMES)
 		{
 			expect(files.get(name), name).toBe(committedWithoutComments(name));
+		}
+
+		/*of each build folder only the Makefile is committed, the rest is what steps 10-12 and the runtime give*/
+		for (const ecu of ['SensorEcu', 'DashboardEcu'])
+		{
+			expect(files.get(join('build', ecu, 'Makefile')), ecu).toBe(readFileSync(new URL(`build/${ecu}/Makefile`, EXAMPLE_URL), 'utf8'));
 		}
 
 		for (const path of [...generated, ...views, ...configs])

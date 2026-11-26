@@ -4,15 +4,15 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     02:40 PM, Friday, November 20, 2026
+ * Last Update:     06:01 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 
-import { checkBehaviors, checkCompositions, checkEcucValues, checkMappings, checkReferences, checkRteConfig, checkSystem, generateConfig, generateContract, generateRte, generateEcuExtract, generateEcuView, loadBundledDefinitions, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
+import { checkBehaviors, checkCompositions, checkEcucValues, checkMappings, checkReferences, checkRteConfig, checkSystem, generateBuild, generateConfig, generateContract, generateRte, generateEcuExtract, generateEcuView, loadBundledDefinitions, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
 import type { fetchSchema, ModelIssue, SchemaIndex, validateAgainstSchema } from '@vangoghtools/core';
 
 import { AUTHOR_USAGE, runAuthor } from './author.js';
@@ -52,12 +52,15 @@ export interface CliIo
 
 	/*paths of every .arxml file in a folder (path joined with the folder), throws if the folder can't be read*/
 	listArxml: (dir: string) => string[];
+
+	/*runs a program and waits for it: its exit status and output, missing when it isn't on the PATH*/
+	runProgram: (command: string, args: readonly string[]) => { status: number | null; output: string; missing: boolean };
 }
 
 
 /******************* Constants *******************/
 
-const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE, 'vgt generate contract <folder> --out <dir>', 'vgt generate config <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate rte <folder> --package </Ecu_Bsw> --out <dir>', 'vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>']
+const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE, 'vgt generate contract <folder> --out <dir>', 'vgt generate config <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate rte <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>']
 	.map((line, index) => ((index === 0) ? `Usage: ${line}` : `       ${line}`)).join('\n');
 
 
@@ -115,6 +118,14 @@ export async function run(args: readonly string[], io: CliIo): Promise<CliResult
 	if ((args[0] === 'generate') && ((args[1] === 'config') || (args[1] === 'rte')) && (args.length === 7) && (args[3] === '--package') && (args[5] === '--out'))
 	{
 		return generateForPackage(args[1], args[2] ?? '', args[4] ?? '', args[6] ?? '', io);
+	}
+
+	/*vgt generate build | vgt build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>*/
+	const buildArgs = (args[0] === 'build') ? args.slice(1) : (((args[0] === 'generate') && (args[1] === 'build')) ? args.slice(2) : undefined);
+
+	if ((buildArgs !== undefined) && (buildArgs.length === 7) && (buildArgs[1] === '--package') && (buildArgs[3] === '--src') && (buildArgs[5] === '--out'))
+	{
+		return buildFolder(buildArgs[0] ?? '', buildArgs[2] ?? '', buildArgs[4] ?? '', buildArgs[6] ?? '', args[0] === 'build', io);
 	}
 
 	/*vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>*/
@@ -356,6 +367,108 @@ function generateForPackage(what: 'config' | 'rte', folder: string, packagePath:
 	catch (error)
 	{
 		return { exitCode: 1, output: `error: ${messageOf(error)}` };
+	}
+}
+
+
+/**************************************************************************************************************
+ * 	Description:                This Function is used to write one ECU's build folder (generated files, the runtime and a
+ * 								Makefile), and with make also to build it into the ECU's executable
+ * 	Parameters:                 - folder: the project folder, every .arxml in it is loaded
+ * 								- packagePath: the package with the ECU's module configurations, e.g. /SensorEcu_Bsw
+ * 								- src: the application folder, one <Swc>.c per SWC type on the ECU
+ * 								- out: the build folder (created if missing)
+ * 								- make: run make in out afterwards (vgt build) or not (vgt generate build)
+ * 								- io: file access and running make
+ * 	Returns:                    - CliResult: what was written and built, or why not (exit code 1)
+ * 	Preconditions:              - None
+ * 	Side effects:               Writes the files through io.writeFile, only when there's no issue at all; runs make
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ *************************************************************************************************************/
+function buildFolder(folder: string, packagePath: string, src: string, out: string, make: boolean, io: CliIo): CliResult
+{
+	try
+	{
+		const inputs = io.listArxml(folder).map((path) => ({ name: path, text: io.readFile(path) }));
+
+		if (inputs.length === 0)
+		{
+			return { exitCode: 1, output: `error: ${folder} has no .arxml files, there's no model to generate from.` };
+		}
+
+		/*the Makefile reaches the application from its own folder, with the slashes make and gcc take on every OS*/
+		const result = generateBuild(inputs, packagePath, relative(out, src).split(sep).join('/') || '.', VERSION);
+
+		if (result.issues.length > 0)
+		{
+			const lines = result.issues.map((issue) => `${issue.file}:${issue.line}:${issue.column}: ${issue.severity}: ${issue.message}`);
+
+			return { exitCode: 1, output: ['error: nothing was generated, fix these first:', ...lines].join('\n') };
+		}
+
+		/*the RTE calls each SWC's runnables by name, so each SWC on the ECU needs its source file*/
+		const missing = result.applications.filter((swc) => !canRead(io, join(src, `${swc}.c`)));
+
+		if (missing.length > 0)
+		{
+			return { exitCode: 1, output: `error: ${result.ecu} runs ${missing.join(', ')}, so its runnables are expected in ${missing.map((swc) => join(src, `${swc}.c`)).join(', ')}, and that's missing. Write them against the contract headers ("vgt generate contract"), one <Swc>.c per SWC type in --src.` };
+		}
+
+		for (const file of result.files)
+		{
+			io.writeFile(join(out, file.name), file.text);
+		}
+
+		const generated = `Generated the build folder of ${result.ecu} in ${out}: ${result.files.length} files (gen/, bsw/, rte/, runtime/, Makefile)`;
+
+		if (!make)
+		{
+			return { exitCode: 0, output: `${generated}. Build it with "make -C ${out}", or with "vgt build" and the same arguments.` };
+		}
+
+		return runMake(out, result.ecu, generated, io);
+	}
+
+	catch (error)
+	{
+		return { exitCode: 1, output: `error: ${messageOf(error)}` };
+	}
+}
+
+
+/*runs GNU make in the build folder: "make", or "mingw32-make" as a plain MinGW install calls it*/
+function runMake(out: string, ecu: string, generated: string, io: CliIo): CliResult
+{
+	const first = io.runProgram('make', ['-C', out]);
+	const made = first.missing ? io.runProgram('mingw32-make', ['-C', out]) : first;
+
+	if (made.missing)
+	{
+		return { exitCode: 1, output: `${generated}\nerror: there's no "make" (or "mingw32-make") on the PATH to build it with. Install GNU make next to gcc (on Windows it comes with MSYS2 or WinLibs MinGW, elsewhere e.g. "apt install make"), then run vgt build again.` };
+	}
+
+	if (made.status !== 0)
+	{
+		return { exitCode: 1, output: [generated, made.output.trimEnd(), `error: make failed in ${out}, see its output above.`].filter((line) => line !== '').join('\n') };
+	}
+
+	return { exitCode: 0, output: [generated, made.output.trimEnd(), `Built ${join(out, ecu)}.`].filter((line) => line !== '').join('\n') };
+}
+
+
+/*true when io can read the file*/
+function canRead(io: CliIo, path: string): boolean
+{
+	try
+	{
+		io.readFile(path);
+		return true;
+	}
+
+	catch
+	{
+		return false;
 	}
 }
 

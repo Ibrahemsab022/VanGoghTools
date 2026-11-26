@@ -93,3 +93,11 @@ vgt generate config . --package /DashboardEcu_Bsw --out bsw/DashboardEcu
 #     callback COM calls when a signal arrives (Rte_COMCbk), and Task_Bsw, which calls the BSW main functions.
 vgt generate rte . --package /SensorEcu_Bsw --out rte/SensorEcu
 vgt generate rte . --package /DashboardEcu_Bsw --out rte/DashboardEcu
+
+# 13. The build folder of each ECU: the files of steps 10-12 again, a copy of VanGoghTools' C runtime (Os, EcuM, Com,
+#     PduR, CanIf, Can, the virtual CAN bus, ...) and a Makefile that links them with the application, src/<Swc>.c of
+#     each SWC on the ECU. "make -C build/SensorEcu" then gives the virtual ECU SensorEcu (SensorEcu.exe on Windows).
+#     "vgt build" with the same arguments does both steps in one; it needs gcc and GNU make (mingw32-make in MinGW).
+#     Start both ECUs and they talk over the virtual CAN bus.
+vgt generate build . --package /SensorEcu_Bsw --src src --out build/SensorEcu
+vgt generate build . --package /DashboardEcu_Bsw --src src --out build/DashboardEcu

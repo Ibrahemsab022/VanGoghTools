@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           26-11-2026
- * Last Update:     05:58 AM, Thursday, November 26, 2026
+ * Last Update:     06:01 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -45,6 +45,7 @@ describe('generateBuild: the vehicle-speed example', () =>
 		const result = generateBuild(EXAMPLE, `/${ecu}_Bsw`, SRC, VERSION);
 
 		expect(result.issues).toEqual([]);
+		expect([result.ecu, result.applications]).toEqual([ecu, [(ecu === 'SensorEcu') ? 'SpeedSensor' : 'Dashboard']]);
 		expect(result.files.find((file) => file.name === 'Makefile')?.text).toBe(readFileSync(new URL(`build/${ecu}/Makefile`, EXAMPLE_URL), 'utf8'));
 	});
 

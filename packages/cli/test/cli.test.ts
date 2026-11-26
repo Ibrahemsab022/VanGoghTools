@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     05:29 AM, Thursday, November 26, 2026
+ * Last Update:     06:02 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -33,7 +33,8 @@ function filesFrom(names: readonly string[], fetchSchema?: CliIo['fetchSchema'])
 	return {
 		readFile: (path) =>
 		{
-			const text = texts.get(path);
+			/*the fixtures are named with "/", join() gives "\\" on Windows*/
+			const text = texts.get(path.replaceAll('\\', '/'));
 
 			if (text === undefined)
 			{
@@ -53,7 +54,12 @@ function filesFrom(names: readonly string[], fetchSchema?: CliIo['fetchSchema'])
 		loadSubtypes: () => new Map(),
 		loadSchemaIndex: () => { throw new Error('schema index not expected in this test'); },
 		writeFile: (path, text) => { written.push({ path, text }); },
-		listArxml: () => [...texts.keys()],
+		listArxml: () => [...texts.keys()].filter((name) => name.endsWith('.arxml')),
+		runProgram: (command, args) =>
+		{
+			programs.push([command, ...args]);
+			return programAnswers[command] ?? { status: null, output: '', missing: true };
+		},
 	};
 }
 
@@ -61,9 +67,15 @@ function filesFrom(names: readonly string[], fetchSchema?: CliIo['fetchSchema'])
 /*every writeFile call of the fakes, reset per test*/
 let written: { path: string; text: string }[] = [];
 
+/*every runProgram call, and what each program answers (missing when it isn't listed), reset per test*/
+let programs: string[][] = [];
+let programAnswers: Record<string, { status: number | null; output: string; missing: boolean }> = {};
+
 beforeEach(() =>
 {
 	written = [];
+	programs = [];
+	programAnswers = {};
 });
 
 
@@ -478,5 +490,78 @@ describe('vgt generate rte', () =>
 		expect(await run(['generate', 'rte', '.', '--package', '/Nope', '--out', 'rte'], filesFrom(EXAMPLE))).toMatchObject({ exitCode: 1, output: expect.stringContaining('error: "/Nope" isn\'t a package of this folder.') });
 		expect(written).toEqual([]);
 		expect((await run(['generate', 'rte', '.'], NO_FILES)).output).toContain('vgt generate rte <folder> --package </Ecu_Bsw> --out <dir>');
+	});
+});
+
+
+describe('vgt generate build / vgt build', () =>
+{
+	const EXAMPLE = ['DataTypes', 'Interfaces', 'SpeedSensor', 'Dashboard', 'Composition', 'Network', 'SensorEcu_Bsw', 'DashboardEcu_Bsw'].map((name) => `examples/vehicle-speed/${name}.arxml`);
+	const WITH_SRC = [...EXAMPLE, 'examples/vehicle-speed/src/SpeedSensor.c', 'examples/vehicle-speed/src/Dashboard.c'];
+	const ARGS = ['examples/vehicle-speed', '--package', '/SensorEcu_Bsw', '--src', 'examples/vehicle-speed/src', '--out', 'build/SensorEcu'];
+	const MAKEFILE = join('build', 'SensorEcu', 'Makefile');
+
+
+	it('generate build writes the whole build folder, its Makefile reaching --src from --out, and runs nothing', async () =>
+	{
+		const result = await run(['generate', 'build', ...ARGS], filesFrom(WITH_SRC));
+
+		expect(result.exitCode).toBe(0);
+		expect(result.output).toMatch(/^Generated the build folder of SensorEcu in build\/SensorEcu: \d+ files \(gen\/, bsw\/, rte\/, runtime\/, Makefile\)\. Build it with "make -C build\/SensorEcu"/);
+		expect(written.map((file) => file.path)).toEqual(expect.arrayContaining([MAKEFILE, join('build', 'SensorEcu', 'bsw', 'Com_Cfg.c'), join('build', 'SensorEcu', 'runtime', 'Os', 'Os.c'), join('build', 'SensorEcu', 'gen', 'Rte_SpeedSensor.h')]));
+		expect(written.find((file) => file.path === MAKEFILE)?.text).toContain('SRC = ../../examples/vehicle-speed/src\n');
+		expect(programs).toEqual([]);
+	});
+
+
+	it('writes nothing when a SWC on the ECU has no <Swc>.c in --src, and says which file it expects', async () =>
+	{
+		const result = await run(['build', ...ARGS], filesFrom(EXAMPLE));
+
+		expect(result).toEqual({ exitCode: 1, output: `error: SensorEcu runs SpeedSensor, so its runnables are expected in ${join('examples/vehicle-speed/src', 'SpeedSensor.c')}, and that's missing. Write them against the contract headers ("vgt generate contract"), one <Swc>.c per SWC type in --src.` });
+		expect(written).toEqual([]);
+		expect(programs).toEqual([]);
+	});
+
+
+	it('build runs make in the build folder and names the executable', async () =>
+	{
+		programAnswers = { make: { status: 0, output: 'gcc -std=c99 ...\n', missing: false } };
+
+		const result = await run(['build', ...ARGS], filesFrom(WITH_SRC));
+
+		expect(programs).toEqual([['make', '-C', join('build', 'SensorEcu')]]);
+		expect(result.exitCode).toBe(0);
+		expect(result.output.split('\n').slice(1)).toEqual(['gcc -std=c99 ...', `Built ${join('build', 'SensorEcu', 'SensorEcu')}.`]);
+	});
+
+
+	it('falls back to mingw32-make, as a plain MinGW install calls GNU make', async () =>
+	{
+		programAnswers = { 'mingw32-make': { status: 0, output: '', missing: false } };
+
+		expect((await run(['build', ...ARGS], filesFrom(WITH_SRC))).exitCode).toBe(0);
+		expect(programs.map((call) => call[0])).toEqual(['make', 'mingw32-make']);
+	});
+
+
+	it('explains how to get make when neither is there, and passes make\'s output on when the build fails', async () =>
+	{
+		const none = await run(['build', ...ARGS], filesFrom(WITH_SRC));
+
+		programAnswers = { make: { status: 2, output: 'Com.c:1: error: boom\n', missing: false } };
+		const failed = await run(['build', ...ARGS], filesFrom(WITH_SRC));
+
+		expect(none.exitCode).toBe(1);
+		expect(none.output).toContain('error: there\'s no "make" (or "mingw32-make") on the PATH');
+		expect(failed).toMatchObject({ exitCode: 1, output: expect.stringContaining(`Com.c:1: error: boom\nerror: make failed in ${join('build', 'SensorEcu')}, see its output above.`) });
+	});
+
+
+	it('shows the usage for missing arguments, and refuses an unknown package', async () =>
+	{
+		expect((await run(['build', 'examples/vehicle-speed', '--package', '/SensorEcu_Bsw'], NO_FILES)).output).toContain('vgt build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>');
+		expect((await run(['generate', 'build', '.'], NO_FILES)).output).toContain('vgt generate build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>');
+		expect(await run(['generate', 'build', '.', '--package', '/Nope', '--src', 'src', '--out', 'b'], filesFrom(EXAMPLE))).toMatchObject({ exitCode: 1, output: expect.stringContaining('error: "/Nope" isn\'t a package of this folder.') });
 	});
 });
