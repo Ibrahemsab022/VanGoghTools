@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           26-11-2026
- * Last Update:     05:59 AM, Thursday, November 26, 2026
+ * Last Update:     06:45 AM, Thursday, November 26, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -55,7 +55,8 @@ const running: ChildProcess[] = [];
 afterAll(() =>
 {
 	running.forEach((child) => { child.kill(); });
-	rmSync(work, { recursive: true, force: true });
+	/*on Windows a killed ECU may still hold its .exe for a moment, so the delete retries (EPERM/EBUSY)*/
+	rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 
