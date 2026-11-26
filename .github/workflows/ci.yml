@@ -92,9 +92,24 @@ jobs:
 
       - run: pip install -e "simulator[test]"
 
-      - run: ruff check simulator
+      - run: ruff check simulator examples/vehicle-speed/tests
 
       - run: pytest simulator
         env:
           # building and running the example ECUs must happen here, a skip counts as a failure
           VGT_REQUIRE_GCC: '1'
+
+      # roadmap T2: the example's test script against the real DashboardEcu, with HTML and JUnit reports
+      - run: node packages/cli/dist/main.js build examples/vehicle-speed --package /DashboardEcu_Bsw --src examples/vehicle-speed/src --out examples/vehicle-speed/build/DashboardEcu
+
+      - run: pytest examples/vehicle-speed/tests --html=reports/dashboard.html --self-contained-html --junitxml=reports/dashboard.xml -o junit_logging=system-out
+        env:
+          VGT_REQUIRE_GCC: '1'
+
+      # the reports of both OSes, also (and above all) when the test failed
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: dashboard-reports-${{ matrix.os }}
+          path: reports/
+          if-no-files-found: ignore

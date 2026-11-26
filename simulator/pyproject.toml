@@ -18,7 +18,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8", "ruff>=0.6"]
+test = [
+    "pytest>=8",
+    "ruff>=0.6",
+    # MPL-2.0, used as an installed dependency only: the HTML report
+    "pytest-html>=4",
+]
 
 [project.scripts]
 vgt-sim = "vgtsim.cli:main"
@@ -26,6 +31,10 @@ vgt-sim = "vgtsim.cli:main"
 # so can.Bus(interface="vgt") opens the virtual bus
 [project.entry-points."can.interface"]
 vgt = "vgtsim.vcan:VgtBus"
+
+# the vgt_bench fixture and the bus trace in reports, in every pytest run once vgtsim is installed
+[project.entry-points.pytest11]
+vgtsim = "vgtsim.pytest_plugin"
 
 [tool.setuptools.packages.find]
 where = ["src"]

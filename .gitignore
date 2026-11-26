@@ -21,3 +21,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .venv/
+
+# pytest-html / JUnit reports (roadmap T2)
+reports/

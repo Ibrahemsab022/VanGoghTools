@@ -117,3 +117,9 @@ vgt generate build . --package /DashboardEcu_Bsw --src src --out build/Dashboard
 #     signal sits in it, as JSON (sim/bus.json), so the Python simulator never has to read ARXML. "vgt-sim run
 #     sim/bus.json --simulate SensorEcu --set VehicleSpeed=88" then plays SensorEcu next to the DashboardEcu executable.
 vgt export bus . --out sim/bus.json
+
+# 15. A test of the dashboard from the bus (tests/test_dashboard.py, pytest with the simulator installed: pip install
+#     -e "simulator[test]"): the simulator plays SensorEcu, sets the speed and waits for the dashboard's OverSpeed
+#     warning, each reaction within 100 ms. Build DashboardEcu with "vgt build" (step 13), then
+#       pytest tests --html=reports/dashboard.html --self-contained-html --junitxml=reports/dashboard.xml
+#     A failed test shows what came instead and the bus trace, in the terminal and in both reports.
