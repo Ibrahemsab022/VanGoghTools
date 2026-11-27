@@ -4,7 +4,7 @@
 #  @author:         Ibrahim Saber
 #  @version:        1.0
 #  @date:           26-11-2026
-#  Last Update:     06:35 AM, Thursday, November 26, 2026
+#  Last Update:     03:47 PM, Friday, November 27, 2026
 # ***************************************************************************************************
 # SPDX-License-Identifier: Apache-2.0
 
@@ -80,6 +80,19 @@ class RestBus:
 
             with self._lock:
                 self._values[message.name][name] = value
+
+    def values(self) -> dict:
+        """
+        Description:                This Function is used to read every value the simulated ECUs send now
+        Parameters:                 - None
+        Returns:                    - dict: {signal name: raw value}, a copy
+        Preconditions:              - None
+        Side effects:               No side effects
+        Post Conditions:            None
+        Synch/Asynch:               Synch.
+        """
+        with self._lock:
+            return {name: value for signals in self._values.values() for name, value in signals.items()}
 
     def send_all(self) -> None:
         """

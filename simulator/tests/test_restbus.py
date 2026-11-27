@@ -4,12 +4,13 @@
 #  @author:         Ibrahim Saber
 #  @version:        1.0
 #  @date:           26-11-2026
-#  Last Update:     07:17 AM, Thursday, November 26, 2026
+#  Last Update:     03:47 PM, Friday, November 27, 2026
 # ***************************************************************************************************
 # SPDX-License-Identifier: Apache-2.0
 
 import time
 
+import can
 import pytest
 from conftest import EXAMPLE
 
@@ -17,6 +18,7 @@ from vgtsim import SimError
 from vgtsim.bus import from_dict, load
 from vgtsim.cli import main
 from vgtsim.restbus import RestBus
+from vgtsim.trace import decode_frame
 from vgtsim.vcan import VgtBus
 
 BUS_JSON = str(EXAMPLE / "sim" / "bus.json")
@@ -82,6 +84,23 @@ def test_explains_what_it_cant_simulate(port):
 
     finally:
         sender.shutdown()
+
+
+def test_reports_its_values_and_a_frame_decodes_to_them(port):
+    sender = VgtBus()
+    description = load(BUS_JSON)
+
+    try:
+        restbus = RestBus(sender, description, ["SensorEcu"], cycle_ms=10)
+        assert restbus.values() == {"VehicleSpeed": 0}
+        restbus.set("VehicleSpeed", 88)
+        assert restbus.values() == {"VehicleSpeed": 88}
+
+    finally:
+        sender.shutdown()
+
+    assert decode_frame(can.Message(arbitration_id=0x100, is_extended_id=False, data=b"\x58\x00"), description) == ("SpeedFrame", {"VehicleSpeed": 88})
+    assert decode_frame(can.Message(arbitration_id=0x7FF, is_extended_id=False, data=b""), description) is None
 
 
 def test_vgt_sim_run_traces_what_it_simulates(port, capsys):

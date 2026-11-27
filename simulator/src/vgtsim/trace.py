@@ -4,7 +4,7 @@
 #  @author:         Ibrahim Saber
 #  @version:        1.0
 #  @date:           26-11-2026
-#  Last Update:     06:35 AM, Thursday, November 26, 2026
+#  Last Update:     03:47 PM, Friday, November 27, 2026
 # ***************************************************************************************************
 # SPDX-License-Identifier: Apache-2.0
 
@@ -31,12 +31,30 @@ def format_frame(message: can.Message, description: BusDescription, start: float
     """
     frame_id = f"{message.arbitration_id:08X}x" if message.is_extended_id else f"{message.arbitration_id:03X}"
     line = f"{message.timestamp - start:9.3f}  {frame_id:<9}  [{message.dlc}] {bytes(message.data).hex(' ').upper():<23}"
+    decoded = decode_frame(message, description)
 
+    if decoded is None:
+        return f"{line}  (not in the bus description)"
+
+    name, values = decoded
+    return f"{line}  {name}  " + "  ".join(f"{signal}={value}" for signal, value in values.items())
+
+
+def decode_frame(message: can.Message, description: BusDescription):
+    """
+    Description:                This Function is used to find a frame in the bus description and read its signals' raw values
+    Parameters:                 - message: the received frame
+                                - description: the bus description
+    Returns:                    - tuple: (frame name, {signal: raw value}), or None when the description doesn't know the frame
+    Preconditions:              - None
+    Side effects:               No side effects
+    Post Conditions:            The values are raw and unsigned, the same as --set takes them
+    Synch/Asynch:               Synch.
+    """
     try:
         known = description.database.get_message_by_frame_id(message.arbitration_id)
 
     except KeyError:
-        return f"{line}  (not in the bus description)"
+        return None
 
-    values = known.decode(bytes(message.data), decode_choices=False, scaling=False)
-    return f"{line}  {known.name}  " + "  ".join(f"{name}={value}" for name, value in values.items())
+    return known.name, known.decode(bytes(message.data), decode_choices=False, scaling=False)
