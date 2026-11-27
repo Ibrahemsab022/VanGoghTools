@@ -1,10 +1,11 @@
 # ***************************************************************************************************
 #  @file:           cli.py
-#  @brief:          The vgt-sim command: rest-bus simulation of the missing ECUs plus a live trace of the bus, recorded and replayed
+#  @brief:          The vgt-sim command: rest-bus simulation of the missing ECUs plus a live trace of the bus, recorded and replayed,
+#                   or all of it served to the app
 #  @author:         Ibrahim Saber
 #  @version:        1.0
 #  @date:           26-11-2026
-#  Last Update:     01:52 PM, Friday, November 27, 2026
+#  Last Update:     04:02 PM, Friday, November 27, 2026
 # ***************************************************************************************************
 # SPDX-License-Identifier: Apache-2.0
 
@@ -19,6 +20,7 @@ from . import SimError, __version__
 from .bus import load
 from .log import frames_from, open_log, read_log, replay
 from .restbus import RestBus
+from .serve import DEFAULT_PORT, Server
 from .trace import format_frame
 from .vcan import VgtBus
 
@@ -49,7 +51,7 @@ def parse_assignment(text: str) -> tuple:
 def main(argv=None) -> int:
     """
     Description:                This Function is used to run vgt-sim: join the bus, simulate the ECUs asked for or replay a log,
-                                trace every frame
+                                trace every frame, or serve it all to the app
     Parameters:                 - argv: the arguments, sys.argv[1:] when None
     Returns:                    - int: the exit code, 0 when it ran until --duration, the log's end or Ctrl+C, 1 on an error
     Preconditions:              - None
@@ -72,10 +74,16 @@ def main(argv=None) -> int:
     play.add_argument("recording", metavar="log", help='the candump log, e.g. recorded with "vgt-sim run ... --log"')
     play.add_argument("--from", dest="sources", action="append", default=[], metavar="ECU", help="replay only the frames this ECU sends (repeatable, default: all)")
     play.add_argument("--log", metavar="FILE", help="record the replay and the ECUs' answers into this candump log")
+    serve = commands.add_parser("serve", help="serve the bus to the app over a local socket: frames out, set/record/replay requests in")
+    serve.add_argument("bus", help='the bus description, written by "vgt export bus"')
+    serve.add_argument("--simulate", action="append", default=[], metavar="ECU", help="an ECU to play, as named in the bus description (repeatable)")
+    serve.add_argument("--cycle", type=float, default=10.0, metavar="MS", help="how often the simulated ECUs send each frame, in ms (default 10)")
+    serve.add_argument("--set", action="append", default=[], metavar="SIGNAL=VALUE", help="a raw value a simulated ECU starts with (repeatable, 0 until set)")
+    serve.add_argument("--port", type=int, default=DEFAULT_PORT, metavar="N", help=f"the TCP port on 127.0.0.1 (default {DEFAULT_PORT}, 0 picks a free one)")
     args = parser.parse_args(argv)
 
     try:
-        return _run(args) if args.command == "run" else _replay(args)
+        return {"run": _run, "replay": _replay, "serve": _serve}[args.command](args)
 
     except SimError as error:
         print(f"error: {error}", file=sys.stderr)
@@ -147,6 +155,38 @@ def _replay(args) -> int:
         thread.join()
         player.shutdown()
         tracer.shutdown()
+
+    return 0
+
+
+def _serve(args) -> int:
+    # like run, the values are checked before anything joins the bus
+    description = load(args.bus)
+    values = [parse_assignment(text) for text in args.set]
+
+    if values and not args.simulate:
+        raise SimError("--set gives values to simulated ECUs, so it needs --simulate <ECU> too.")
+
+    server = Server(description, args.simulate, args.cycle, args.port)
+    thread = threading.Thread(target=server.serve_forever, name="vgtsim-accept", daemon=True)
+
+    try:
+        for name, value in values:
+            server.set(name, value)
+
+        # the app starts serve with --port 0 and reads the port from this line
+        print(f"vgt-sim serve on 127.0.0.1:{server.port}, bus port {server.bus_port}, simulating {', '.join(args.simulate) or 'nothing'}", flush=True)
+        thread.start()
+
+        # the main thread only waits, so Ctrl+C reaches it right away on every OS
+        while thread.is_alive():
+            thread.join(0.2)
+
+    except KeyboardInterrupt:
+        pass
+
+    finally:
+        server.close()
 
     return 0
 
