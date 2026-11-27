@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     04:36 PM, Friday, November 27, 2026
+ * Last Update:     04:54 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -25,8 +25,9 @@ const EXAMPLE = fileURLToPath(new URL('../../../examples/interior-light', import
 
 test('opens the interior-light example: its tree and zero problems', async () =>
 {
-	/*Playwright adds --no-sandbox to the launch on its own, the app itself keeps the sandbox*/
-	const app = await electron.launch({ args: [APP, '--project', EXAMPLE] });
+	/*Playwright adds --no-sandbox to the launch on its own, the app itself keeps the sandbox;
+	  with its own timeout a stuck start fails with the app's output instead of just the test's timeout*/
+	const app = await electron.launch({ args: [APP, '--project', EXAMPLE], timeout: 30_000 });
 
 	try
 	{
