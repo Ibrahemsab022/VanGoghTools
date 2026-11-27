@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     06:28 AM, Thursday, November 26, 2026
+ * Last Update:     04:24 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,8 +12,8 @@
 
 import { dirname, join, relative, sep } from 'node:path';
 
-import { checkBehaviors, checkCompositions, checkEcucValues, checkMappings, checkReferences, checkRteConfig, checkSystem, generateBuild, generateBusDescription, generateConfig, generateContract, generateRte, generateEcuExtract, generateEcuView, loadBundledDefinitions, loadModel, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
-import type { fetchSchema, ModelIssue, SchemaIndex, validateAgainstSchema } from '@vangoghtools/core';
+import { checkModel, generateBuild, generateBusDescription, generateConfig, generateContract, generateRte, generateEcuExtract, generateEcuView, loadModel, readModelTree, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
+import type { fetchSchema, ModelIssue, ModelTreeNode, SchemaIndex, validateAgainstSchema } from '@vangoghtools/core';
 
 import { AUTHOR_USAGE, runAuthor } from './author.js';
 
@@ -60,7 +60,7 @@ export interface CliIo
 
 /******************* Constants *******************/
 
-const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE, 'vgt generate contract <folder> --out <dir>', 'vgt generate config <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate rte <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>', 'vgt export bus <folder> --out <bus.json>']
+const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE, 'vgt generate contract <folder> --out <dir>', 'vgt generate config <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate rte <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>', 'vgt export bus <folder> --out <bus.json>', 'vgt tree <folder>']
 	.map((line, index) => ((index === 0) ? `Usage: ${line}` : `       ${line}`)).join('\n');
 
 
@@ -138,6 +138,12 @@ export async function run(args: readonly string[], io: CliIo): Promise<CliResult
 	if ((args[0] === 'export') && (args[1] === 'bus') && (args.length === 5) && (args[3] === '--out'))
 	{
 		return exportBus(args[2] ?? '', args[4] ?? '', io);
+	}
+
+	/*vgt tree <folder>*/
+	if ((args[0] === 'tree') && (args.length === 2))
+	{
+		return tree(args[1] ?? '', io);
 	}
 
 	/*vgt swc new, vgt port add, ... (undefined means it isn't one of them)*/
@@ -584,12 +590,57 @@ function exportBus(folder: string, out: string, io: CliIo): CliResult
 }
 
 
-/*loads the model, checks references, internal behavior, compositions, the system description and ECUC values, returns the issues and which files loaded cleanly*/
-function checkModel(inputs: readonly { name: string; text: string }[], subtypes: ReadonlyMap<string, ReadonlySet<string>> | undefined): { issues: ModelIssue[]; cleanFiles: string[] }
+/**************************************************************************************************************
+ * 	Description:                This Function is used to print a folder's model as a tree, the same one the app shows
+ * 	Parameters:                 - folder: the project folder, every .arxml in it is loaded
+ * 								- io: file access
+ * 	Returns:                    - CliResult: one "name  [TAG]" line per element, indented by depth, or why not (exit code 1)
+ * 	Preconditions:              - None
+ * 	Side effects:               Only what io does
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ *************************************************************************************************************/
+function tree(folder: string, io: CliIo): CliResult
 {
-	const { model, issues } = loadModel(inputs);
+	try
+	{
+		const inputs = io.listArxml(folder).map((path) => ({ name: path, text: io.readFile(path) }));
 
-	return { issues: [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model), ...checkEcucValues(model, loadBundledDefinitions()), ...checkRteConfig(model)], cleanFiles: model.files.map((file) => file.name) };
+		if (inputs.length === 0)
+		{
+			return { exitCode: 1, output: `error: ${folder} has no .arxml files, there's no model to show.` };
+		}
+
+		const { model } = loadModel(inputs);
+		const lines: string[] = [];
+
+		/*depth first, so every element sits right under the one that contains it*/
+		const print = (nodes: readonly ModelTreeNode[], depth: number): void =>
+		{
+			for (const node of nodes)
+			{
+				lines.push(`${'  '.repeat(depth)}${node.name}  [${node.kind}]`);
+				print(node.children, depth + 1);
+			}
+		};
+
+		print(readModelTree(model), 0);
+
+		/*a file that didn't load isn't in the tree, say so instead of leaving it out quietly*/
+		const missing = inputs.length - model.files.length;
+
+		if (missing > 0)
+		{
+			lines.push(`note: ${missing} file${(missing === 1) ? '' : 's'} couldn't be loaded and ${(missing === 1) ? 'isn\'t' : 'aren\'t'} shown, "vgt check" tells you why.`);
+		}
+
+		return { exitCode: 0, output: lines.join('\n') };
+	}
+
+	catch (error)
+	{
+		return { exitCode: 1, output: `error: ${messageOf(error)}` };
+	}
 }
 
 

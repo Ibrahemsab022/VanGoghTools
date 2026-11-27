@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     06:28 AM, Thursday, November 26, 2026
+ * Last Update:     04:25 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -588,5 +588,48 @@ describe('vgt export bus', () =>
 		expect((await run(['export', 'bus', 'empty', '--out', 'bus.json'], NO_FILES)).output).toBe('error: empty has no .arxml files, there\'s no system to describe.');
 		expect((await run(['export', 'bus', '.'], NO_FILES)).output).toContain('vgt export bus <folder> --out <bus.json>');
 		expect(written).toEqual([]);
+	});
+});
+
+
+describe('vgt tree', () =>
+{
+	it('prints every element under its package, indented, a split package once (TPS_GST_00417)', async () =>
+	{
+		const result = await run(['tree', '.'], filesFrom(['split-a.arxml', 'split-b.arxml']));
+
+		expect(result).toEqual({
+			exitCode: 0,
+			output: [
+				'DataTypes  [AR-PACKAGE]',
+				'  uint8  [IMPLEMENTATION-DATA-TYPE]',
+				'Interfaces  [AR-PACKAGE]',
+				'  Gear_If  [SENDER-RECEIVER-INTERFACE]',
+				'    Gear  [VARIABLE-DATA-PROTOTYPE]',
+				'  Rpm_If  [SENDER-RECEIVER-INTERFACE]',
+				'    Rpm  [VARIABLE-DATA-PROTOTYPE]',
+				'Swcs  [AR-PACKAGE]',
+				'  Dashboard  [APPLICATION-SW-COMPONENT-TYPE]',
+				'    GearIn  [R-PORT-PROTOTYPE]',
+				'    RpmInOut  [PR-PORT-PROTOTYPE]',
+			].join('\n'),
+		});
+	});
+
+
+	it('says when a file couldn\'t be loaded instead of leaving it out quietly', async () =>
+	{
+		const io = filesFrom(['split-a.arxml']);
+		const result = await run(['tree', '.'], { ...io, listArxml: () => ['split-a.arxml', 'broken.arxml'], readFile: (path) => ((path === 'broken.arxml') ? '<AUTOSAR' : io.readFile(path)) });
+
+		expect(result.exitCode).toBe(0);
+		expect(result.output.split('\n').at(-1)).toBe('note: 1 file couldn\'t be loaded and isn\'t shown, "vgt check" tells you why.');
+	});
+
+
+	it('explains an empty folder, and shows the usage for missing arguments', async () =>
+	{
+		expect(await run(['tree', 'empty'], NO_FILES)).toEqual({ exitCode: 1, output: 'error: empty has no .arxml files, there\'s no model to show.' });
+		expect((await run(['tree'], NO_FILES)).output).toContain('vgt tree <folder>');
 	});
 });

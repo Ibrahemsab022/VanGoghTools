@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     06:28 AM, Thursday, November 26, 2026
+ * Last Update:     04:23 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -36,6 +36,9 @@ export { checkSystem, parseInteger, readCanClusters, readCanFrames, readEcuInsta
 export { checkReferences } from './model/references.js';
 export { checkEcucValues, loadBundledDefinitions } from './model/ecuc.js';
 export { checkRteConfig } from './model/rte.js';
+export { checkModel } from './model/check.js';
+export { readModelTree } from './model/tree.js';
+export type { ModelTreeNode } from './model/tree.js';
 export { author } from './model/author.js';
 export type { AccessRole, AuthorAction, AuthorContext, AuthorResult, EventTrigger, PortData } from './model/author.js';
 export { readEcucModuleValues, readImplementationDataTypes, readSenderReceiverInterfaces, readSwComponentTypes } from './model/views.js';

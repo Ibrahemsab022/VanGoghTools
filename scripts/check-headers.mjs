@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     02:15 PM, Saturday, November 7, 2026
+ * Last Update:     04:25 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 
 /******************* Constants *******************/
 
-const SOURCE_EXTENSIONS = /\.(ts|js|mjs|cjs|py|c|h)$/;
+const SOURCE_EXTENSIONS = /\.(ts|tsx|cts|js|mjs|cjs|py|c|h|css|html)$/;
 
 /*the header has to sit at the very top, so we only look at the first lines*/
 const HEADER_LINES = 12;
