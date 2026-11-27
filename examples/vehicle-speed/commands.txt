@@ -123,3 +123,7 @@ vgt export bus . --out sim/bus.json
 #     warning, each reaction within 100 ms. Build DashboardEcu with "vgt build" (step 13), then
 #       pytest tests --html=reports/dashboard.html --self-contained-html --junitxml=reports/dashboard.xml
 #     A failed test shows what came instead and the bus trace, in the terminal and in both reports.
+
+# 16. Record and replay (candump log format): "vgt-sim run sim/bus.json --duration 2 --log sim/drive.log" next to both
+#     running ECUs records sim/drive.log, and "vgt-sim replay sim/bus.json sim/drive.log --from SensorEcu" plays only
+#     SensorEcu's speeds back to a real DashboardEcu. tests/test_dashboard.py replays it too.

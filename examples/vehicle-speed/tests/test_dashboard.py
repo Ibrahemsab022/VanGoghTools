@@ -4,7 +4,7 @@
 #  @author:         Ibrahim Saber
 #  @version:        1.0
 #  @date:           26-11-2026
-#  Last Update:     07:22 AM, Thursday, November 26, 2026
+#  Last Update:     01:52 PM, Friday, November 27, 2026
 # ***************************************************************************************************
 # SPDX-License-Identifier: Apache-2.0
 #
@@ -24,6 +24,9 @@ import pytest
 
 EXAMPLE = Path(__file__).resolve().parents[1]
 BUS_JSON = str(EXAMPLE / "sim" / "bus.json")
+# 2 s of the real SensorEcu and DashboardEcu, recorded with "vgt-sim run sim/bus.json --duration 2 --log sim/drive.log":
+# the speed climbs from 19 km/h and passes the limit about 1 s in
+DRIVE_LOG = str(EXAMPLE / "sim" / "drive.log")
 DASHBOARD = EXAMPLE / "build" / "DashboardEcu" / ("DashboardEcu.exe" if sys.platform == "win32" else "DashboardEcu")
 
 # CI sets VGT_REQUIRE_GCC=1: there a missing ECU is a failure, never a quiet skip
@@ -60,3 +63,15 @@ def test_the_dashboard_warns_only_above_the_limit_and_in_time(vgt_bench):
     # exactly at the limit: it goes off again
     bench.set("VehicleSpeed", LIMIT)
     bench.wait_for("OverSpeed", 0, within_ms=REACTION_MS)
+
+
+def test_a_recorded_drive_turns_the_warning_on_once_it_passes_the_limit(vgt_bench):
+    bench = vgt_bench(BUS_JSON)
+    bench.start_ecu(str(DASHBOARD))
+
+    # only SensorEcu's speeds: the dashboard under test sends its own warnings, the recorded ones would come twice
+    bench.replay(DRIVE_LOG, from_ecus=["SensorEcu"])
+
+    # quiet while the recorded speed is still below the limit, then the warning about 1 s into the drive
+    bench.wait_for("OverSpeed", 0, within_ms=STARTUP_MS)
+    bench.wait_for("OverSpeed", 1, within_ms=STARTUP_MS)
