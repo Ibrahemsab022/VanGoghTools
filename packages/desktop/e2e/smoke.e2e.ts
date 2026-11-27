@@ -4,12 +4,13 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     04:54 PM, Friday, November 27, 2026
+ * Last Update:     06:13 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { _electron as electron, expect, test } from '@playwright/test';
@@ -17,7 +18,9 @@ import { _electron as electron, expect, test } from '@playwright/test';
 
 /******************* Constants *******************/
 
-const APP = fileURLToPath(new URL('..', import.meta.url));
+/*resolve() drops the trailing separator: on Windows a path ending in "\" escapes the quote Playwright puts around it,
+  and the app's path, --project and the folder then reach Electron as one argument (CI run 46031180800)*/
+const APP = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const EXAMPLE = fileURLToPath(new URL('../../../examples/interior-light', import.meta.url));
 
 
