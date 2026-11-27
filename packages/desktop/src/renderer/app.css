@@ -1,0 +1,88 @@
+/***************************************************************************************************
+ * @file:           app.css
+ * @brief:          Styles of the app's window: a toolbar on top, the tree in the middle, problems below
+ * @author:         Ibrahim Saber
+ * @version:        1.0
+ * @date:           27-11-2026
+ * Last Update:     04:36 PM, Friday, November 27, 2026
+ ****************************************************************************************************/
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/******************* Layout *******************/
+
+html, body, #root { height: 100%; margin: 0; }
+
+body
+{
+	font: 13px system-ui, sans-serif;
+	color: #1f2328;
+	background: #fbfaf7;
+}
+
+/*toolbar, tree and problems stacked, the tree takes what's left and scrolls on its own*/
+.app
+{
+	display: grid;
+	grid-template-rows: auto 1fr auto;
+	height: 100%;
+}
+
+.toolbar
+{
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 12px;
+	border-bottom: 1px solid #d8d4cc;
+	background: #f1eee6;
+}
+
+.toolbar .folder { font-weight: 600; }
+
+
+/******************* Tree *******************/
+
+.tree { overflow: auto; padding: 8px 12px; }
+
+.tree ul { list-style: none; margin: 0; padding-left: 16px; }
+
+.tree > ul { padding-left: 0; }
+
+/*the summary keeps its fold triangle, a leaf is pushed right by the same width so the names line up*/
+.tree summary, .tree .leaf { padding: 2px 0; cursor: default; }
+
+.tree .leaf { display: block; padding-left: 14px; }
+
+.tree .kind { color: #7a6f5c; font-size: 11px; }
+
+.hint { color: #7a6f5c; }
+
+.tree .error { color: #b42318; }
+
+
+/******************* Problems *******************/
+
+.problems
+{
+	max-height: 30vh;
+	overflow: auto;
+	padding: 4px 12px 8px;
+	border-top: 1px solid #d8d4cc;
+	background: #fff;
+}
+
+.problems h2 { font-size: 13px; margin: 4px 0; }
+
+.problems ul { list-style: none; margin: 0; padding: 0; }
+
+.problems li { padding: 2px 0; }
+
+.problems .severity { font-weight: 600; text-transform: uppercase; font-size: 11px; }
+
+.problems .error .severity { color: #b42318; }
+
+.problems .warning .severity { color: #9a6700; }
+
+.problems .where { color: #7a6f5c; }
+
+.problems .none { color: #1a7f37; margin: 4px 0; }

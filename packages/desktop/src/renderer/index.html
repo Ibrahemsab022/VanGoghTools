@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<!--************************************************************************************************
+ * @file:           index.html
+ * @brief:          The app's window: only our own script and styles may run (Content-Security-Policy)
+ * @author:         Ibrahim Saber
+ * @version:        1.0
+ * @date:           27-11-2026
+ * Last Update:     04:28 PM, Friday, November 27, 2026
+ *************************************************************************************************-->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'" />
+		<title>VanGoghTools</title>
+	</head>
+	<body>
+		<div id="root"></div>
+		<script type="module" src="./main.tsx"></script>
+	</body>
+</html>

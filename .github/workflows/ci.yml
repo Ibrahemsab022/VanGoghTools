@@ -85,6 +85,19 @@ jobs:
           VGT_REQUIRE_GCC: '1'
           VGT_REQUIRE_SPECS: '1'
 
+      # roadmap G1: the desktop app opened on the example by Playwright; Linux has no screen, xvfb gives it one
+      - name: Desktop UI test
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a npm run e2e; else npm run e2e; fi
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: desktop-report-${{ matrix.os }}
+          path: packages/desktop/playwright-report/
+          if-no-files-found: ignore
+
       # the simulator (roadmap T1): its own tests, then both example ECUs (built through the vgt CLI) against it
       - uses: actions/setup-python@v6
         with:

@@ -5,14 +5,16 @@
 	"license": "Apache-2.0",
 	"workspaces": [
 		"packages/core",
-		"packages/cli"
+		"packages/cli",
+		"packages/desktop"
 	],
 	"scripts": {
-		"build": "tsc -b",
+		"build": "tsc -b && npm run build -w @vangoghtools/desktop",
 		"lint": "eslint .",
 		"test": "vitest run",
 		"check:headers": "node scripts/check-headers.mjs",
-		"verify": "npm run build && npm run lint && npm run check:headers && npm test"
+		"verify": "npm run build && npm run lint && npm run check:headers && npm test",
+		"e2e": "playwright test -c packages/desktop/playwright.config.ts"
 	},
 	"engines": {
 		"node": ">=24"

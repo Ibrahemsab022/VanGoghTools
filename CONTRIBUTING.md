@@ -30,3 +30,6 @@ VanGoghTools is licensed under the [Apache License 2.0](LICENSE). By contributin
 
 ## Coding style
 All source files follow the maintainer's style: a standard file header with `@author`, section banners, a function doc block (Description / Parameters / Returns / Preconditions / Side effects / Post Conditions / Synch/Asynch / Reentrancy), short human comments, Allman braces and tabs (spaces in Python). In C, AUTOSAR names are used for public APIs, and `Copy_`/`Local_` prefixes for parameters and locals.
+
+## Desktop app
+`npm run build`, then `npm start -w @vangoghtools/desktop -- --project ../../examples/interior-light` (the folder is relative to `packages/desktop`). Its UI test: `npm run e2e`, on Linux without a screen `xvfb-run -a npm run e2e`.

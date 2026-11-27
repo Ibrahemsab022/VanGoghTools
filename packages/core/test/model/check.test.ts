@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     04:24 PM, Friday, November 27, 2026
+ * Last Update:     04:27 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -24,7 +24,11 @@ describe('checkModel', () =>
 {
 	it('finds nothing wrong in a clean model, and every file loaded', () =>
 	{
-		expect(checkModel([fixture('split-a.arxml'), fixture('split-b.arxml')])).toEqual({ issues: [], cleanFiles: ['split-a.arxml', 'split-b.arxml'] });
+		const { issues, cleanFiles, model } = checkModel([fixture('split-a.arxml'), fixture('split-b.arxml')]);
+
+		expect(issues).toEqual([]);
+		expect(cleanFiles).toEqual(['split-a.arxml', 'split-b.arxml']);
+		expect(model.byPath.has('/Interfaces/Rpm_If')).toBe(true);
 	});
 
 

@@ -24,3 +24,7 @@ __pycache__/
 
 # pytest-html / JUnit reports (roadmap T2)
 reports/
+
+# Playwright output (desktop UI tests)
+test-results/
+playwright-report/
