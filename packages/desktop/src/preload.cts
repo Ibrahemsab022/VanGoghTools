@@ -4,13 +4,14 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     06:08 PM, Friday, November 27, 2026
+ * Last Update:     06:19 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
-/*CommonJS, a sandboxed preload can't be an ES module*/
+/*a sandboxed preload has to be CommonJS, and with verbatimModuleSyntax a .cts file can only import this way*/
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 import electron = require('electron');
 
 

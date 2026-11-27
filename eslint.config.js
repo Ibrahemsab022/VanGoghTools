@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     06:08 PM, Friday, November 27, 2026
+ * Last Update:     06:19 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -34,11 +34,5 @@ export default defineConfig(
 			'@stylistic/no-trailing-spaces': 'error',
 			'@stylistic/eol-last': 'error',
 		},
-	},
-
-	/*a .cts file is CommonJS, and with verbatimModuleSyntax "import x = require()" is the only way it can import*/
-	{
-		files: ['**/*.cts'],
-		rules: { '@typescript-eslint/no-require-imports': 'off' },
 	},
 );

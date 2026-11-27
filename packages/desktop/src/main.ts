@@ -1,25 +1,21 @@
 /***************************************************************************************************
- * @file:           main.cts
+ * @file:           main.ts
  * @brief:          The app's main process: the window, the --project argument and opening a folder
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     06:08 PM, Friday, November 27, 2026
+ * Last Update:     06:19 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
-/*CommonJS: Playwright's Electron launch hung on Windows with an ESM main (CI run 46020096404); the core and
-  project.js are still ESM, Electron's Node loads them with require()*/
-import path = require('node:path');
-import electron = require('electron');
-import project = require('./project.js');
-import type { Project } from './project.js';
+import { join, resolve } from 'node:path';
 
-const { join, resolve } = path;
-const { app, BrowserWindow, dialog, ipcMain } = electron;
-const { loadProject } = project;
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+
+import { loadProject } from './project.js';
+import type { Project } from './project.js';
 
 
 /******************* Globals *******************/
@@ -63,10 +59,10 @@ async function createWindow(): Promise<void>
 		width: 1200,
 		height: 800,
 		title: 'VanGoghTools',
-		webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
+		webPreferences: { preload: join(import.meta.dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
 	});
 
-	await window.loadFile(join(__dirname, 'renderer', 'index.html'));
+	await window.loadFile(join(import.meta.dirname, 'renderer', 'index.html'));
 }
 
 
@@ -93,7 +89,8 @@ ipcMain.handle('project:open', async (event) =>
 
 current = projectFromArgs(process.argv);
 
-/*Playwright's test loader holds the ready event back until it's attached, so nothing may wait for it at load time*/
+/*no top-level await here: Playwright's test loader holds the ready event back until it's attached, and an awaited
+  whenReady() keeps the ESM main from ever finishing loading, so the test would wait forever*/
 void app.whenReady().then(createWindow);
 
 /*closing the last window ends the app, except on macOS where apps stay open in the dock*/
