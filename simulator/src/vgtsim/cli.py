@@ -1,10 +1,10 @@
 # ***************************************************************************************************
 #  @file:           cli.py
-#  @brief:          The vgt-sim command: rest-bus simulation of the missing ECUs plus a live trace of the bus
+#  @brief:          The vgt-sim command: rest-bus simulation of the missing ECUs plus a live trace of the bus, recorded and replayed
 #  @author:         Ibrahim Saber
 #  @version:        1.0
 #  @date:           26-11-2026
-#  Last Update:     06:35 AM, Thursday, November 26, 2026
+#  Last Update:     01:52 PM, Friday, November 27, 2026
 # ***************************************************************************************************
 # SPDX-License-Identifier: Apache-2.0
 
@@ -12,10 +12,12 @@
 
 import argparse
 import sys
+import threading
 import time
 
 from . import SimError, __version__
 from .bus import load
+from .log import frames_from, open_log, read_log, replay
 from .restbus import RestBus
 from .trace import format_frame
 from .vcan import VgtBus
@@ -46,11 +48,12 @@ def parse_assignment(text: str) -> tuple:
 
 def main(argv=None) -> int:
     """
-    Description:                This Function is used to run vgt-sim: join the bus, simulate the ECUs asked for, trace every frame
+    Description:                This Function is used to run vgt-sim: join the bus, simulate the ECUs asked for or replay a log,
+                                trace every frame
     Parameters:                 - argv: the arguments, sys.argv[1:] when None
-    Returns:                    - int: the exit code, 0 when it ran until --duration or Ctrl+C, 1 on an error
+    Returns:                    - int: the exit code, 0 when it ran until --duration, the log's end or Ctrl+C, 1 on an error
     Preconditions:              - None
-    Side effects:               Joins the virtual bus, sends frames, prints the trace to stdout
+    Side effects:               Joins the virtual bus, sends frames, prints the trace to stdout, writes the --log file
     Post Conditions:            The bus connections are closed
     Synch/Asynch:               Synch.
     """
@@ -63,10 +66,16 @@ def main(argv=None) -> int:
     run.add_argument("--cycle", type=float, default=10.0, metavar="MS", help="how often the simulated ECUs send each frame, in ms (default 10)")
     run.add_argument("--set", action="append", default=[], metavar="SIGNAL=VALUE", help="a raw value a simulated ECU sends (repeatable, 0 until set)")
     run.add_argument("--duration", type=float, metavar="S", help="stop after this many seconds (default: until Ctrl+C)")
+    run.add_argument("--log", metavar="FILE", help="record every frame into this candump log too")
+    play = commands.add_parser("replay", help="play a recorded candump log back onto the bus and trace it")
+    play.add_argument("bus", help='the bus description, written by "vgt export bus"')
+    play.add_argument("recording", metavar="log", help='the candump log, e.g. recorded with "vgt-sim run ... --log"')
+    play.add_argument("--from", dest="sources", action="append", default=[], metavar="ECU", help="replay only the frames this ECU sends (repeatable, default: all)")
+    play.add_argument("--log", metavar="FILE", help="record the replay and the ECUs' answers into this candump log")
     args = parser.parse_args(argv)
 
     try:
-        return _run(args)
+        return _run(args) if args.command == "run" else _replay(args)
 
     except SimError as error:
         print(f"error: {error}", file=sys.stderr)
@@ -98,14 +107,8 @@ def _run(args) -> int:
             restbus.start()
 
         print(f"vgt-sim on {tracer.channel_info}, simulating {', '.join(args.simulate) or 'nothing'}", flush=True)
-        start = time.time()
         deadline = None if args.duration is None else time.monotonic() + args.duration
-
-        while (deadline is None) or (time.monotonic() < deadline):
-            message = tracer.recv(timeout=0.1)
-
-            if message is not None:
-                print(format_frame(message, description, start), flush=True)
+        _trace(tracer, description, lambda: (deadline is None) or (time.monotonic() < deadline), args.log)
 
     except KeyboardInterrupt:
         pass
@@ -117,3 +120,56 @@ def _run(args) -> int:
         tracer.shutdown()
 
     return 0
+
+
+def _replay(args) -> int:
+    # the whole log is read and filtered first, so a bad line or a wrong --from is reported before anything joins the bus
+    description = load(args.bus)
+    frames = frames_from(read_log(args.recording), description, args.sources)
+
+    # like run: one connection plays, the other traces, so the trace has the replay and the ECUs' answers
+    player = VgtBus()
+    tracer = VgtBus()
+    stop = threading.Event()
+    thread = threading.Thread(target=replay, args=(player, frames, stop), name="vgtsim-replay", daemon=True)
+
+    try:
+        print(f"vgt-sim on {tracer.channel_info}, replaying {len(frames)} frames from {args.recording}", flush=True)
+        thread.start()
+        # a little longer than the replay, so the last frame and the answers to it are traced too
+        _trace(tracer, description, thread.is_alive, args.log, linger=0.2)
+
+    except KeyboardInterrupt:
+        pass
+
+    finally:
+        stop.set()
+        thread.join()
+        player.shutdown()
+        tracer.shutdown()
+
+    return 0
+
+
+def _trace(tracer, description, running, log_path, linger=0.0) -> None:
+    # one trace line per frame while running() says so (then linger seconds more), each frame also into the log when asked
+    log = None if log_path is None else open_log(log_path)
+    start = time.time()
+    end = None
+
+    try:
+        while (end is None) or (time.monotonic() < end):
+            if (end is None) and not running():
+                end = time.monotonic() + linger
+
+            message = tracer.recv(timeout=0.05)
+
+            if message is not None:
+                print(format_frame(message, description, start), flush=True)
+
+                if log is not None:
+                    log.write(message)
+
+    finally:
+        if log is not None:
+            log.close()

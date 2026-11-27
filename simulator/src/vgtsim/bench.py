@@ -4,7 +4,7 @@
 #  @author:         Ibrahim Saber
 #  @version:        1.0
 #  @date:           26-11-2026
-#  Last Update:     07:30 AM, Thursday, November 26, 2026
+#  Last Update:     01:52 PM, Friday, November 27, 2026
 # ***************************************************************************************************
 # SPDX-License-Identifier: Apache-2.0
 
@@ -17,6 +17,7 @@ import time
 
 from . import SimError
 from .bus import load
+from .log import frames_from, read_log, replay
 from .restbus import RestBus
 from .trace import format_frame
 from .vcan import VgtBus
@@ -49,6 +50,7 @@ class Bench:
         self._frames = []
         self._changed = threading.Condition()
         self._processes = []
+        self._replays = []
         self._stop = threading.Event()
         self._start = time.time()
         self._restbus = None
@@ -134,6 +136,24 @@ class Bench:
 
         raise AssertionError(self._why_not(name, value, within_ms, message, values, max(0.0, (called - earlier[-1]) * 1000.0) if earlier else None))
 
+    def replay(self, path: str, from_ecus=()) -> None:
+        """
+        Description:                This Function is used to play a recorded candump log onto the bus, in the background, so the
+                                test can wait_for the reaction while it plays
+        Parameters:                 - path: the .log file, e.g. recorded with "vgt-sim run ... --log"
+                                    - from_ecus: replay only the frames these ECUs send (none: all of them)
+        Returns:                    - None
+        Preconditions:              - None
+        Side effects:               Starts a thread that sends the frames with their recorded gaps
+        Post Conditions:            close() stops it, if it hasn't ended by then
+        Synch/Asynch:               Asynch.
+        Throws:                     SimError for a log that can't be read, or ECUs that send none of its frames
+        """
+        frames = frames_from(read_log(path), self.description, list(from_ecus))
+        thread = threading.Thread(target=replay, args=(self._sender, frames, self._stop), name="vgtsim-replay", daemon=True)
+        thread.start()
+        self._replays.append(thread)
+
     def start_ecu(self, path: str) -> subprocess.Popen:
         """
         Description:                This Function is used to run a virtual ECU next to the bench, until the bench closes
@@ -173,7 +193,7 @@ class Bench:
         Parameters:                 - None
         Returns:                    - None
         Preconditions:              - None
-        Side effects:               Stops the threads, kills the ECUs it started
+        Side effects:               Stops the threads and replays, kills the ECUs it started
         Post Conditions:            The trace stays readable
         Synch/Asynch:               Synch.
         """
@@ -187,6 +207,11 @@ class Bench:
         self._processes.clear()
         self._stop.set()
         self._thread.join()
+
+        for thread in self._replays:
+            thread.join()
+
+        self._replays.clear()
         self._sender.shutdown()
         self._listener.shutdown()
 
