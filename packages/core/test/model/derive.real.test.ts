@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     07:15 AM, Thursday, November 26, 2026
+ * Last Update:     03:21 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -304,14 +304,39 @@ describe.skipIf(xsdPath === undefined)('config derive - real R22-11 schema, on t
 	});
 
 
-	it('follows the mapping\'s byte order and the signal\'s length [ECUC_Com_00157, ECUC_Com_00127]', () =>
+	it('follows the mapping\'s byte order and the signal\'s length [ECUC_Com_00157, ECUC_Com_00158]', () =>
 	{
 		const bigEndian = derive('/Ecus/SensorEcu', withNetwork('MOST-SIGNIFICANT-BYTE-LAST', 'MOST-SIGNIFICANT-BYTE-FIRST'));
 		const byte = derive('/Ecus/SensorEcu', withNetwork('<LENGTH>16</LENGTH>', '<LENGTH>8</LENGTH>'));
 
 		expect(valuesIn(bigEndian.text, '/SensorEcu_Bsw/Com/ComConfig/VehicleSpeed', 'ComSignalEndianness')).toEqual(['BIG_ENDIAN']);
-		expect(valuesIn(byte.text, '/SensorEcu_Bsw/Com/ComConfig/VehicleSpeed', 'ComSignalType')).toEqual(['UINT8']);
+
+		/*the data stays a uint16, sent in the lower 8 bits [SWS_Com_00098]*/
+		expect(valuesIn(byte.text, '/SensorEcu_Bsw/Com/ComConfig/VehicleSpeed', 'ComSignalType')).toEqual(['UINT16']);
 		expect(valuesIn(byte.text, '/SensorEcu_Bsw/Com/ComConfig/VehicleSpeed', 'ComBitSize')).toEqual(['8']);
+	});
+
+
+	it('types a signal from the SWC data it carries, through TYPE_REFERENCEs, and from its length when no SWC on the ECU has it [ECUC_Com_00127, TPS_SystemTemplate ISignal.length]', () =>
+	{
+		const dataTypes = EXAMPLE.find((file) => file.name === 'DataTypes.arxml')?.text ?? '';
+		const retyped = (from: string, to: string): { name: string; text: string }[] =>
+			EXAMPLE.map((file) => ((file.name === 'DataTypes.arxml') ? { name: file.name, text: dataTypes.replaceAll(`>${from}<`, `>${to}<`).replaceAll(`/DataTypes/${from}<`, `/DataTypes/${to}<`) } : file));
+
+		/*OverSpeed_T redefines uint8, which becomes boolean; VehicleSpeed_T redefines uint16, which becomes sint16*/
+		const boolean = derive('/Ecus/DashboardEcu', retyped('uint8', 'boolean'));
+		const signed = derive('/Ecus/SensorEcu', retyped('uint16', 'sint16'));
+
+		expect(valuesIn(boolean.text, '/DashboardEcu_Bsw/Com/ComConfig/OverSpeed', 'ComSignalType')).toEqual(['BOOLEAN']);
+		expect(valuesIn(signed.text, '/SensorEcu_Bsw/Com/ComConfig/VehicleSpeed', 'ComSignalType')).toEqual(['SINT16']);
+
+		/*the receiver side of the dashboard's speed has data too, found through the connector*/
+		expect(valuesIn(derive('/Ecus/DashboardEcu', retyped('uint16', 'sint16')).text, '/DashboardEcu_Bsw/Com/ComConfig/VehicleSpeed', 'ComSignalType')).toEqual(['SINT16']);
+
+		/*SensorEcu receives OverSpeed but no SWC there reads it: the length decides, 16 bits -> UINT16, not uint8's UINT8*/
+		const longer = derive('/Ecus/SensorEcu', withNetwork('<LENGTH>8</LENGTH>', '<LENGTH>16</LENGTH>'));
+
+		expect(valuesIn(longer.text, '/SensorEcu_Bsw/Com/ComConfig/OverSpeed', 'ComSignalType')).toEqual(['UINT16']);
 	});
 
 

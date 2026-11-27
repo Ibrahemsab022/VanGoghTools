@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     05:29 AM, Thursday, November 26, 2026
+ * Last Update:     03:21 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -15,8 +15,8 @@ import type { Applied, AuthorAction, Builder } from './author.js';
 import { readInternalBehaviors } from './behavior.js';
 import { configAdd, configSet } from './config.js';
 import { extractEcu } from './extract.js';
-import type { EcuView, EcuViewFrame, EcuViewPdu, RteEvent } from './types.js';
-import { lastName } from './views.js';
+import type { ArModel, EcuView, EcuViewFrame, EcuViewPdu, EcuViewSignal, RteEvent } from './types.js';
+import { lastName, readImplementationDataTypes, readSenderReceiverInterfaces, readSwComponentTypes } from './views.js';
 
 
 /******************* Types *******************/
@@ -38,6 +38,11 @@ const POLLING = 'the virtual ECU polls, it has no interrupts';
 const PERIOD = 'main functions run every 10 ms on the virtual ECU';
 const OFF = 'not used by the virtual ECU';
 const TICK_SECONDS = 0.001;
+
+/*[ECUC_Com_00127] the ComSignalType of each platform type Com packs [SWS_Com_00675]; floats need FLOAT32/64 packing, not there yet*/
+const COM_SIGNAL_TYPES: Readonly<Record<string, string>> = {
+	boolean: 'BOOLEAN', uint8: 'UINT8', uint16: 'UINT16', uint32: 'UINT32', uint64: 'UINT64', sint8: 'SINT8', sint16: 'SINT16', sint32: 'SINT32', sint64: 'SINT64',
+};
 const APP_MODE = 'OSDEFAULTAPPMODE';
 
 /*the task that runs the BSW main functions, every 10 ms like their configured periods (PERIOD); a stand-in until BSW
@@ -204,8 +209,10 @@ export function deriveConfig(builder: Builder, action: Extract<AuthorAction, { k
 			const endianness = (signal.byteOrder === 'MOST-SIGNIFICANT-BYTE-FIRST') ? 'BIG_ENDIAN' : (signal.byteOrder === 'OPAQUE') ? 'OPAQUE' : 'LITTLE_ENDIAN';
 			set(container, 'ComSignalEndianness', endianness, (signal.byteOrder === undefined) ? 'the system gives no byte order, little endian assumed' : undefined);
 
-			/*[ECUC_Com_00127] the smallest unsigned type that holds the signal's bits*/
-			set(container, 'ComSignalType', (signal.length === undefined) ? undefined : unsignedType(signal.length));
+			/*[ECUC_Com_00127, TPS_SystemTemplate ISignal.length] the type of the data the signal carries; with no SWC data
+			  on this ECU, the smallest unsigned type that holds the signal's bits*/
+			const dataType = comTypeOf(builder.model, view, signal);
+			set(container, 'ComSignalType', dataType ?? ((signal.length === undefined) ? undefined : unsignedType(signal.length)));
 
 			/*[ECUC_Com_00232, SWS_Com_00767] a sent signal triggers its DIRECT I-PDU once per write*/
 			if (item.sent)
@@ -735,6 +742,38 @@ function pdusOf(frames: readonly EcuViewFrame[]): PduOnBus[]
 function idType(frame: EcuViewFrame): string
 {
 	return (frame.addressingMode === 'EXTENDED') ? 'EXTENDED' : 'STANDARD';
+}
+
+
+/*the ComSignalType of the SWC data a signal carries on this ECU: Component/Port/Data -> its implementation data type,
+  through TYPE_REFERENCEs down to a platform type; undefined when there's none, it doesn't resolve or the data disagree*/
+function comTypeOf(model: ArModel, view: EcuView, signal: EcuViewSignal): string | undefined
+{
+	const swcs = readSwComponentTypes(model);
+	const interfaces = readSenderReceiverInterfaces(model);
+	const types = new Map(readImplementationDataTypes(model).map((type) => [type.path, type]));
+
+	const typeOf = (name: string): string | undefined =>
+	{
+		const [component, port, data] = name.split('/');
+		const typePath = view.components.find((item) => lastName(item.path) === component)?.typePath;
+		const interfacePath = swcs.find((item) => item.path === typePath)?.ports.find((item) => item.shortName === port)?.interfacePath;
+		let type = types.get(interfaces.find((item) => item.path === interfacePath)?.dataElements.find((item) => item.shortName === data)?.typePath ?? '');
+		const seen = new Set<string>();
+
+		/*a TYPE_REFERENCE redefines another type [TPS_SWCT_01442]; the seen set stops a cycle*/
+		while ((type !== undefined) && (type.category === 'TYPE_REFERENCE') && !seen.has(type.path))
+		{
+			seen.add(type.path);
+			type = types.get(type.typeReferencePath ?? '');
+		}
+
+		return ((type !== undefined) && (type.category === 'VALUE')) ? COM_SIGNAL_TYPES[type.shortName] : undefined;
+	};
+
+	const found = new Set(signal.data.map((item) => typeOf(item.name)));
+
+	return (found.size === 1) ? [...found][0] : undefined;
 }
 
 
