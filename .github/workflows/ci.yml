@@ -92,7 +92,7 @@ jobs:
 
       - run: pip install -e "simulator[test]"
 
-      - run: ruff check simulator examples/vehicle-speed/tests
+      - run: ruff check simulator examples/vehicle-speed/tests examples/interior-light/tests
 
       - run: pytest simulator
         env:
@@ -106,10 +106,19 @@ jobs:
         env:
           VGT_REQUIRE_GCC: '1'
 
+      # roadmap T4: both interior-light ECUs build, and the lamp test runs against the real BodyEcu
+      - run: node packages/cli/dist/main.js build examples/interior-light --package /DoorEcu_Bsw --src examples/interior-light/src --out examples/interior-light/build/DoorEcu
+
+      - run: node packages/cli/dist/main.js build examples/interior-light --package /BodyEcu_Bsw --src examples/interior-light/src --out examples/interior-light/build/BodyEcu
+
+      - run: pytest examples/interior-light/tests --html=reports/interior-light.html --self-contained-html --junitxml=reports/interior-light.xml -o junit_logging=system-out
+        env:
+          VGT_REQUIRE_GCC: '1'
+
       # the reports of both OSes, also (and above all) when the test failed
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: dashboard-reports-${{ matrix.os }}
+          name: example-reports-${{ matrix.os }}
           path: reports/
           if-no-files-found: ignore

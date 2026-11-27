@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# VanGoghTools example "interior-light", built only with vgt commands.
+# Run them one by one inside an empty folder (after "vgt schema fetch" once). The result is exactly
+# the .arxml files next to this one (minus the comment lines at their top) and the files in gen/, bsw/ and rte/.
+# A CI test replays this file and compares, so it can't drift from the example.
+#
+# DoorEcu sends the state of the four doors, BodyEcu turns the interior lamp on while any door is open.
+# Unlike vehicle-speed, one PDU carries several signals here (four doors in one byte), and the signals are booleans.
+
+# 1. The data types: boolean comes from Platform_Types.h, DoorState_T (1 = open) and LampState_T (1 = on) are our own
+#    names for it. "vgt config derive" follows them down to boolean, so the Com signals become BOOLEAN.
+vgt datatype new DataTypes.arxml /DataTypes/boolean
+vgt datatype new DataTypes.arxml /DataTypes/DoorState_T --type-of /DataTypes/boolean
+vgt datatype new DataTypes.arxml /DataTypes/LampState_T --type-of /DataTypes/boolean
+
+# 2. The sender/receiver interfaces: one interface with a data element per door, and the lamp.
+vgt interface new Interfaces.arxml /Interfaces/DoorStates_If --data FrontLeft:/DataTypes/DoorState_T --data FrontRight:/DataTypes/DoorState_T --data RearLeft:/DataTypes/DoorState_T --data RearRight:/DataTypes/DoorState_T
+vgt interface new Interfaces.arxml /Interfaces/LampState_If --data LampState:/DataTypes/LampState_T
+
+# 3. The door sensor: sends the four doors every 10 ms.
+vgt swc new DoorSensor.arxml /Swcs/DoorSensor
+vgt port add DoorSensor.arxml /Swcs/DoorSensor DoorsOut --provides /Interfaces/DoorStates_If
+vgt runnable add DoorSensor.arxml /Swcs/DoorSensor DoorSensor_Run --sends DoorsOut/FrontLeft --sends DoorsOut/FrontRight --sends DoorsOut/RearLeft --sends DoorsOut/RearRight
+vgt event add DoorSensor.arxml /Swcs/DoorSensor Ev_10ms --timing 0.01 --starts DoorSensor_Run
+
+# 4. The interior light: reads the four doors every 10 ms, like a body controller's cyclic task, and sends the lamp.
+#    All four doors arrive in one PDU, so a data-received event per door would run it four times per frame.
+vgt swc new InteriorLight.arxml /Swcs/InteriorLight
+vgt port add InteriorLight.arxml /Swcs/InteriorLight DoorsIn --requires /Interfaces/DoorStates_If
+vgt port add InteriorLight.arxml /Swcs/InteriorLight LampOut --provides /Interfaces/LampState_If
+vgt runnable add InteriorLight.arxml /Swcs/InteriorLight InteriorLight_Run --receives DoorsIn/FrontLeft --receives DoorsIn/FrontRight --receives DoorsIn/RearLeft --receives DoorsIn/RearRight --sends LampOut/LampState
+vgt event add InteriorLight.arxml /Swcs/InteriorLight Ev_10ms --timing 0.01 --starts InteriorLight_Run
+
+# 5. The composition: one component per SWC, and the connector that wires the doors to the light.
+vgt composition new Composition.arxml /Compositions/InteriorLight
+vgt component add Composition.arxml /Compositions/InteriorLight Doors --type /Swcs/DoorSensor
+vgt component add Composition.arxml /Compositions/InteriorLight Light --type /Swcs/InteriorLight
+vgt connector add Composition.arxml /Compositions/InteriorLight DoorStates --provider Doors/DoorsOut --requester Light/DoorsIn
+
+# 6. The system and its CAN network: two ECUs on a 500 kbit/s bus. The four doors are 1-bit signals at bits 0 to 3 of
+#    the 1-byte DoorPdu, in frame 0x100 from DoorEcu to BodyEcu. The lamp is a 1-bit signal in frame 0x200; a frame
+#    needs a receiver, so DoorEcu receives it (no SWC there reads it).
+vgt system new Network.arxml /System/InteriorLightSystem --root /Compositions/InteriorLight
+vgt ecu new Network.arxml /Ecus/DoorEcu
+vgt ecu new Network.arxml /Ecus/BodyEcu
+vgt can new Network.arxml /Network/BodyCan --baudrate 500000 --ecus /Ecus/DoorEcu,/Ecus/BodyEcu
+vgt signal new Network.arxml /Signals/FrontLeft --length 1
+vgt signal new Network.arxml /Signals/FrontRight --length 1
+vgt signal new Network.arxml /Signals/RearLeft --length 1
+vgt signal new Network.arxml /Signals/RearRight --length 1
+vgt pdu new Network.arxml /Pdus/DoorPdu --length 1 --signal /Signals/FrontLeft@0 --signal /Signals/FrontRight@1 --signal /Signals/RearLeft@2 --signal /Signals/RearRight@3
+vgt frame new Network.arxml /Frames/DoorFrame --can /Network/BodyCan --id 0x100 --pdu /Pdus/DoorPdu --sender /Ecus/DoorEcu --receivers /Ecus/BodyEcu
+vgt signal new Network.arxml /Signals/LampState --length 1
+vgt pdu new Network.arxml /Pdus/LampPdu --length 1 --signal /Signals/LampState@0
+vgt frame new Network.arxml /Frames/LampFrame --can /Network/BodyCan --id 0x200 --pdu /Pdus/LampPdu --sender /Ecus/BodyEcu --receivers /Ecus/DoorEcu
+
+# 7. The mapping: each door and the lamp travel as their own system signal (mapped on the sender's port), the door
+#    sensor runs on DoorEcu and the light on BodyEcu. The data comes first, as in vehicle-speed.
+vgt map data Network.arxml /System/InteriorLightSystem Doors/DoorsOut/FrontLeft --signal /Signals/FrontLeft_System
+vgt map data Network.arxml /System/InteriorLightSystem Doors/DoorsOut/FrontRight --signal /Signals/FrontRight_System
+vgt map data Network.arxml /System/InteriorLightSystem Doors/DoorsOut/RearLeft --signal /Signals/RearLeft_System
+vgt map data Network.arxml /System/InteriorLightSystem Doors/DoorsOut/RearRight --signal /Signals/RearRight_System
+vgt map data Network.arxml /System/InteriorLightSystem Light/LampOut/LampState --signal /Signals/LampState_System
+vgt map swc Network.arxml /System/InteriorLightSystem Doors --ecu /Ecus/DoorEcu
+vgt map swc Network.arxml /System/InteriorLightSystem Light --ecu /Ecus/BodyEcu
+
+# 8. What each ECU runs, sends and receives: the readable view and the ECU_EXTRACT.
+vgt extract . --ecu /Ecus/DoorEcu --out extract/DoorEcu.txt
+vgt extract . --ecu /Ecus/BodyEcu --out extract/BodyEcu.txt
+vgt extract . --ecu /Ecus/DoorEcu --out extract/DoorEcu.arxml
+vgt extract . --ecu /Ecus/BodyEcu --out extract/BodyEcu.arxml
+
+# 9. The BSW configuration of each ECU, derived from the extract (see vehicle-speed's commands.txt step 9 for all it
+#    covers). Here Com gets four BOOLEAN signals of 1 bit in DoorPdu, at ComBitPosition 0 to 3.
+vgt config derive DoorEcu_Bsw.arxml --ecu /Ecus/DoorEcu
+vgt config derive BodyEcu_Bsw.arxml --ecu /Ecus/BodyEcu
+
+# 10. The RTE contract-phase headers: what src/DoorSensor.c and src/InteriorLight.c compile against.
+vgt generate contract . --out gen
+
+# 11. The BSW configuration of each ECU as C (the <Module>_Cfg.h headers and the runtime's tables).
+vgt generate config . --package /DoorEcu_Bsw --out bsw/DoorEcu
+vgt generate config . --package /BodyEcu_Bsw --out bsw/BodyEcu
+
+# 12. The RTE of each ECU.
+vgt generate rte . --package /DoorEcu_Bsw --out rte/DoorEcu
+vgt generate rte . --package /BodyEcu_Bsw --out rte/BodyEcu
+
+# 13. The build folder of each ECU ("vgt build" with the same arguments also runs make).
+vgt generate build . --package /DoorEcu_Bsw --src src --out build/DoorEcu
+vgt generate build . --package /BodyEcu_Bsw --src src --out build/BodyEcu
+
+# 14. The bus for the simulator. "vgt-sim run sim/bus.json --simulate DoorEcu --set FrontLeft=1" then opens the
+#     front left door next to the BodyEcu executable.
+vgt export bus . --out sim/bus.json
+
+# 15. A test of the interior light from the bus (tests/test_interior_light.py, pytest with the simulator installed:
+#     pip install -e "simulator[test]"): the simulator plays DoorEcu, opens and closes doors and waits for LampState,
+#     each reaction within 100 ms. Build BodyEcu with "vgt build" (step 13), then
+#       pytest tests --html=reports/interior-light.html --self-contained-html --junitxml=reports/interior-light.xml

@@ -11,9 +11,9 @@ dist/
 coverage/
 *.tsbuildinfo
 
-# "vgt build" output in the example: only the generated Makefiles are committed (golden files)
-examples/vehicle-speed/build/*/*
-!examples/vehicle-speed/build/*/Makefile
+# "vgt build" output in the examples: only the generated Makefiles are committed (golden files)
+examples/*/build/*/*
+!examples/*/build/*/Makefile
 
 # Python (simulator/)
 __pycache__/

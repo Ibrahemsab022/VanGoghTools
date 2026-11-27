@@ -1,0 +1,100 @@
+{
+  "format": 1,
+  "generator": "VanGoghTools 0.0.1",
+  "autosar": "R22-11",
+  "system": "/System/InteriorLightSystem",
+  "channels": [
+    {
+      "path": "/Network/BodyCan/BodyCan_Channel",
+      "baudrate": 500000,
+      "frames": [
+        {
+          "name": "DoorFrame",
+          "path": "/Frames/DoorFrame",
+          "id": 256,
+          "extended": false,
+          "length": 1,
+          "senders": [
+            "DoorEcu"
+          ],
+          "receivers": [
+            "BodyEcu"
+          ],
+          "pdus": [
+            {
+              "name": "DoorPdu",
+              "path": "/Pdus/DoorPdu",
+              "startPosition": 0,
+              "length": 1,
+              "signals": [
+                {
+                  "name": "FrontLeft",
+                  "path": "/Signals/FrontLeft",
+                  "startPosition": 0,
+                  "length": 1,
+                  "byteOrder": "MOST-SIGNIFICANT-BYTE-LAST",
+                  "systemSignal": "/Signals/FrontLeft_System"
+                },
+                {
+                  "name": "FrontRight",
+                  "path": "/Signals/FrontRight",
+                  "startPosition": 1,
+                  "length": 1,
+                  "byteOrder": "MOST-SIGNIFICANT-BYTE-LAST",
+                  "systemSignal": "/Signals/FrontRight_System"
+                },
+                {
+                  "name": "RearLeft",
+                  "path": "/Signals/RearLeft",
+                  "startPosition": 2,
+                  "length": 1,
+                  "byteOrder": "MOST-SIGNIFICANT-BYTE-LAST",
+                  "systemSignal": "/Signals/RearLeft_System"
+                },
+                {
+                  "name": "RearRight",
+                  "path": "/Signals/RearRight",
+                  "startPosition": 3,
+                  "length": 1,
+                  "byteOrder": "MOST-SIGNIFICANT-BYTE-LAST",
+                  "systemSignal": "/Signals/RearRight_System"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "LampFrame",
+          "path": "/Frames/LampFrame",
+          "id": 512,
+          "extended": false,
+          "length": 1,
+          "senders": [
+            "BodyEcu"
+          ],
+          "receivers": [
+            "DoorEcu"
+          ],
+          "pdus": [
+            {
+              "name": "LampPdu",
+              "path": "/Pdus/LampPdu",
+              "startPosition": 0,
+              "length": 1,
+              "signals": [
+                {
+                  "name": "LampState",
+                  "path": "/Signals/LampState",
+                  "startPosition": 0,
+                  "length": 1,
+                  "byteOrder": "MOST-SIGNIFICANT-BYTE-LAST",
+                  "systemSignal": "/Signals/LampState_System"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
