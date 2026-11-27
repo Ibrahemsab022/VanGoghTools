@@ -85,6 +85,9 @@ jobs:
           VGT_REQUIRE_GCC: '1'
           VGT_REQUIRE_SPECS: '1'
 
+      # Electron fetches its binary the first time it runs, which can take longer than the UI test's timeout (seen on Windows)
+      - run: npx install-electron --no
+
       # roadmap G1: the desktop app opened on the example by Playwright; Linux has no screen, xvfb gives it one
       - name: Desktop UI test
         shell: bash
