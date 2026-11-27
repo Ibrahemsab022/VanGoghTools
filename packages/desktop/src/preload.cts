@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           preload.cts
- * @brief:          Gives the window its only two calls into the app (CommonJS, a sandboxed preload can't be ESM)
+ * @brief:          Gives the window its only calls into the app (CommonJS, a sandboxed preload can't be ESM)
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     06:19 PM, Friday, November 27, 2026
+ * Last Update:     07:08 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -21,4 +21,19 @@ import electron = require('electron');
 electron.contextBridge.exposeInMainWorld('vgt', {
 	currentProject: () => electron.ipcRenderer.invoke('project:current'),
 	openFolder: () => electron.ipcRenderer.invoke('project:open'),
+	simSetup: () => electron.ipcRenderer.invoke('sim:setup'),
+	startSimulation: (roles: unknown) => electron.ipcRenderer.invoke('sim:start', roles),
+	stopSimulation: () => electron.ipcRenderer.invoke('sim:stop'),
+	setSignal: (signal: string, value: number) => electron.ipcRenderer.invoke('sim:set', signal, value),
+	record: () => electron.ipcRenderer.invoke('sim:record'),
+	stopRecording: () => electron.ipcRenderer.invoke('sim:stopRecording'),
+	replay: () => electron.ipcRenderer.invoke('sim:replay'),
+
+	/*the page gets the messages only, never the IPC event (it would reach the sender object)*/
+	onSimMessages: (callback: (messages: unknown[]) => void) =>
+	{
+		const listener = (_event: unknown, messages: unknown[]): void => callback(messages);
+		electron.ipcRenderer.on('sim:messages', listener);
+		return () => { electron.ipcRenderer.removeListener('sim:messages', listener); };
+	},
 });

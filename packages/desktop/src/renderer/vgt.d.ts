@@ -1,16 +1,17 @@
 /***************************************************************************************************
  * @file:           vgt.d.ts
- * @brief:          Types of window.vgt, the two calls preload.cts gives the page
+ * @brief:          Types of window.vgt, the calls preload.cts gives the page
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     04:28 PM, Friday, November 27, 2026
+ * Last Update:     07:08 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Types *******************/
 
 import type { Project } from '../project.js';
+import type { EcuRole, SimMessage, SimSetup } from '../simulation.js';
 
 declare global
 {
@@ -23,6 +24,28 @@ declare global
 
 			/*asks for a folder and loads it, null when the dialog was cancelled*/
 			openFolder: () => Promise<Project | null>;
+
+			/*the ECUs of the project's sim/bus.json, null without a project*/
+			simSetup: () => Promise<SimSetup | null>;
+
+			/*starts serve and the ECUs that run, stopping a simulation that runs already; message says why it didn't start*/
+			startSimulation: (roles: Record<string, EcuRole>) => Promise<{ ok: boolean; message: string }>;
+
+			stopSimulation: () => Promise<void>;
+
+			/*a raw value a simulated ECU sends from now on, serve answers with an ok or error message*/
+			setSignal: (signal: string, value: number) => Promise<void>;
+
+			/*asks where to record, the path or null when cancelled*/
+			record: () => Promise<string | null>;
+
+			stopRecording: () => Promise<void>;
+
+			/*asks for a log and plays the frames of the ECUs that are off, the path or null when cancelled*/
+			replay: () => Promise<string | null>;
+
+			/*serve's messages in batches; returns the call that stops listening*/
+			onSimMessages: (callback: (messages: SimMessage[]) => void) => () => void;
 		};
 	}
 }

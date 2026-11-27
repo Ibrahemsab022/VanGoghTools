@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           app.css
- * @brief:          Styles of the app's window: a toolbar on top, the tree in the middle, problems below
+ * @brief:          Styles of the app's window: a toolbar on top, the tree and problems or the simulation below it
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     04:36 PM, Friday, November 27, 2026
+ * Last Update:     07:08 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -86,3 +86,59 @@ body
 .problems .where { color: #7a6f5c; }
 
 .problems .none { color: #1a7f37; margin: 4px 0; }
+
+
+/******************* Tabs *******************/
+
+/*hidden has to win over the display the panels set below*/
+[hidden] { display: none !important; }
+
+.tabs { display: flex; gap: 2px; margin-left: auto; }
+
+.tabs button { border: 1px solid #d8d4cc; background: #fbfaf7; padding: 3px 12px; }
+
+.tabs button[aria-pressed="true"] { background: #fff; font-weight: 600; border-bottom-color: #fff; }
+
+
+/******************* Simulation *******************/
+
+/*the workspace fills the middle; controls on top, the trace takes what's left and scrolls on its own*/
+.workspace { min-height: 0; display: flex; }
+
+.simulation
+{
+	flex: 1;
+	display: grid;
+	grid-template-rows: auto auto 1fr;
+	min-height: 0;
+	padding: 8px 12px;
+	gap: 8px;
+}
+
+.simulation .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+
+.simulation .ecus { list-style: none; display: flex; gap: 16px; margin: 0; padding: 0; }
+
+.simulation .buttons { display: flex; gap: 6px; }
+
+.simulation .status { flex-basis: 100%; margin: 0; }
+
+.simulation .status.error { color: #b42318; }
+
+.signals-to-set { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+
+.signals-to-set h2 { font-size: 13px; margin: 0; }
+
+.signals-to-set input { width: 64px; }
+
+.trace { overflow: auto; border: 1px solid #d8d4cc; background: #fff; }
+
+.trace table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+
+.trace th { position: sticky; top: 0; background: #f1eee6; text-align: left; font-weight: 600; }
+
+.trace th, .trace td { padding: 3px 8px; border-bottom: 1px solid #ece8df; white-space: nowrap; }
+
+.trace .data, .trace .signals { font-family: ui-monospace, monospace; }
+
+.trace .time, .trace .count { text-align: right; }

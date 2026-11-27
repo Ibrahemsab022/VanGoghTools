@@ -33,3 +33,5 @@ All source files follow the maintainer's style: a standard file header with `@au
 
 ## Desktop app
 `npm run build`, then `npm start -w @vangoghtools/desktop -- --project ../../examples/interior-light` (the folder is relative to `packages/desktop`). Its UI test: `npm run e2e`, on Linux without a screen `xvfb-run -a npm run e2e`.
+
+The Simulation tab runs the project's `sim/bus.json` on the virtual bus: each ECU is run from its `vgt build` output (`build/<Ecu>/<Ecu>`), simulated by vgt-sim, or left off (a replay plays the frames of the ECUs that are off). It needs `vgt-sim` on PATH (`pip install -e simulator`). Its UI test needs that too, and a built BodyEcu: build it as `examples/interior-light/commands.txt` says, otherwise the test is skipped.

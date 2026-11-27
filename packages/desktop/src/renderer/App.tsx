@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           App.tsx
- * @brief:          The window's content: a toolbar, the project tree and the problems panel
+ * @brief:          The window's content: a toolbar, the project tree and problems, and the simulation tab
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     04:28 PM, Friday, November 27, 2026
+ * Last Update:     07:08 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 
 import type { ModelIssue, ModelTreeNode } from '@vangoghtools/core';
 import type { Project } from '../project.js';
+import { Simulation } from './Simulation.js';
 
 
 /******************* Components *******************/
@@ -80,6 +81,7 @@ function Problems({ issues }: { issues: readonly ModelIssue[] }): React.JSX.Elem
 export function App(): React.JSX.Element
 {
 	const [project, setProject] = useState<Project | null>(null);
+	const [tab, setTab] = useState<'model' | 'simulation'>('model');
 
 	/*a project given with --project shows up right away*/
 	useEffect(() =>
@@ -104,15 +106,23 @@ export function App(): React.JSX.Element
 			<header className="toolbar">
 				<button type="button" onClick={open}>Open folder…</button>
 				<span className="folder" title={project?.folder}>{project?.name ?? 'No project open'}</span>
+				{(project?.kind === 'loaded') ? (
+					<nav className="tabs">
+						<button type="button" aria-pressed={tab === 'model'} onClick={() => setTab('model')}>Model</button>
+						<button type="button" aria-pressed={tab === 'simulation'} onClick={() => setTab('simulation')}>Simulation</button>
+					</nav>
+				) : null}
 			</header>
 
-			<main className="tree">
+			{/*both stay mounted, so a running simulation keeps its trace while the model is shown*/}
+			<main className="tree" hidden={tab !== 'model'}>
 				{(project === null) ? <p className="hint">Open a folder with .arxml files, for example examples/interior-light.</p> : null}
 				{(project?.kind === 'failed') ? <p className="error">{project.message}</p> : null}
 				{(project?.kind === 'loaded') ? <ul data-testid="tree">{project.tree.map((node) => <TreeItem key={node.path} node={node} depth={0} />)}</ul> : null}
 			</main>
 
-			{(project?.kind === 'loaded') ? <Problems issues={project.issues} /> : null}
+			{((project?.kind === 'loaded') && (tab === 'model')) ? <Problems issues={project.issues} /> : null}
+			{(project?.kind === 'loaded') ? <div className="workspace" hidden={tab !== 'simulation'}><Simulation key={project.folder} folder={project.folder} /></div> : null}
 		</div>
 	);
 }

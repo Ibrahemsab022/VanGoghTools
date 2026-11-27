@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           main.ts
- * @brief:          The app's main process: the window, the --project argument and opening a folder
+ * @brief:          The app's main process: the window, the --project argument, opening a folder and the simulation
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     06:19 PM, Friday, November 27, 2026
+ * Last Update:     07:08 PM, Friday, November 27, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -13,15 +13,30 @@
 import { join, resolve } from 'node:path';
 
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import type { WebContents } from 'electron';
 
 import { loadProject } from './project.js';
 import type { Project } from './project.js';
+import { listEcus, Simulation } from './simulation.js';
+import type { EcuRole, SimMessage } from './simulation.js';
 
 
 /******************* Globals *******************/
 
 /*the project the window shows, null until one is opened*/
 let current: Project | null = null;
+
+/*the running simulation, and the page its messages go to*/
+let simulation: Simulation | null = null;
+let page: WebContents | null = null;
+
+/*serve's lines go to the page in batches: at 100+ frames a second one IPC message each would be wasteful*/
+const BATCH_MS = 50;
+let pending: SimMessage[] = [];
+let flush: ReturnType<typeof setTimeout> | null = null;
+
+/*the ECUs that were off when the simulation started, a replay plays their frames*/
+let replaySources: string[] = [];
 
 
 /******************* Functions *******************/
@@ -41,6 +56,54 @@ function projectFromArgs(argv: readonly string[]): Project | null
 	const folder = (at >= 0) ? argv[at + 1] : undefined;
 
 	return (folder === undefined) ? null : loadProject(resolve(folder));
+}
+
+
+/**
+ * 	Description:                This Function is used to pass one of serve's lines on to the page, with the others of the next 50 ms
+ * 	Parameters:                 - message: the line
+ * 	Returns:                    - void
+ * 	Preconditions:              - None
+ * 	Side effects:               Sends 'sim:messages' to the page that started the simulation
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ */
+function queueMessage(message: SimMessage): void
+{
+	pending.push(message);
+
+	flush ??= setTimeout(() =>
+	{
+		flush = null;
+
+		if ((page !== null) && !page.isDestroyed())
+		{
+			page.send('sim:messages', pending);
+		}
+
+		pending = [];
+	}, BATCH_MS);
+}
+
+
+/**
+ * 	Description:                This Function is used to stop the simulation, if one runs
+ * 	Parameters:                 - None
+ * 	Returns:                    - Promise<void>: once its processes have ended
+ * 	Preconditions:              - None
+ * 	Side effects:               Kills serve and the ECUs it started
+ * 	Post Conditions:            No simulation runs
+ * 	Synch/Asynch:               Asynch.
+ */
+async function stopSimulation(): Promise<void>
+{
+	const running = simulation;
+	simulation = null;
+
+	if (running !== null)
+	{
+		await running.stop();
+	}
 }
 
 
@@ -68,7 +131,7 @@ async function createWindow(): Promise<void>
 
 /******************* Main *******************/
 
-/*the page only gets these two calls (preload.cts), everything else stays in this process*/
+/*the page only gets these calls (preload.cts), everything else stays in this process: paths and executables never come from the page*/
 ipcMain.handle('project:current', () => current);
 
 ipcMain.handle('project:open', async (event) =>
@@ -83,8 +146,78 @@ ipcMain.handle('project:open', async (event) =>
 		return null;
 	}
 
+	/*the simulation belongs to the project it was started for*/
+	await stopSimulation();
 	current = loadProject(folder);
 	return current;
+});
+
+ipcMain.handle('sim:setup', () => ((current === null) ? null : listEcus(current.folder)));
+
+/*ECUs the page names but the bus doesn't have are left out, the executables come from listEcus*/
+ipcMain.handle('sim:start', async (event, roles: Record<string, EcuRole>) =>
+{
+	await stopSimulation();
+	const setup = (current === null) ? null : listEcus(current.folder);
+
+	if ((current === null) || (setup?.kind !== 'ready'))
+	{
+		return { ok: false, message: (setup?.kind === 'missing') ? setup.message : 'Open a project first.' };
+	}
+
+	const ecus = setup.ecus.map((ecu) => ({ ...ecu, role: roles[ecu.name] ?? 'off' }));
+	page = event.sender;
+	pending = [];
+
+	try
+	{
+		simulation = await Simulation.start(current.folder, ecus, queueMessage);
+		replaySources = ecus.filter((ecu) => ecu.role === 'off').map((ecu) => ecu.name);
+		return { ok: true, message: '' };
+	}
+
+	catch (error)
+	{
+		return { ok: false, message: (error as Error).message };
+	}
+});
+
+ipcMain.handle('sim:stop', () => stopSimulation());
+
+ipcMain.handle('sim:set', (_event, signal: string, value: number) => simulation?.request({ cmd: 'set', signal, value }));
+
+ipcMain.handle('sim:record', async (event) =>
+{
+	const window = BrowserWindow.fromWebContents(event.sender);
+	const options = { title: 'Record the bus to a log', defaultPath: join(current?.folder ?? '', 'sim', 'drive.log'), filters: [{ name: 'candump log', extensions: ['log'] }] };
+	const result = (window === null) ? await dialog.showSaveDialog(options) : await dialog.showSaveDialog(window, options);
+
+	if (result.canceled || (result.filePath === '') || (simulation === null))
+	{
+		return null;
+	}
+
+	simulation.request({ cmd: 'record', file: result.filePath });
+	return result.filePath;
+});
+
+ipcMain.handle('sim:stopRecording', () => simulation?.request({ cmd: 'stop' }));
+
+/*only the frames of the ECUs that are off are played back, the running and simulated ones send their own*/
+ipcMain.handle('sim:replay', async (event) =>
+{
+	const window = BrowserWindow.fromWebContents(event.sender);
+	const options = { title: 'Replay a log', defaultPath: join(current?.folder ?? '', 'sim'), properties: ['openFile' as const], filters: [{ name: 'candump log', extensions: ['log'] }] };
+	const result = (window === null) ? await dialog.showOpenDialog(options) : await dialog.showOpenDialog(window, options);
+	const file = result.filePaths[0];
+
+	if (result.canceled || (file === undefined) || (simulation === null))
+	{
+		return null;
+	}
+
+	simulation.request({ cmd: 'replay', file, from: replaySources });
+	return file;
 });
 
 current = projectFromArgs(process.argv);
@@ -100,6 +233,12 @@ app.on('window-all-closed', () =>
 	{
 		app.quit();
 	}
+});
+
+/*every way of quitting comes here; stop() kills the processes right away, quitting doesn't have to wait for them*/
+app.on('before-quit', () =>
+{
+	void stopSimulation();
 });
 
 app.on('activate', () =>
