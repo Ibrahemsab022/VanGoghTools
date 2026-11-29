@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           Simulation.tsx
- * @brief:          The simulation workspace: which ECUs run, start/stop, the signals to set, record/replay, the trace
+ * @brief:          The simulation workspace: which ECUs run, start/stop, the panel, the signals to set, record/replay, the trace
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     07:08 PM, Friday, November 27, 2026
+ * Last Update:     10:05 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,10 @@
 
 import { useEffect, useState } from 'react';
 
+import type { PanelSetup } from '../panel.js';
 import type { EcuRole, SimMessage, SimSetup } from '../simulation.js';
+
+import { Panel } from './Panel.js';
 
 
 /******************* Types *******************/
@@ -79,6 +82,7 @@ function FrameRow({ row }: { row: TraceRow }): React.JSX.Element
 export function Simulation({ folder }: { folder: string }): React.JSX.Element
 {
 	const [setup, setSetup] = useState<SimSetup | null>(null);
+	const [panel, setPanel] = useState<PanelSetup | null>(null);
 	const [roles, setRoles] = useState<Record<string, EcuRole>>({});
 	const [running, setRunning] = useState(false);
 	const [busy, setBusy] = useState(false);
@@ -95,6 +99,8 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 			setSetup(found);
 			setRoles(Object.fromEntries((found?.kind === 'ready') ? found.ecus.map((ecu) => [ecu.name, (ecu.executable === null) ? 'simulate' : 'run']) : []));
 		});
+
+		void window.vgt.simPanel().then(setPanel);
 	}, [folder]);
 
 	/*serve's messages: frames fold into one row per id, the others go to the status line*/
@@ -220,6 +226,9 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 	const anyOff = Object.values(roles).includes('off');
 	const rowList = [...rows.values()].sort((a, b) => (a.id - b.id) || (Number(a.extended) - Number(b.extended)));
 
+	/*the panel shows what's on the bus: each signal's value from the last frame that carried it*/
+	const latest: Record<string, number> = Object.assign({}, ...rowList.map((row) => row.signals)) as Record<string, number>;
+
 	return (
 		<section className="simulation">
 			<div className="controls">
@@ -250,6 +259,8 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 
 				{(status === null) ? null : <p data-testid="sim-status" className={`status ${status.kind}`}>{status.text}</p>}
 			</div>
+
+			{(panel === null) ? null : <Panel setup={panel} latest={latest} settable={new Set(running ? Object.keys(values) : [])} />}
 
 			{(Object.keys(values).length === 0) ? null : (
 				<div className="signals-to-set">

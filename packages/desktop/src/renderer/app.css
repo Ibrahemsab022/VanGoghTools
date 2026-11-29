@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           app.css
- * @brief:          Styles of the app's window: a toolbar on top, the tree and problems or the simulation below it
+ * @brief:          Styles of the app's window: a toolbar on top, the tree and problems or the simulation and its panel below it
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     07:08 PM, Friday, November 27, 2026
+ * Last Update:     10:06 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -102,14 +102,14 @@ body
 
 /******************* Simulation *******************/
 
-/*the workspace fills the middle; controls on top, the trace takes what's left and scrolls on its own*/
+/*the workspace fills the middle; controls, panel and signals on top, the trace takes what's left and scrolls on its own*/
 .workspace { min-height: 0; display: flex; }
 
 .simulation
 {
 	flex: 1;
-	display: grid;
-	grid-template-rows: auto auto 1fr;
+	display: flex;
+	flex-direction: column;
 	min-height: 0;
 	padding: 8px 12px;
 	gap: 8px;
@@ -131,7 +131,7 @@ body
 
 .signals-to-set input { width: 64px; }
 
-.trace { overflow: auto; border: 1px solid #d8d4cc; background: #fff; }
+.trace { flex: 1; min-height: 0; overflow: auto; border: 1px solid #d8d4cc; background: #fff; }
 
 .trace table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 
@@ -142,3 +142,55 @@ body
 .trace .data, .trace .signals { font-family: ui-monospace, monospace; }
 
 .trace .time, .trace .count { text-align: right; }
+
+
+/******************* Panel *******************/
+
+/*the widgets of sim/panel.json side by side, the vehicle is the biggest*/
+.panel { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; padding: 6px 0; }
+
+.panel .error { color: #b42318; margin: 0; }
+
+.widget { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+.slider-widget input { width: 220px; }
+
+.slider-widget output { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/*lamps: grey when off, warm yellow when on*/
+.bulb { fill: #d8d4cc; stroke: #7a6f5c; stroke-width: 1.5; }
+
+.bulb.on { fill: #ffcf33; stroke: #b88a00; }
+
+/*the car from above*/
+.vehicle .body { fill: #c9d3dd; stroke: #4a5866; stroke-width: 2; }
+
+.vehicle .glass { fill: #8fa6bb; }
+
+.vehicle .cabin { fill: #e9edf1; stroke: #9aa7b4; }
+
+.vehicle .door { cursor: pointer; transition: transform 0.25s ease; }
+
+.vehicle .door.disabled { cursor: not-allowed; }
+
+.vehicle .door .hit { fill: transparent; }
+
+.vehicle .door .panel { fill: #4a5866; }
+
+.vehicle .door[data-open="true"] .panel { fill: #b42318; }
+
+/*a ring for the keyboard only, not after every click*/
+.vehicle .door:focus { outline: none; }
+
+.vehicle .door:focus-visible { outline: 2px solid #4a7fb5; }
+
+/*the gauge: a grey scale, a dark needle, the value under the hub*/
+.gauge-widget .scale { fill: none; stroke: #d8d4cc; stroke-width: 8; stroke-linecap: round; }
+
+.gauge-widget .needle { stroke: #1f2328; stroke-width: 3; stroke-linecap: round; }
+
+.gauge-widget .hub { fill: #1f2328; }
+
+.gauge-widget .end { font-size: 10px; fill: #7a6f5c; }
+
+.gauge-widget .value { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
