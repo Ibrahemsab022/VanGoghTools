@@ -99,3 +99,7 @@ vgt export bus . --out sim/bus.json
 #     pip install -e "simulator[test]"): the simulator plays DoorEcu, opens and closes doors and waits for LampState,
 #     each reaction within 100 ms. Build BodyEcu with "vgt build" (step 13), then
 #       pytest tests --html=reports/interior-light.html --self-contained-html --junitxml=reports/interior-light.xml
+
+# 16. The panel of the desktop app's Simulation tab (sim/panel.json, written by hand, no vgt command): a top view of
+#     the car whose doors open and close FrontLeft…RearRight on the bus when DoorEcu is simulated, and whose cabin
+#     lamp shows LampState.

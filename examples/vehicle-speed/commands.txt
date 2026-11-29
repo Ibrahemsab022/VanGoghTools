@@ -127,3 +127,6 @@ vgt export bus . --out sim/bus.json
 # 16. Record and replay (candump log format): "vgt-sim run sim/bus.json --duration 2 --log sim/drive.log" next to both
 #     running ECUs records sim/drive.log, and "vgt-sim replay sim/bus.json sim/drive.log --from SensorEcu" plays only
 #     SensorEcu's speeds back to a real DashboardEcu. tests/test_dashboard.py replays it too.
+
+# 17. The panel of the desktop app's Simulation tab (sim/panel.json, written by hand, no vgt command): a speedometer
+#     for VehicleSpeed, a slider that sets it while SensorEcu is simulated, and a lamp for the dashboard's OverSpeed.

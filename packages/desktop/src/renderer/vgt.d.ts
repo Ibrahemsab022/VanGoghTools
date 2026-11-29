@@ -4,12 +4,13 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     07:08 PM, Friday, November 27, 2026
+ * Last Update:     10:03 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Types *******************/
 
+import type { PanelSetup } from '../panel.js';
 import type { Project } from '../project.js';
 import type { EcuRole, SimMessage, SimSetup } from '../simulation.js';
 
@@ -27,6 +28,9 @@ declare global
 
 			/*the ECUs of the project's sim/bus.json, null without a project*/
 			simSetup: () => Promise<SimSetup | null>;
+
+			/*the widgets of the project's sim/panel.json, null without a project*/
+			simPanel: () => Promise<PanelSetup | null>;
 
 			/*starts serve and the ECUs that run, stopping a simulation that runs already; message says why it didn't start*/
 			startSimulation: (roles: Record<string, EcuRole>) => Promise<{ ok: boolean; message: string }>;

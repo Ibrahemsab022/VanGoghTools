@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     07:08 PM, Friday, November 27, 2026
+ * Last Update:     10:03 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import type { WebContents } from 'electron';
 
+import { loadPanel } from './panel.js';
 import { loadProject } from './project.js';
 import type { Project } from './project.js';
 import { listEcus, Simulation } from './simulation.js';
@@ -153,6 +154,8 @@ ipcMain.handle('project:open', async (event) =>
 });
 
 ipcMain.handle('sim:setup', () => ((current === null) ? null : listEcus(current.folder)));
+
+ipcMain.handle('sim:panel', () => ((current === null) ? null : loadPanel(current.folder)));
 
 /*ECUs the page names but the bus doesn't have are left out, the executables come from listEcus*/
 ipcMain.handle('sim:start', async (event, roles: Record<string, EcuRole>) =>

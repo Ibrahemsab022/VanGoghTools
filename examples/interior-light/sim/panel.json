@@ -1,0 +1,6 @@
+{
+	"format": 1,
+	"widgets": [
+		{ "type": "vehicle", "doors": { "frontLeft": "FrontLeft", "frontRight": "FrontRight", "rearLeft": "RearLeft", "rearRight": "RearRight" }, "lamp": "LampState" }
+	]
+}

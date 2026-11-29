@@ -1,0 +1,8 @@
+{
+	"format": 1,
+	"widgets": [
+		{ "type": "gauge", "signal": "VehicleSpeed", "label": "Speed", "min": 0, "max": 200, "unit": "km/h" },
+		{ "type": "slider", "signal": "VehicleSpeed", "label": "Set speed", "min": 0, "max": 200 },
+		{ "type": "lamp", "signal": "OverSpeed", "label": "Over speed" }
+	]
+}
