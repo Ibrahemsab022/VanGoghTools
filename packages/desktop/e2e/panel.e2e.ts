@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           29-11-2026
- * Last Update:     10:08 PM, Sunday, November 29, 2026
+ * Last Update:     10:30 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -81,9 +81,13 @@ test('interior-light: clicking a door with the real BodyEcu running turns the ca
 		await expect(door).toHaveAttribute('data-open', 'true');
 		await expect(lamp).toHaveAttribute('data-on', 'true');
 
+		/*the simulated signal's field follows the bus too, not only the panel*/
+		await expect(window.getByTestId('set-FrontLeft')).toHaveValue('1');
+
 		await door.click();
 		await expect(door).toHaveAttribute('data-open', 'false');
 		await expect(lamp).toHaveAttribute('data-on', 'false');
+		await expect(window.getByTestId('set-FrontLeft')).toHaveValue('0');
 	}
 
 	finally

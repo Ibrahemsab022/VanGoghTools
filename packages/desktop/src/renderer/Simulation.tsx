@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     10:05 PM, Sunday, November 29, 2026
+ * Last Update:     10:30 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -89,6 +89,9 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 	const [recording, setRecording] = useState(false);
 	const [status, setStatus] = useState<Status | null>(null);
 	const [values, setValues] = useState<Record<string, number>>({});
+
+	/*what's typed in a signal field, kept until it loses focus; until then the field shows the bus*/
+	const [drafts, setDrafts] = useState<Record<string, string>>({});
 	const [rows, setRows] = useState<Map<string, TraceRow>>(new Map());
 
 	/*the project's ECUs; a built one runs by default, the rest are simulated*/
@@ -268,7 +271,19 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 					{Object.entries(values).map(([signal, value]) => (
 						<label key={signal}>
 							{signal}{' '}
-							<input data-testid={`set-${signal}`} type="number" min={0} step={1} defaultValue={value} onChange={(event) => setSignal(signal, event.target.value)} />
+							<input
+								data-testid={`set-${signal}`}
+								type="number"
+								min={0}
+								step={1}
+								value={drafts[signal] ?? String(latest[signal] ?? value)}
+								onChange={(event) =>
+								{
+									setDrafts({ ...drafts, [signal]: event.target.value });
+									setSignal(signal, event.target.value);
+								}}
+								onBlur={() => setDrafts(Object.fromEntries(Object.entries(drafts).filter(([name]) => name !== signal)))}
+							/>
 						</label>
 					))}
 				</div>
