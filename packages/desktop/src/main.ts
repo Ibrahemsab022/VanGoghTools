@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           main.ts
- * @brief:          The app's main process: the window, the --project argument, opening a folder and the simulation
+ * @brief:          The app's main process: the window, the --project argument, opening a folder, design edits and the simulation
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     10:03 PM, Sunday, November 29, 2026
+ * Last Update:     10:39 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -15,6 +15,10 @@ import { join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import type { WebContents } from 'electron';
 
+import type { AuthorAction } from '@vangoghtools/core';
+
+import { editProject } from './design.js';
+import type { EditResult } from './design.js';
 import { loadPanel } from './panel.js';
 import { loadProject } from './project.js';
 import type { Project } from './project.js';
@@ -151,6 +155,25 @@ ipcMain.handle('project:open', async (event) =>
 	await stopSimulation();
 	current = loadProject(folder);
 	return current;
+});
+
+/*one Design-tab edit, like the matching vgt command; the page names a bare file name only, editProject checks it,
+  and the project comes back reloaded so the tree, problems and lists show the change*/
+ipcMain.handle('project:edit', (_event, file: string, action: AuthorAction): { result: EditResult; project: Project | null } =>
+{
+	if ((current === null) || (current.kind !== 'loaded'))
+	{
+		return { result: { ok: false, message: 'Open a project folder first.', issues: [] }, project: current };
+	}
+
+	const result = editProject(current.folder, file, action);
+
+	if (result.ok)
+	{
+		current = loadProject(current.folder);
+	}
+
+	return { result, project: current };
 });
 
 ipcMain.handle('sim:setup', () => ((current === null) ? null : listEcus(current.folder)));

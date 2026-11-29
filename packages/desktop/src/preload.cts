@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     10:03 PM, Sunday, November 29, 2026
+ * Last Update:     10:39 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -21,6 +21,7 @@ import electron = require('electron');
 electron.contextBridge.exposeInMainWorld('vgt', {
 	currentProject: () => electron.ipcRenderer.invoke('project:current'),
 	openFolder: () => electron.ipcRenderer.invoke('project:open'),
+	editProject: (file: string, action: unknown) => electron.ipcRenderer.invoke('project:edit', file, action),
 	simSetup: () => electron.ipcRenderer.invoke('sim:setup'),
 	simPanel: () => electron.ipcRenderer.invoke('sim:panel'),
 	startSimulation: (roles: unknown) => electron.ipcRenderer.invoke('sim:start', roles),

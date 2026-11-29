@@ -4,12 +4,15 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     10:03 PM, Sunday, November 29, 2026
+ * Last Update:     10:39 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Types *******************/
 
+import type { AuthorAction } from '@vangoghtools/core';
+
+import type { EditResult } from '../design.js';
 import type { PanelSetup } from '../panel.js';
 import type { Project } from '../project.js';
 import type { EcuRole, SimMessage, SimSetup } from '../simulation.js';
@@ -25,6 +28,9 @@ declare global
 
 			/*asks for a folder and loads it, null when the dialog was cancelled*/
 			openFolder: () => Promise<Project | null>;
+
+			/*one edit in a file of the open project, like the matching vgt command; the project comes back reloaded*/
+			editProject: (file: string, action: AuthorAction) => Promise<{ result: EditResult; project: Project | null }>;
 
 			/*the ECUs of the project's sim/bus.json, null without a project*/
 			simSetup: () => Promise<SimSetup | null>;

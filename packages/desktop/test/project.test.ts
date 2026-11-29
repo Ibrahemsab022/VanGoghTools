@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     04:28 PM, Friday, November 27, 2026
+ * Last Update:     10:39 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -90,11 +90,12 @@ describe('loadProject', () =>
 	});
 
 
-	it('explains a folder without .arxml files, and one that doesn\'t exist', () =>
+	it('loads a folder without .arxml files as an empty project, and explains one that doesn\'t exist', () =>
 	{
 		const empty = tempFolder();
 
-		expect(loadProject(empty)).toEqual({ kind: 'failed', folder: empty, name: expect.any(String), message: `${empty} has no .arxml files, there's no model to show.` });
+		/*empty, so the Design tab can start a model there*/
+		expect(loadProject(empty)).toMatchObject({ kind: 'loaded', folder: empty, tree: [], issues: [], design: { files: [], dataTypes: [], interfaces: [], components: [], compositions: [] } });
 		expect(loadProject(join(empty, 'nope'))).toMatchObject({ kind: 'failed', message: expect.stringContaining('couldn\'t be read') });
 	});
 });

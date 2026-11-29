@@ -4,7 +4,7 @@
 		"rootDir": "src",
 		"outDir": "dist"
 	},
-	"include": ["src/main.ts", "src/panel.ts", "src/project.ts", "src/simulation.ts", "src/preload.cts"],
+	"include": ["src/main.ts", "src/design.ts", "src/panel.ts", "src/project.ts", "src/simulation.ts", "src/preload.cts"],
 	"references": [
 		{ "path": "../core" }
 	]

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     04:27 PM, Friday, November 27, 2026
+ * Last Update:     10:39 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -16,12 +16,15 @@ import { basename, join } from 'node:path';
 import { checkModel, readModelTree } from '@vangoghtools/core';
 import type { ModelIssue, ModelTreeNode } from '@vangoghtools/core';
 
+import { readDesign } from './design.js';
+import type { Design } from './design.js';
+
 
 /******************* Types *******************/
 
 /** What the window shows: the folder's tree and problems, or why the folder couldn't be opened */
 export type Project =
-	| { kind: 'loaded'; folder: string; name: string; tree: ModelTreeNode[]; issues: ModelIssue[] }
+	| { kind: 'loaded'; folder: string; name: string; tree: ModelTreeNode[]; issues: ModelIssue[]; design: Design }
 	| { kind: 'failed'; folder: string; name: string; message: string };
 
 
@@ -44,20 +47,15 @@ export function loadProject(folder: string): Project
 	try
 	{
 		/*sorted, so the tree has the same order on every OS; issues name the file only, the folder is in the title*/
+		/*a folder without .arxml files loads empty, the Design tab starts a model there*/
 		const files = readdirSync(folder).filter((file) => file.toLowerCase().endsWith('.arxml')).sort();
-
-		if (files.length === 0)
-		{
-			return { kind: 'failed', folder, name, message: `${folder} has no .arxml files, there's no model to show.` };
-		}
-
 		const inputs = files.map((file) => ({ name: file, text: readFileSync(join(folder, file), 'utf8') }));
 		const order = new Map(files.map((file, index) => [file, index]));
 		const { issues, model } = checkModel(inputs);
 
 		issues.sort((a, b) => ((order.get(a.file) ?? -1) - (order.get(b.file) ?? -1)) || (a.line - b.line) || (a.column - b.column));
 
-		return { kind: 'loaded', folder, name, tree: readModelTree(model), issues };
+		return { kind: 'loaded', folder, name, tree: readModelTree(model), issues, design: readDesign(model) };
 	}
 
 	catch (error)
