@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     07:14 AM, Thursday, November 26, 2026
+ * Last Update:     10:36 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -61,10 +61,12 @@ describe.skipIf(xsdPath === undefined)('author - real R22-11 schema, on the vehi
 		subtypes = loadSubtypes(xsdPath ?? '');
 	});
 
-	/*runs one action against the example folder (plus extra files), target = the file that gets the edit*/
+	/*runs one action against the example folder (plus extra files, one with an example's name replaces it),
+	  target = the file that gets the edit*/
 	function run(target: string, action: AuthorAction, extra: { name: string; text: string }[] = []): ReturnType<typeof author>
 	{
-		const context: AuthorContext = { files: [...EXAMPLE, ...extra], target, schema, subtypes };
+		const files = [...EXAMPLE.filter((file) => !extra.some((item) => item.name === file.name)), ...extra];
+		const context: AuthorContext = { files, target, schema, subtypes };
 		return author(context, action);
 	}
 
@@ -532,6 +534,43 @@ describe.skipIf(xsdPath === undefined)('author - real R22-11 schema, on the vehi
 		const twice = run('Network.arxml', { kind: 'mapSwc', systemPath: '/System/VehicleSpeedSystem', component: 'Sensor', ecuPath: '/Ecus/DashboardEcu' }, files(example));
 
 		expect(twice.issues.map((issue) => issue.message)).toEqual([expect.stringContaining('[TPS_SYST_01001]')]);
+	});
+
+
+	it('removes what it added: the file is byte-identical again, and an emptied wrapper goes too [TPS_ASR_00016]', () =>
+	{
+		const added = run('SpeedSensor.arxml', { kind: 'port', swcPath: '/Swcs/SpeedSensor', name: 'SpeedBack', direction: 'required', interfacePath: '/Interfaces/VehicleSpeed_If' });
+		const removed = run('SpeedSensor.arxml', { kind: 'remove', path: '/Swcs/SpeedSensor/SpeedBack' }, [{ name: 'SpeedSensor.arxml', text: added.text }]);
+
+		expect(removed.issues).toEqual([]);
+		expect(removed.verb).toBe('Removed');
+		expect(removed.added).toEqual({ tag: 'R-PORT-PROTOTYPE', path: '/Swcs/SpeedSensor/SpeedBack' });
+		expect(removed.text).toBe(original('SpeedSensor.arxml'));
+
+		/*the only data element out: DATA-ELEMENTS would be empty, so it's the same as an interface made without data*/
+		const withData = run('Interfaces.arxml', { kind: 'interface', path: '/Interfaces/B_If', data: [{ name: 'B', typePath: '/DataTypes/uint16' }] });
+		const without = run('Interfaces.arxml', { kind: 'interface', path: '/Interfaces/B_If', data: [] });
+
+		expect(run('Interfaces.arxml', { kind: 'remove', path: '/Interfaces/B_If/B' }, [{ name: 'Interfaces.arxml', text: withData.text }]).text).toBe(without.text);
+	});
+
+
+	it('refuses to remove what something still refers to, and explains an unknown path, another file and ECUC values', () =>
+	{
+		const used = run('Interfaces.arxml', { kind: 'remove', path: '/Interfaces/VehicleSpeed_If' });
+
+		expect(used.issues.length).toBeGreaterThan(0);
+		expect(used.issues).toContainEqual(expect.objectContaining({ severity: 'error', message: expect.stringContaining('/Interfaces/VehicleSpeed_If') }));
+
+		expect(() => run('Interfaces.arxml', { kind: 'remove', path: '/Interfaces/Nope' }))
+			.toThrow('"/Interfaces/Nope" doesn\'t exist in any .arxml file of this folder, so there\'s nothing to remove. Give the element\'s absolute short-name path, like /Package/Element [TPS_GST_00169].');
+		expect(() => run('Dashboard.arxml', { kind: 'remove', path: '/Swcs/SpeedSensor' }))
+			.toThrow('"/Swcs/SpeedSensor" is in SpeedSensor.arxml, not in Dashboard.arxml. Give the file it\'s in.');
+
+		const bsw = { name: 'SensorEcu_Bsw.arxml', text: readFileSync(new URL('../../../../examples/vehicle-speed/SensorEcu_Bsw.arxml', import.meta.url), 'utf8') };
+
+		expect(() => run('SensorEcu_Bsw.arxml', { kind: 'remove', path: '/SensorEcu_Bsw/EcuC' }, [bsw]))
+			.toThrow('"/SensorEcu_Bsw/EcuC" is an ECUC-MODULE-CONFIGURATION-VALUES. Configuration values are removed with "vgt config remove".');
 	});
 
 

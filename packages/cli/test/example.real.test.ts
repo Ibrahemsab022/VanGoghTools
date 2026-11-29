@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     03:28 PM, Friday, November 27, 2026
+ * Last Update:     10:36 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -212,6 +212,24 @@ describe.skipIf(xsdPath === undefined)('examples/vehicle-speed/commands.txt - re
 		expect((await run(['config', 'remove', 'SensorEcu_Bsw.arxml', `${paths}/Spare`], io)).output)
 			.toBe(`Removed ECUC-CONTAINER-VALUE ${paths}/Spare from SensorEcu_Bsw.arxml`);
 		expect(files.get('SensorEcu_Bsw.arxml')).toBe(committedWithoutComments('SensorEcu_Bsw.arxml'));
+	});
+
+
+	it('removes an element with vgt element remove, and refuses while something still refers to it', async () =>
+	{
+		const files = new Map(NAMES.map((name) => [name, committedWithoutComments(name)]));
+		const io = memoryFolder(files);
+
+		await run(['port', 'add', 'Dashboard.arxml', '/Swcs/Dashboard', 'Spare', '--requires', '/Interfaces/VehicleSpeed_If'], io);
+		expect((await run(['element', 'remove', 'Dashboard.arxml', '/Swcs/Dashboard/Spare'], io)).output).toBe('Removed R-PORT-PROTOTYPE /Swcs/Dashboard/Spare from Dashboard.arxml');
+		expect(files.get('Dashboard.arxml')).toBe(committedWithoutComments('Dashboard.arxml'));
+
+		const used = await run(['element', 'remove', 'Interfaces.arxml', '/Interfaces/VehicleSpeed_If'], io);
+
+		expect(used.exitCode).toBe(1);
+		expect(used.output).toMatch(/^error: Interfaces\.arxml was not changed, this edit would break the model:\n/);
+		expect(files.get('Interfaces.arxml')).toBe(committedWithoutComments('Interfaces.arxml'));
+		expect((await run(['element', 'remove', 'Interfaces.arxml'], io)).output).toBe('Usage: vgt element remove <file.arxml> </Path/To/Element>');
 	});
 
 

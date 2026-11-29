@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           author.ts
- * @brief:          The authoring commands (model, composition, network, mapping, config: ... new / ... add / map / config ...): parse, run, write
+ * @brief:          The authoring commands (model, composition, network, mapping, config: ... new / ... add / map / config ... / element remove): parse, run, write
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     05:28 AM, Thursday, November 26, 2026
+ * Last Update:     10:36 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -326,6 +326,13 @@ const COMMANDS: Readonly<Record<string, Command>> = {
 
 			return { kind: 'mapData', systemPath, component: match[1] ?? '', port: match[2] ?? '', data: match[3] ?? '', signalPath };
 		},
+	},
+
+	'element remove': {
+		usage: 'vgt element remove <file.arxml> </Path/To/Element>',
+		positional: 2,
+		flags: {},
+		build: ([, path = '']) => ({ kind: 'remove', path }),
 	},
 
 	'config add': {

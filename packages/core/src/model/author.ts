@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     09:42 PM, Wednesday, November 25, 2026
+ * Last Update:     10:36 PM, Sunday, November 29, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -51,7 +51,7 @@ export interface PortData
 }
 
 
-/** What to add, one kind per vgt command */
+/** What to add or remove, one kind per vgt command */
 export type AuthorAction =
 	| { kind: 'datatype'; path: string; typeOf?: string }
 	| { kind: 'interface'; path: string; data: readonly { name: string; typePath: string }[] }
@@ -73,7 +73,8 @@ export type AuthorAction =
 	| { kind: 'configAdd'; path: string; definition: string; index?: number }
 	| { kind: 'configSet'; containerPath: string; name: string; value: string; append: boolean }
 	| { kind: 'configRemove'; path: string; value?: string }
-	| { kind: 'configDerive'; ecuPath: string };
+	| { kind: 'configDerive'; ecuPath: string }
+	| { kind: 'remove'; path: string };
 
 /** Component + port inside a composition, as a student writes it: --provider Sensor/SpeedOut */
 export interface ComponentPort
@@ -157,9 +158,9 @@ export const SKELETON = [
 /******************* Public API *******************/
 
 /**
- * 	Description:                This Function is used to add one new element to a file of a folder's model
+ * 	Description:                This Function is used to add one new element to a file of a folder's model, or remove one
  * 	Parameters:                 - context: the folder's files, the target file, the schema tables
- * 								- action: what to add
+ * 								- action: what to add or remove
  * 	Returns:                    - AuthorResult: the target file's new text, what was added, and the errors it would cause
  * 	Preconditions:              - None
  * 	Side effects:               No side effects, nothing is written (the caller writes text when issues is empty)
@@ -215,6 +216,34 @@ function errorsOf(inputs: readonly { name: string; text: string }[], subtypes: R
 	const { model, issues } = loadModel(inputs);
 
 	return [...issues, ...checkReferences(model, subtypes), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model), ...checkEcucValues(model, loadBundledDefinitions()), ...checkRteConfig(model)].filter((issue) => issue.severity === 'error');
+}
+
+
+/*takes out one identifiable element of the target file, with everything inside it; whatever still refers to it
+  shows up as a broken reference in author()'s check, so the edit is refused and nothing dangles*/
+function removeEntry(builder: Builder, path: string): Applied
+{
+	const entries = builder.model.byPath.get(path) ?? [];
+	const entry = entries.find((item) => item.file === builder.file) ?? entries[0];
+
+	if (entry === undefined)
+	{
+		throw new Error(`"${path}" doesn't exist in any .arxml file of this folder, so there's nothing to remove. Give the element's absolute short-name path, like /Package/Element [TPS_GST_00169].`);
+	}
+
+	/*ECUC values have their own command, it knows about their parameters and references*/
+	if (entry.element.name.startsWith('ECUC-'))
+	{
+		throw new Error(`"${path}" is ${article(entry.element.name)} ${entry.element.name}. Configuration values are removed with "vgt config remove".`);
+	}
+
+	if (entry.file !== builder.file)
+	{
+		throw new Error(`"${path}" is in ${entry.file.name}, not in ${builder.file.name}. Give the file it's in.`);
+	}
+
+	builder.remove(entry.element);
+	return { tag: entry.element.name, path, verb: 'Removed' };
 }
 
 
@@ -570,6 +599,11 @@ function apply(builder: Builder, action: AuthorAction): Applied
 		case 'configDerive':
 		{
 			return deriveConfig(builder, action);
+		}
+
+		case 'remove':
+		{
+			return removeEntry(builder, action.path);
 		}
 
 		default:
