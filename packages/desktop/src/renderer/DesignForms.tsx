@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           DesignForms.tsx
- * @brief:          The Design tab's forms, one per vgt command (datatype new, interface new, swc new, port add, ...)
+ * @brief:          The Design tab's forms, one per vgt command (datatype new, interface new, swc new, port add, can new, map data, ...)
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           29-11-2026
- * Last Update:     03:25 PM, Monday, November 30, 2026
+ * Last Update:     08:48 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -55,6 +55,32 @@ function endsOf(composition: DesignComposition, design: Design, direction: 'prov
 	return composition.components.flatMap((component) =>
 		(design.components.find((swc) => swc.path === component.typePath)?.ports ?? [])
 			.filter((port) => port.direction === direction).map((port) => `${component.name}/${port.name}`));
+}
+
+
+/*a number field as typed: decimal or 0x hex, an empty field is no number (the main process says what's wrong)*/
+function num(text: string): number
+{
+	return (text.trim() === '') ? Number.NaN : Number(text.trim());
+}
+
+
+/*the file network elements go into: where the first one is, else the examples' name*/
+function networkFile(design: Design): string
+{
+	const network = design.network;
+	const first = [...network.systems, ...network.ecus, ...network.cans, ...network.signals, ...network.pdus, ...network.frames][0];
+
+	return first?.file ?? 'Network.arxml';
+}
+
+
+/*the components of a system's root composition, what vgt map takes*/
+function rootComponents(design: Design, systemPath: string): DesignComposition['components']
+{
+	const rootPath = design.network.systems.find((system) => system.path === systemPath)?.rootPath;
+
+	return design.compositions.find((composition) => composition.path === rootPath)?.components ?? [];
 }
 
 
@@ -409,6 +435,256 @@ export function AddConnector({ composition, design, edit, initial }: { compositi
 			<Text label="Name" value={name} placeholder="SpeedLink" onChange={setName} />
 			<Choice label="Provider" value={provider} options={endsOf(composition, design, 'provided')} onChange={setProvider} />
 			<Choice label="Requester" value={requester} options={endsOf(composition, design, 'required')} onChange={setRequester} />
+		</EditForm>
+	);
+}
+
+
+/**
+ * 	Description:                This Function is used to show a growing list of selects (ECUs on a cluster, a frame's receivers), kept in the order picked
+ * 	Parameters:                 - label: each select is "<label> <n>"
+ * 								- button: the text of the button that adds one
+ * 								- values, onChange: the list
+ * 								- options: what can be chosen
+ * 	Returns:                    - React.JSX.Element: the selects and the button
+ * 	Synch/Asynch:               Synch.
+ */
+function ChoiceRows({ label, button, values, options, onChange }: { label: string; button: string; values: string[]; options: readonly string[]; onChange: (values: string[]) => void }): React.JSX.Element
+{
+	return (
+		<>
+			{values.map((value, index) => (
+				<Choice key={index} label={`${label} ${index + 1}`} value={value} options={options} onChange={(chosen) => onChange(values.map((old, at) => ((at === index) ? chosen : old)))} />
+			))}
+			<button type="button" onClick={() => onChange([...values, ''])}>{button}</button>
+		</>
+	);
+}
+
+
+/**
+ * 	Description:                This Function is used to add the system, the root of the network description, like vgt system new
+ * 	Parameters:                 - design: the model, for the compositions and the file it goes into
+ * 								- edit: runs the edit
+ * 	Returns:                    - React.JSX.Element: the form
+ * 	Synch/Asynch:               Synch.
+ */
+export function NewSystem({ design, edit }: { design: Design; edit: Edit }): React.JSX.Element
+{
+	const [path, setPath] = useState('');
+	const [rootPath, setRootPath] = useState('');
+
+	return (
+		<EditForm label="New system" button="Add" submit={() => edit(networkFile(design), { kind: 'system', path, rootPath })} reset={() => { setPath(''); setRootPath(''); }}>
+			<Text label="Path" value={path} placeholder="/System/CarSystem" onChange={setPath} />
+			<Choice label="Root composition" value={rootPath} options={design.compositions.map((item) => item.path)} onChange={setRootPath} />
+		</EditForm>
+	);
+}
+
+
+/**
+ * 	Description:                This Function is used to add an ECU, like vgt ecu new
+ * 	Parameters:                 - design: the model, for the file it goes into
+ * 								- edit: runs the edit
+ * 	Returns:                    - React.JSX.Element: the form
+ * 	Synch/Asynch:               Synch.
+ */
+export function NewEcu({ design, edit }: { design: Design; edit: Edit }): React.JSX.Element
+{
+	const [path, setPath] = useState('');
+
+	return (
+		<EditForm label="New ECU" button="Add" submit={() => edit(networkFile(design), { kind: 'ecu', path })} reset={() => setPath('')}>
+			<Text label="Path" value={path} placeholder="/Ecus/SensorEcu" onChange={setPath} />
+		</EditForm>
+	);
+}
+
+
+/**
+ * 	Description:                This Function is used to add a CAN cluster and connect ECUs to it, like vgt can new
+ * 	Parameters:                 - design: the model, for the ECUs and the file it goes into
+ * 								- edit: runs the edit
+ * 	Returns:                    - React.JSX.Element: the form
+ * 	Synch/Asynch:               Synch.
+ */
+export function NewCan({ design, edit }: { design: Design; edit: Edit }): React.JSX.Element
+{
+	const [path, setPath] = useState('');
+	const [baudrate, setBaudrate] = useState('');
+	const [ecus, setEcus] = useState(['']);
+
+	return (
+		<EditForm
+			label="New CAN cluster"
+			button="Add"
+			submit={() => edit(networkFile(design), { kind: 'can', path, baudrate: num(baudrate), ecuPaths: ecus })}
+			reset={() => { setPath(''); setBaudrate(''); setEcus(['']); }}
+		>
+			<Text label="Path" value={path} placeholder="/Network/CarCan" onChange={setPath} />
+			<Text label="Baudrate" value={baudrate} placeholder="500000" onChange={setBaudrate} />
+			<ChoiceRows label="ECU" button="Add ECU" values={ecus} options={design.network.ecus.map((ecu) => ecu.path)} onChange={setEcus} />
+		</EditForm>
+	);
+}
+
+
+/**
+ * 	Description:                This Function is used to add a signal on the bus (and the system signal it stands for), like vgt signal new
+ * 	Parameters:                 - design: the model, for the file it goes into
+ * 								- edit: runs the edit
+ * 	Returns:                    - React.JSX.Element: the form
+ * 	Synch/Asynch:               Synch.
+ */
+export function NewSignal({ design, edit }: { design: Design; edit: Edit }): React.JSX.Element
+{
+	const [path, setPath] = useState('');
+	const [length, setLength] = useState('');
+
+	return (
+		<EditForm label="New signal" button="Add" submit={() => edit(networkFile(design), { kind: 'signal', path, length: num(length) })} reset={() => { setPath(''); setLength(''); }}>
+			<Text label="Path" value={path} placeholder="/Signals/Speed" onChange={setPath} />
+			<Text label="Length (bits)" value={length} placeholder="16" onChange={setLength} />
+		</EditForm>
+	);
+}
+
+
+/**
+ * 	Description:                This Function is used to add a PDU and place signals in it at their start bits, like vgt pdu new
+ * 	Parameters:                 - design: the model, for the signals and the file it goes into
+ * 								- edit: runs the edit
+ * 	Returns:                    - React.JSX.Element: the form
+ * 	Synch/Asynch:               Synch.
+ */
+export function NewPdu({ design, edit }: { design: Design; edit: Edit }): React.JSX.Element
+{
+	const [path, setPath] = useState('');
+	const [length, setLength] = useState('');
+	const [signals, setSignals] = useState([{ path: '', startBit: '' }]);
+	const change = (index: number, item: { path: string; startBit: string }): void => setSignals(signals.map((old, at) => ((at === index) ? item : old)));
+
+	return (
+		<EditForm
+			label="New PDU"
+			button="Add"
+			submit={() => edit(networkFile(design), { kind: 'pdu', path, length: num(length), signals: signals.map((item) => ({ path: item.path, startBit: num(item.startBit) })) })}
+			reset={() => { setPath(''); setLength(''); setSignals([{ path: '', startBit: '' }]); }}
+		>
+			<Text label="Path" value={path} placeholder="/Pdus/SpeedPdu" onChange={setPath} />
+			<Text label="Length (bytes)" value={length} placeholder="2" onChange={setLength} />
+			{signals.map((item, index) => (
+				<span key={index} className="row">
+					<Choice label={`Signal ${index + 1}`} value={item.path} options={design.network.signals.map((signal) => signal.path)} onChange={(chosen) => change(index, { ...item, path: chosen })} />
+					<Text label={`Signal ${index + 1} start bit`} value={item.startBit} placeholder="0" onChange={(startBit) => change(index, { ...item, startBit })} />
+				</span>
+			))}
+			<button type="button" onClick={() => setSignals([...signals, { path: '', startBit: '' }])}>Add signal</button>
+		</EditForm>
+	);
+}
+
+
+/**
+ * 	Description:                This Function is used to add a CAN frame that carries a PDU from its sender to its receivers, like vgt frame new
+ * 	Parameters:                 - design: the model, for the clusters, PDUs, ECUs and the file it goes into
+ * 								- edit: runs the edit
+ * 	Returns:                    - React.JSX.Element: the form
+ * 	Synch/Asynch:               Synch.
+ */
+export function NewFrame({ design, edit }: { design: Design; edit: Edit }): React.JSX.Element
+{
+	const [path, setPath] = useState('');
+	const [canPath, setCanPath] = useState('');
+	const [id, setId] = useState('');
+	const [pduPath, setPduPath] = useState('');
+	const [senderPath, setSenderPath] = useState('');
+	const [receivers, setReceivers] = useState(['']);
+	const ecus = design.network.ecus.map((ecu) => ecu.path);
+
+	return (
+		<EditForm
+			label="New frame"
+			button="Add"
+			submit={() => edit(networkFile(design), { kind: 'frame', path, canPath, id: num(id), pduPath, senderPath, receiverPaths: receivers })}
+			reset={() => { setPath(''); setId(''); setPduPath(''); setSenderPath(''); setReceivers(['']); }}
+		>
+			<Text label="Path" value={path} placeholder="/Frames/SpeedFrame" onChange={setPath} />
+			<Choice label="CAN cluster" value={canPath} options={design.network.cans.map((can) => can.path)} onChange={setCanPath} />
+			<Text label="Id" value={id} placeholder="0x100" onChange={setId} />
+			<Choice label="PDU" value={pduPath} options={design.network.pdus.map((pdu) => pdu.path)} onChange={setPduPath} />
+			<Choice label="Sender" value={senderPath} options={ecus} onChange={setSenderPath} />
+			<ChoiceRows label="Receiver" button="Add receiver" values={receivers} options={ecus} onChange={setReceivers} />
+		</EditForm>
+	);
+}
+
+
+/**
+ * 	Description:                This Function is used to say which ECU a component runs on, like vgt map swc
+ * 	Parameters:                 - design: the model, for the systems, their root's components and the ECUs
+ * 								- edit: runs the edit
+ * 	Returns:                    - React.JSX.Element: the form
+ * 	Synch/Asynch:               Synch.
+ */
+export function MapComponent({ design, edit }: { design: Design; edit: Edit }): React.JSX.Element
+{
+	const [systemPath, setSystemPath] = useState('');
+	const [component, setComponent] = useState('');
+	const [ecuPath, setEcuPath] = useState('');
+	const system = design.network.systems.find((item) => item.path === systemPath);
+
+	return (
+		<EditForm
+			label="Map component"
+			button="Add"
+			submit={() => edit(system?.file ?? networkFile(design), { kind: 'mapSwc', systemPath, component, ecuPath })}
+			reset={() => { setComponent(''); setEcuPath(''); }}
+		>
+			<Choice label="System" value={systemPath} options={design.network.systems.map((item) => item.path)} onChange={setSystemPath} />
+			<Choice label="Component" value={component} options={rootComponents(design, systemPath).map((item) => item.name)} onChange={setComponent} />
+			<Choice label="ECU" value={ecuPath} options={design.network.ecus.map((ecu) => ecu.path)} onChange={setEcuPath} />
+		</EditForm>
+	);
+}
+
+
+/**
+ * 	Description:                This Function is used to say which system signal carries a sent data element, like vgt map data
+ * 	Parameters:                 - design: the model, for the systems, the data their root's components send and the signals
+ * 								- edit: runs the edit
+ * 	Returns:                    - React.JSX.Element: the form
+ * 	Synch/Asynch:               Synch.
+ */
+export function MapData({ design, edit }: { design: Design; edit: Edit }): React.JSX.Element
+{
+	const [systemPath, setSystemPath] = useState('');
+	const [item, setItem] = useState('');
+	const [signalPath, setSignalPath] = useState('');
+	const system = design.network.systems.find((entry) => entry.path === systemPath);
+
+	/*"Component/Port/Data" for each data element a component of the root sends: vgt maps on the sending side*/
+	const options = rootComponents(design, systemPath).flatMap((component) =>
+	{
+		const swc = design.components.find((entry) => entry.path === component.typePath);
+		const sent = (swc === undefined) ? [] : portDataOf({ ...swc, ports: swc.ports.filter((port) => port.direction === 'provided') }, design);
+
+		return sent.map((portData) => `${component.name}/${portData}`);
+	});
+
+	const submit = (): Promise<boolean> =>
+	{
+		const [component = '', port = '', data = ''] = item.split('/');
+
+		return edit(system?.file ?? networkFile(design), { kind: 'mapData', systemPath, component, port, data, signalPath });
+	};
+
+	return (
+		<EditForm label="Map data" button="Add" submit={submit} reset={() => { setItem(''); setSignalPath(''); }}>
+			<Choice label="System" value={systemPath} options={design.network.systems.map((entry) => entry.path)} onChange={setSystemPath} />
+			<Choice label="Data" value={item} options={options} onChange={setItem} />
+			<Choice label="System signal" value={signalPath} options={design.network.signals.flatMap((signal) => ((signal.systemSignalPath === null) ? [] : [signal.systemSignalPath]))} onChange={setSignalPath} />
 		</EditForm>
 	);
 }

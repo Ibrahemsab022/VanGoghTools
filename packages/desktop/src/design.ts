@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           29-11-2026
- * Last Update:     08:06 AM, Monday, November 30, 2026
+ * Last Update:     08:48 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -14,7 +14,10 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { author, findSchema, loadSchemaIndex, loadSubtypes, readCompositions, readImplementationDataTypes, readInternalBehaviors, readSenderReceiverInterfaces, readSwComponentTypes, schemaCacheDir } from '@vangoghtools/core';
+import {
+	author, findSchema, loadSchemaIndex, loadSubtypes, readCanClusters, readCanFrames, readCompositions, readEcuInstances, readImplementationDataTypes, readInternalBehaviors,
+	readISignalIPdus, readISignals, readSenderReceiverInterfaces, readSwComponentTypes, readSystemMappings, readSystems, schemaCacheDir,
+} from '@vangoghtools/core';
 import type { AccessRole, ArModel, AuthorAction, ModelIssue, VariableAccess } from '@vangoghtools/core';
 
 
@@ -72,6 +75,22 @@ export interface Design
 		components: { name: string; path: string; typePath: string | null }[];
 		connectors: { name: string; path: string; provider: DesignEnd | null; requester: DesignEnd | null }[];
 	})[];
+	network: DesignNetwork;
+}
+
+/** The system description: what vgt system/ecu/can/signal/pdu/frame new and vgt map write */
+export interface DesignNetwork
+{
+	systems: (DesignElement & {
+		rootPath: string | null;
+		swcMappings: { path: string; component: string; ecuPath: string | null }[];
+		dataMappings: { item: string; signalPath: string | null }[];
+	})[];
+	ecus: DesignElement[];
+	cans: (DesignElement & { baudrate: number | null; ecuPaths: string[] })[];
+	signals: (DesignElement & { length: number | null; systemSignalPath: string | null })[];
+	pdus: (DesignElement & { length: number | null; signals: { path: string; startBit: number | null }[] })[];
+	frames: (DesignElement & { pduPath: string | null })[];
 }
 
 /** What an edit did, in the CLI's words, or why it was refused (the files are unchanged then) */
@@ -118,6 +137,79 @@ function lastName(path: string | undefined): string
 function accessOf(role: AccessRole, access: VariableAccess): DesignRunnable['accesses'][number]
 {
 	return { role, port: lastName(access.portPath), data: lastName(access.dataElementPath) };
+}
+
+
+/*the parent path of a path: an ECU's connector -> the ECU*/
+function parentOf(path: string): string
+{
+	return path.slice(0, path.lastIndexOf('/'));
+}
+
+
+/*the numbers of a network edit, which cross from the page as typed: a whole number, above 0 where a size or speed
+  must be, else the line that tells the student why the edit was refused*/
+function badNumber(action: AuthorAction): string | null
+{
+	const checks: [string, number, number, string][] = [];
+
+	switch (action.kind)
+	{
+		case 'can': { checks.push(['Baudrate', action.baudrate, 1, '500000 (bit/s)']); break; }
+
+		case 'signal': { checks.push(['Length', action.length, 1, '1 (bits)']); break; }
+
+		case 'pdu':
+		{
+			checks.push(['Length', action.length, 1, '1 (bytes)']);
+			action.signals.forEach((signal, index) => checks.push([`Signal ${index + 1} start bit`, signal.startBit, 0, '0']));
+			break;
+		}
+
+		case 'frame': { checks.push(['Id', action.id, 0, '0x100']); break; }
+
+		default: { break; }
+	}
+
+	const bad = checks.find(([, value, min]) => !Number.isSafeInteger(value) || (value < min));
+
+	return (bad === undefined) ? null : `"${bad[0]}" needs a whole number${(bad[2] > 0) ? ' above 0' : ''}, like ${bad[3]}. Hex works too (0x...).`;
+}
+
+/*the network part of readDesign(): the system, its ECUs, the CAN cluster, signals, PDUs, frames and the mappings*/
+function readNetwork(model: ArModel, element: (path: string, name: string) => DesignElement): DesignNetwork
+{
+	const mappings = readSystemMappings(model);
+
+	return {
+		systems: readSystems(model).map((system) =>
+		{
+			const mapped = mappings.find((item) => item.systemPath === system.path);
+
+			return {
+				...element(system.path, system.shortName),
+				rootPath: system.rootCompositionPaths[0] ?? null,
+				swcMappings: (mapped?.swMappings ?? []).map((item) => ({ path: item.path, component: lastName(item.components[0]?.targetPath), ecuPath: item.ecuPath ?? null })),
+				dataMappings: (mapped?.dataMappings ?? []).map((item) => ({
+					item: [lastName(item.dataElement?.contextComponentPaths.at(-1)), lastName(item.dataElement?.portPath), lastName(item.dataElement?.dataPath)].join('/'),
+					signalPath: item.systemSignalPath ?? null,
+				})),
+			};
+		}),
+		ecus: readEcuInstances(model).map((ecu) => element(ecu.path, ecu.shortName)),
+		cans: readCanClusters(model).map((can) => ({
+			...element(can.path, can.shortName),
+			baudrate: can.baudrate ?? null,
+			ecuPaths: (can.channels[0]?.connectorPaths ?? []).map(parentOf),
+		})),
+		signals: readISignals(model).map((signal) => ({ ...element(signal.path, signal.shortName), length: signal.length ?? null, systemSignalPath: signal.systemSignalPath ?? null })),
+		pdus: readISignalIPdus(model).map((pdu) => ({
+			...element(pdu.path, pdu.shortName),
+			length: pdu.length ?? null,
+			signals: pdu.signals.map((item) => ({ path: item.signalPath ?? '', startBit: item.startPosition ?? null })),
+		})),
+		frames: readCanFrames(model).map((frame) => ({ ...element(frame.path, frame.shortName), pduPath: frame.pdus[0]?.pduPath ?? null })),
+	};
 }
 
 
@@ -179,8 +271,10 @@ export function readDesign(model: ArModel): Design
 				return { name: connector.shortName, path: connector.path, provider: end(connector.provider), requester: end(connector.requester) };
 			}),
 		})),
+		network: readNetwork(model, element),
 	};
 }
+
 
 
 /**
@@ -201,6 +295,13 @@ export function editProject(folder: string, file: string, action: AuthorAction, 
 	if (!FILE_NAME.test(file))
 	{
 		return { ok: false, message: `"${file}" isn't a file name the app can edit. Give a plain name ending in .arxml, like Swcs.arxml; it goes into the project folder.`, issues: [] };
+	}
+
+	const number = badNumber(action);
+
+	if (number !== null)
+	{
+		return { ok: false, message: `${file} was not changed: ${number}`, issues: [] };
 	}
 
 	const xsdPath = findSchema(schemaCacheDir(process.env, process.platform, homedir()));

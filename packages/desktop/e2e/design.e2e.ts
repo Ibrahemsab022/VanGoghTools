@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           design.e2e.ts
- * @brief:          The Design tab against the real app: building interior-light's model in the app gives the vgt commands' files
+ * @brief:          The Design tab against the real app: building interior-light's model and network in the app gives the vgt commands' files
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     03:25 PM, Monday, November 30, 2026
+ * Last Update:     08:48 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -27,8 +27,8 @@ import { findSchema, schemaCacheDir } from '@vangoghtools/core';
 const APP = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const INTERIOR = fileURLToPath(new URL('../../../examples/interior-light', import.meta.url));
 
-/*the files steps 1-5 of examples/interior-light/commands.txt write*/
-const MODEL_FILES = ['Composition.arxml', 'DataTypes.arxml', 'DoorSensor.arxml', 'Interfaces.arxml', 'InteriorLight.arxml'];
+/*the files steps 1-7 of examples/interior-light/commands.txt write*/
+const MODEL_FILES = ['Composition.arxml', 'DataTypes.arxml', 'DoorSensor.arxml', 'Interfaces.arxml', 'InteriorLight.arxml', 'Network.arxml'];
 const DOORS = ['FrontLeft', 'FrontRight', 'RearLeft', 'RearRight'];
 
 /*editing needs the cached schema, like the vitest tests: skipped without it, a failure in CI (VGT_REQUIRE_SCHEMA=1)*/
@@ -106,7 +106,7 @@ async function addRows(window: Page, form: string, button: string, count: number
 
 /******************* Tests *******************/
 
-test('building interior-light\'s model in the Design tab writes exactly the files its vgt commands write', async () =>
+test('building interior-light\'s model and network in the Design tab writes exactly the files its vgt commands write', async () =>
 {
 	test.skip(!HAS_SCHEMA, `no R22-11 schema in ${SCHEMA_DIR}: run "vgt schema fetch" first`);
 	test.setTimeout(120_000);
@@ -164,6 +164,49 @@ test('building interior-light\'s model in the Design tab writes exactly the file
 		await submit(window, 'Add component', { Name: 'Doors', Type: '/Swcs/DoorSensor' }, 'Added SW-COMPONENT-PROTOTYPE /Compositions/InteriorLight/Doors to Composition.arxml');
 		await submit(window, 'Add component', { Name: 'Light', Type: '/Swcs/InteriorLight' }, 'Added SW-COMPONENT-PROTOTYPE /Compositions/InteriorLight/Light to Composition.arxml');
 		await submit(window, 'Add connector', { Name: 'DoorStates', Provider: 'Doors/DoorsOut', Requester: 'Light/DoorsIn' }, 'Added ASSEMBLY-SW-CONNECTOR /Compositions/InteriorLight/DoorStates to Composition.arxml');
+
+		/*6. the system and its CAN network, Network.arxml is the default file*/
+		await submit(window, 'New system', { Path: '/System/InteriorLightSystem', 'Root composition': '/Compositions/InteriorLight' }, 'Added SYSTEM /System/InteriorLightSystem to Network.arxml');
+		await submit(window, 'New ECU', { Path: '/Ecus/DoorEcu' }, 'Added ECU-INSTANCE /Ecus/DoorEcu to Network.arxml');
+		await submit(window, 'New ECU', { Path: '/Ecus/BodyEcu' }, 'Added ECU-INSTANCE /Ecus/BodyEcu to Network.arxml');
+		await addRows(window, 'New CAN cluster', 'Add ECU', 1);
+
+		/*a baudrate that isn't a number is refused before anything is written*/
+		await submit(window, 'New CAN cluster', { Path: '/Network/BodyCan', Baudrate: 'fast', 'ECU 1': '/Ecus/DoorEcu', 'ECU 2': '/Ecus/BodyEcu' },
+			'Network.arxml was not changed: "Baudrate" needs a whole number above 0, like 500000 (bit/s). Hex works too (0x...).');
+		await submit(window, 'New CAN cluster', { Baudrate: '500000' }, 'Added CAN-CLUSTER /Network/BodyCan to Network.arxml');
+
+		for (const door of DOORS)
+		{
+			await submit(window, 'New signal', { Path: `/Signals/${door}`, 'Length (bits)': '1' }, `Added I-SIGNAL /Signals/${door} to Network.arxml`);
+		}
+
+		await addRows(window, 'New PDU', 'Add signal', 3);
+		await submit(window, 'New PDU', {
+			Path: '/Pdus/DoorPdu',
+			'Length (bytes)': '1',
+			...Object.fromEntries(DOORS.flatMap((door, index) => [[`Signal ${index + 1}`, `/Signals/${door}`], [`Signal ${index + 1} start bit`, String(index)]])),
+		}, 'Added I-SIGNAL-I-PDU /Pdus/DoorPdu to Network.arxml');
+		await submit(window, 'New frame', { Path: '/Frames/DoorFrame', 'CAN cluster': '/Network/BodyCan', Id: '0x100', PDU: '/Pdus/DoorPdu', Sender: '/Ecus/DoorEcu', 'Receiver 1': '/Ecus/BodyEcu' },
+			'Added CAN-FRAME /Frames/DoorFrame to Network.arxml');
+		await submit(window, 'New signal', { Path: '/Signals/LampState', 'Length (bits)': '1' }, 'Added I-SIGNAL /Signals/LampState to Network.arxml');
+		await submit(window, 'New PDU', { Path: '/Pdus/LampPdu', 'Length (bytes)': '1', 'Signal 1': '/Signals/LampState', 'Signal 1 start bit': '0' }, 'Added I-SIGNAL-I-PDU /Pdus/LampPdu to Network.arxml');
+		await submit(window, 'New frame', { Path: '/Frames/LampFrame', 'CAN cluster': '/Network/BodyCan', Id: '0x200', PDU: '/Pdus/LampPdu', Sender: '/Ecus/BodyEcu', 'Receiver 1': '/Ecus/DoorEcu' },
+			'Added CAN-FRAME /Frames/LampFrame to Network.arxml');
+
+		/*7. the mapping: the data first, then where each component runs*/
+		const mapping = 'Added SENDER-RECEIVER-TO-SIGNAL-MAPPING /System/InteriorLightSystem/InteriorLightSystem_Mapping to Network.arxml';
+
+		for (const door of DOORS)
+		{
+			await submit(window, 'Map data', { System: '/System/InteriorLightSystem', Data: `Doors/DoorsOut/${door}`, 'System signal': `/Signals/${door}_System` }, mapping);
+		}
+
+		await submit(window, 'Map data', { System: '/System/InteriorLightSystem', Data: 'Light/LampOut/LampState', 'System signal': '/Signals/LampState_System' }, mapping);
+		await submit(window, 'Map component', { System: '/System/InteriorLightSystem', Component: 'Doors', ECU: '/Ecus/DoorEcu' },
+			'Added SWC-TO-ECU-MAPPING /System/InteriorLightSystem/InteriorLightSystem_Mapping/Doors_To_DoorEcu to Network.arxml');
+		await submit(window, 'Map component', { System: '/System/InteriorLightSystem', Component: 'Light', ECU: '/Ecus/BodyEcu' },
+			'Added SWC-TO-ECU-MAPPING /System/InteriorLightSystem/InteriorLightSystem_Mapping/Light_To_BodyEcu to Network.arxml');
 
 		/*byte for byte what the vgt commands wrote, and nothing else*/
 		expect(readdirSync(folder).sort()).toEqual(MODEL_FILES);

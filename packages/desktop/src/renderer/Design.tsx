@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           Design.tsx
- * @brief:          The Design tab: data types, interfaces, components and compositions, with forms to add and buttons to remove
+ * @brief:          The Design tab: data types, interfaces, components, compositions and the network, with forms to add and buttons to remove
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     02:39 PM, Monday, November 30, 2026
+ * Last Update:     08:48 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -19,7 +19,7 @@ import type { Design as DesignModel, EditResult } from '../design.js';
 import type { Project } from '../project.js';
 
 import { CompositionDiagram } from './CompositionDiagram.js';
-import { AddComponent, AddConnector, AddEvent, AddPort, AddRunnable, NewDataType, NewInterface, NewType } from './DesignForms.js';
+import { AddComponent, AddConnector, AddEvent, AddPort, AddRunnable, MapComponent, MapData, NewCan, NewDataType, NewEcu, NewFrame, NewInterface, NewPdu, NewSignal, NewSystem, NewType } from './DesignForms.js';
 import type { Edit } from './DesignForms.js';
 
 
@@ -202,6 +202,7 @@ export function Design({ project, onProject }: { project: Extract<Project, { kin
 	const [selection, setSelection] = useState<Selection>(null);
 	const [result, setResult] = useState<EditResult | null>(null);
 	const { design } = project;
+	const { network } = design;
 
 	const edit = async (file: string, action: AuthorAction): Promise<boolean> =>
 	{
@@ -255,6 +256,45 @@ export function Design({ project, onProject }: { project: Extract<Project, { kin
 
 				<h3>Compositions</h3>
 				<ul>{design.compositions.map((item) => <li key={item.path} title={`${item.path} in ${item.file}`}>{pick('composition', item.path)} <Remove file={item.file} path={item.path} edit={edit} /></li>)}</ul>
+
+				<h3>Network</h3>
+				<ul>
+					{network.systems.map((system) => (
+						<li key={system.path} title={`${system.path} in ${system.file}`}>
+							{system.name} <span className="kind">system</span> <Remove file={system.file} path={system.path} edit={edit} />
+							<ul>
+								{system.swcMappings.map((item) => (
+									<li key={item.path}>{item.component} <span className="kind">→ {item.ecuPath?.split('/').pop() ?? '?'}</span> <Remove file={system.file} path={item.path} edit={edit} /></li>
+								))}
+								{system.dataMappings.map((item) => <li key={item.item} title={`${item.item} → ${item.signalPath ?? '?'}`}>{item.item} <span className="kind">→ {item.signalPath?.split('/').pop() ?? '?'}</span></li>)}
+							</ul>
+						</li>
+					))}
+					{network.ecus.map((item) => <li key={item.path} title={`${item.path} in ${item.file}`}>{item.name} <span className="kind">ECU</span> <Remove file={item.file} path={item.path} edit={edit} /></li>)}
+					{network.cans.map((item) => (
+						<li key={item.path} title={`${item.path} in ${item.file}`}>{item.name} <span className="kind">CAN {item.baudrate ?? '?'} bit/s</span> <Remove file={item.file} path={item.path} edit={edit} /></li>
+					))}
+					{network.frames.map((item) => (
+						<li key={item.path} title={`${item.path} in ${item.file}`}>
+							{item.name} <span className="kind">frame</span> <Remove file={item.file} path={item.path} edit={edit} />
+							<ul>
+								{network.pdus.filter((pdu) => pdu.path === item.pduPath).map((pdu) => (
+									<li key={pdu.path}>
+										{pdu.name} <span className="kind">{pdu.length ?? '?'} byte(s)</span>
+										<ul>{pdu.signals.map((signal) => <li key={signal.path}>{signal.path.split('/').pop()} <span className="kind">@{signal.startBit ?? '?'}</span></li>)}</ul>
+									</li>
+								))}
+							</ul>
+						</li>
+					))}
+					{/*a PDU or signal no frame carries yet, so it can still be seen and removed*/}
+					{network.pdus.filter((pdu) => !network.frames.some((frame) => frame.pduPath === pdu.path)).map((item) => (
+						<li key={item.path} title={`${item.path} in ${item.file}`}>{item.name} <span className="kind">PDU</span> <Remove file={item.file} path={item.path} edit={edit} /></li>
+					))}
+					{network.signals.filter((signal) => !network.pdus.some((pdu) => pdu.signals.some((item) => item.path === signal.path))).map((item) => (
+						<li key={item.path} title={`${item.path} in ${item.file}`}>{item.name} <span className="kind">signal, {item.length ?? '?'} bit(s)</span> <Remove file={item.file} path={item.path} edit={edit} /></li>
+					))}
+				</ul>
 			</nav>
 
 			<div className="design-main">
@@ -268,6 +308,18 @@ export function Design({ project, onProject }: { project: Extract<Project, { kin
 					<NewInterface design={design} edit={edit} />
 					<NewType design={design} kind="swc" edit={edit} />
 					<NewType design={design} kind="composition" edit={edit} />
+				</div>
+
+				<h3>Network</h3>
+				<div className="forms">
+					<NewSystem design={design} edit={edit} />
+					<NewEcu design={design} edit={edit} />
+					<NewCan design={design} edit={edit} />
+					<NewSignal design={design} edit={edit} />
+					<NewPdu design={design} edit={edit} />
+					<NewFrame design={design} edit={edit} />
+					<MapComponent design={design} edit={edit} />
+					<MapData design={design} edit={edit} />
 				</div>
 			</div>
 		</section>

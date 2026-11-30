@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           29-11-2026
- * Last Update:     10:39 PM, Sunday, November 29, 2026
+ * Last Update:     08:48 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -108,6 +108,40 @@ describe('readDesign', () =>
 			connectors: [{ name: 'DoorStates', path: '/Compositions/InteriorLight/DoorStates', provider: { component: 'Doors', port: 'DoorsOut' }, requester: { component: 'Light', port: 'DoorsIn' } }],
 		})]);
 	});
+
+
+	it('lists the interior-light network the way the vgt commands wrote it', () =>
+	{
+		const project = loadProject(EXAMPLE);
+
+		if (project.kind !== 'loaded')
+		{
+			throw new Error(project.message);
+		}
+
+		const { network } = project.design;
+		const mapping = '/System/InteriorLightSystem/InteriorLightSystem_Mapping';
+
+		expect(network.systems).toEqual([{
+			path: '/System/InteriorLightSystem',
+			name: 'InteriorLightSystem',
+			file: 'Network.arxml',
+			rootPath: '/Compositions/InteriorLight',
+			swcMappings: [
+				{ path: `${mapping}/Doors_To_DoorEcu`, component: 'Doors', ecuPath: '/Ecus/DoorEcu' },
+				{ path: `${mapping}/Light_To_BodyEcu`, component: 'Light', ecuPath: '/Ecus/BodyEcu' },
+			],
+			dataMappings: [
+				...['FrontLeft', 'FrontRight', 'RearLeft', 'RearRight'].map((door) => ({ item: `Doors/DoorsOut/${door}`, signalPath: `/Signals/${door}_System` })),
+				{ item: 'Light/LampOut/LampState', signalPath: '/Signals/LampState_System' },
+			],
+		}]);
+		expect(network.ecus.map((ecu) => ecu.path)).toEqual(['/Ecus/DoorEcu', '/Ecus/BodyEcu']);
+		expect(network.cans).toEqual([{ path: '/Network/BodyCan', name: 'BodyCan', file: 'Network.arxml', baudrate: 500000, ecuPaths: ['/Ecus/DoorEcu', '/Ecus/BodyEcu'] }]);
+		expect(network.signals.find((signal) => signal.name === 'RearLeft')).toEqual({ path: '/Signals/RearLeft', name: 'RearLeft', file: 'Network.arxml', length: 1, systemSignalPath: '/Signals/RearLeft_System' });
+		expect(network.pdus.find((pdu) => pdu.name === 'DoorPdu')?.signals).toEqual(['FrontLeft', 'FrontRight', 'RearLeft', 'RearRight'].map((door, startBit) => ({ path: `/Signals/${door}`, startBit })));
+		expect(network.frames.map((frame) => [frame.name, frame.pduPath])).toEqual([['DoorFrame', '/Pdus/DoorPdu'], ['LampFrame', '/Pdus/LampPdu']]);
+	});
 });
 
 
@@ -123,6 +157,24 @@ describe('editProject', () =>
 			expect(editProject(folder, file, { kind: 'swc', path: '/Swcs/X' })).toMatchObject({ ok: false, message: expect.stringContaining('isn\'t a file name the app can edit') });
 		}
 
+		expect(snapshot(folder)).toEqual(before);
+	});
+
+
+	it('refuses a network edit whose numbers aren\'t whole numbers in range, and says what to type', () =>
+	{
+		const folder = exampleCopy();
+		const before = snapshot(folder);
+		const refused = (action: Parameters<typeof editProject>[2], field: string): void =>
+		{
+			expect(editProject(folder, 'Network.arxml', action)).toMatchObject({ ok: false, message: expect.stringContaining(`"${field}" needs a whole number`), issues: [] });
+		};
+
+		refused({ kind: 'can', path: '/Network/X', baudrate: Number.NaN, ecuPaths: ['/Ecus/DoorEcu'] }, 'Baudrate');
+		refused({ kind: 'can', path: '/Network/X', baudrate: 0, ecuPaths: ['/Ecus/DoorEcu'] }, 'Baudrate');
+		refused({ kind: 'signal', path: '/Signals/X', length: 1.5 }, 'Length');
+		refused({ kind: 'pdu', path: '/Pdus/X', length: 1, signals: [{ path: '/Signals/FrontLeft', startBit: -1 }] }, 'Signal 1 start bit');
+		refused({ kind: 'frame', path: '/Frames/X', canPath: '/Network/BodyCan', id: Number.NaN, pduPath: '/Pdus/DoorPdu', senderPath: '/Ecus/DoorEcu', receiverPaths: ['/Ecus/BodyEcu'] }, 'Id');
 		expect(snapshot(folder)).toEqual(before);
 	});
 
