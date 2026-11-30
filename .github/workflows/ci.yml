@@ -118,7 +118,7 @@ jobs:
       # Electron fetches its binary the first time it runs, which can take longer than the UI test's timeout (seen on Windows)
       - run: npx install-electron --no
 
-      # roadmap G1/G2: the desktop app opened on the example by Playwright; Linux has no screen, xvfb gives it one.
+      # roadmap G1-G4: the desktop app opened on the example by Playwright; Linux has no screen, xvfb gives it one.
       # After the simulator and the interior-light builds: the simulation test runs vgt-sim serve and the real BodyEcu
       - name: Desktop UI test
         shell: bash
@@ -126,6 +126,8 @@ jobs:
           if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a npm run e2e; else npm run e2e; fi
         env:
           VGT_REQUIRE_GCC: '1'
+          # G4: the design test edits through the cached schema, a missing one must fail here, not skip
+          VGT_REQUIRE_SCHEMA: '1'
 
       - uses: actions/upload-artifact@v7
         if: failure()

@@ -1,0 +1,253 @@
+/***************************************************************************************************
+ * @file:           Design.tsx
+ * @brief:          The Design tab: data types, interfaces, components and compositions, with forms to add and buttons to remove
+ * @author:         Ibrahim Saber
+ * @version:        1.0
+ * @date:           30-11-2026
+ * Last Update:     05:21 AM, Monday, November 30, 2026
+ ****************************************************************************************************/
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/******************* Includes *******************/
+
+import { useState } from 'react';
+
+import type { AuthorAction, ModelIssue } from '@vangoghtools/core';
+import type { Design as DesignModel, EditResult } from '../design.js';
+import type { Project } from '../project.js';
+
+import { AddComponent, AddConnector, AddEvent, AddPort, AddRunnable, NewDataType, NewInterface, NewType } from './DesignForms.js';
+import type { Edit } from './DesignForms.js';
+
+
+/******************* Types *******************/
+
+/** What the right side shows: one component or composition, or nothing */
+type Selection = { kind: 'component' | 'composition'; path: string } | null;
+
+
+/******************* Components *******************/
+
+/**
+ * 	Description:                This Function is used to show a button that removes one element, like vgt element remove
+ * 	Parameters:                 - file: the file the element is in
+ * 								- path: the element's path
+ * 								- edit: runs the edit
+ * 	Returns:                    - React.JSX.Element: the button
+ * 	Synch/Asynch:               Synch.
+ */
+function Remove({ file, path, edit }: { file: string; path: string; edit: Edit }): React.JSX.Element
+{
+	return <button type="button" className="remove" aria-label={`Remove ${path}`} title={`Remove ${path} from ${file}`} onClick={() => void edit(file, { kind: 'remove', path })}>×</button>;
+}
+
+
+/**
+ * 	Description:                This Function is used to show what the last edit did, or why it was refused and what it would break
+ * 	Parameters:                 - result: the last edit's result, null before the first one
+ * 	Returns:                    - React.JSX.Element | null: the message area
+ * 	Synch/Asynch:               Synch.
+ */
+function Result({ result }: { result: EditResult | null }): React.JSX.Element | null
+{
+	if (result === null)
+	{
+		return null;
+	}
+
+	return (
+		<div data-testid="edit-result" className={`edit-result ${result.ok ? 'ok' : 'error'}`}>
+			<p>{result.message}</p>
+			{(result.issues.length === 0) ? null : (
+				<ul>{result.issues.map((issue: ModelIssue, index) => <li key={index}>{issue.file}:{issue.line}:{issue.column}: {issue.message}</li>)}</ul>
+			)}
+		</div>
+	);
+}
+
+
+/**
+ * 	Description:                This Function is used to show the details of one SWC: its ports, runnables and events, and the forms that add to it
+ * 	Parameters:                 - swc: the SWC
+ * 								- design: the model
+ * 								- edit: runs the edit
+ * 	Returns:                    - React.JSX.Element: the details
+ * 	Synch/Asynch:               Synch.
+ */
+function ComponentDetails({ swc, design, edit }: { swc: DesignModel['components'][number]; design: DesignModel; edit: Edit }): React.JSX.Element
+{
+	return (
+		<section className="details" aria-label={`Component ${swc.name}`}>
+			<h2>{swc.name} <span className="kind">{swc.path} in {swc.file}</span></h2>
+
+			<h3>Ports</h3>
+			<ul>
+				{swc.ports.map((port) => (
+					<li key={port.path}>
+						{port.name} <span className="kind">{(port.direction === 'provided') ? 'provides' : 'requires'} {port.interfacePath ?? '(no interface)'}</span>
+						<Remove file={swc.file} path={port.path} edit={edit} />
+					</li>
+				))}
+			</ul>
+
+			<h3>Runnables</h3>
+			<ul>
+				{swc.runnables.map((runnable) => (
+					<li key={runnable.path}>
+						{runnable.name} <span className="kind">{runnable.accesses.map((access) => `${access.role} ${access.port}/${access.data}`).join(', ')}</span>
+						<Remove file={swc.file} path={runnable.path} edit={edit} />
+					</li>
+				))}
+			</ul>
+
+			<h3>Events</h3>
+			<ul>
+				{swc.events.map((event) => (
+					<li key={event.path}>
+						{event.name} <span className="kind">{event.kind}{(event.period === null) ? '' : ` ${event.period} s`}, starts {event.starts ?? '(nothing)'}</span>
+						<Remove file={swc.file} path={event.path} edit={edit} />
+					</li>
+				))}
+			</ul>
+
+			{/*keyed by the SWC, so switching to another one starts the forms empty*/}
+			<div className="forms" key={swc.path}>
+				<AddPort swc={swc} design={design} edit={edit} />
+				<AddRunnable swc={swc} design={design} edit={edit} />
+				<AddEvent swc={swc} design={design} edit={edit} />
+			</div>
+		</section>
+	);
+}
+
+
+/**
+ * 	Description:                This Function is used to show the details of one composition: its components and connectors, and the forms that add to it
+ * 	Parameters:                 - composition: the composition
+ * 								- design: the model
+ * 								- edit: runs the edit
+ * 	Returns:                    - React.JSX.Element: the details
+ * 	Synch/Asynch:               Synch.
+ */
+function CompositionDetails({ composition, design, edit }: { composition: DesignModel['compositions'][number]; design: DesignModel; edit: Edit }): React.JSX.Element
+{
+	const end = (side: { component: string; port: string } | null): string => ((side === null) ? '?' : `${side.component}/${side.port}`);
+
+	return (
+		<section className="details" aria-label={`Composition ${composition.name}`}>
+			<h2>{composition.name} <span className="kind">{composition.path} in {composition.file}</span></h2>
+
+			<h3>Components</h3>
+			<ul>
+				{composition.components.map((component) => (
+					<li key={component.path}>
+						{component.name} <span className="kind">{component.typePath ?? '(no type)'}</span>
+						<Remove file={composition.file} path={component.path} edit={edit} />
+					</li>
+				))}
+			</ul>
+
+			<h3>Connectors</h3>
+			<ul>
+				{composition.connectors.map((connector) => (
+					<li key={connector.path}>
+						{connector.name} <span className="kind">{end(connector.provider)} → {end(connector.requester)}</span>
+						<Remove file={composition.file} path={connector.path} edit={edit} />
+					</li>
+				))}
+			</ul>
+
+			<div className="forms" key={composition.path}>
+				<AddComponent composition={composition} design={design} edit={edit} />
+				<AddConnector composition={composition} design={design} edit={edit} />
+			</div>
+		</section>
+	);
+}
+
+
+/**
+ * 	Description:                This Function is used to show the Design tab of the open project
+ * 	Parameters:                 - project: the loaded project
+ * 								- onProject: gets the project reloaded after an edit, so every tab shows the change
+ * 	Returns:                    - React.JSX.Element: the tab
+ * 	Preconditions:              - None
+ * 	Side effects:               Edits go to the main process, which writes the files
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ */
+export function Design({ project, onProject }: { project: Extract<Project, { kind: 'loaded' }>; onProject: (project: Project) => void }): React.JSX.Element
+{
+	const [selection, setSelection] = useState<Selection>(null);
+	const [result, setResult] = useState<EditResult | null>(null);
+	const { design } = project;
+
+	const edit = async (file: string, action: AuthorAction): Promise<boolean> =>
+	{
+		const answer = await window.vgt.editProject(file, action);
+
+		setResult(answer.result);
+
+		if (answer.project !== null)
+		{
+			onProject(answer.project);
+		}
+
+		return answer.result.ok;
+	};
+
+	/*a removed element's details go away with it*/
+	const swc = (selection?.kind === 'component') ? design.components.find((item) => item.path === selection.path) : undefined;
+	const composition = (selection?.kind === 'composition') ? design.compositions.find((item) => item.path === selection.path) : undefined;
+	const pick = (kind: 'component' | 'composition', path: string): React.JSX.Element =>
+		<button type="button" className="pick" aria-pressed={selection?.path === path} onClick={() => setSelection({ kind, path })}>{path.split('/').pop()}</button>;
+
+	return (
+		<section className="design">
+			<nav className="design-lists">
+				<h3>Data types</h3>
+				<ul>
+					{design.dataTypes.map((type) => (
+						<li key={type.path} title={`${type.path} in ${type.file}`}>
+							{type.name} {(type.typeOf === null) ? null : <span className="kind">→ {type.typeOf.split('/').pop()}</span>}
+							<Remove file={type.file} path={type.path} edit={edit} />
+						</li>
+					))}
+				</ul>
+
+				<h3>Interfaces</h3>
+				<ul>
+					{design.interfaces.map((item) => (
+						<li key={item.path} title={`${item.path} in ${item.file}`}>
+							{item.name} <Remove file={item.file} path={item.path} edit={edit} />
+							<ul>
+								{item.data.map((data) => (
+									<li key={data.path}>{data.name} <span className="kind">{data.typePath?.split('/').pop() ?? '?'}</span> <Remove file={item.file} path={data.path} edit={edit} /></li>
+								))}
+							</ul>
+						</li>
+					))}
+				</ul>
+
+				<h3>Components</h3>
+				<ul>{design.components.map((item) => <li key={item.path} title={`${item.path} in ${item.file}`}>{pick('component', item.path)} <Remove file={item.file} path={item.path} edit={edit} /></li>)}</ul>
+
+				<h3>Compositions</h3>
+				<ul>{design.compositions.map((item) => <li key={item.path} title={`${item.path} in ${item.file}`}>{pick('composition', item.path)} <Remove file={item.file} path={item.path} edit={edit} /></li>)}</ul>
+			</nav>
+
+			<div className="design-main">
+				<Result result={result} />
+				{(swc === undefined) ? null : <ComponentDetails swc={swc} design={design} edit={edit} />}
+				{(composition === undefined) ? null : <CompositionDetails composition={composition} design={design} edit={edit} />}
+
+				<div className="forms">
+					<NewDataType design={design} edit={edit} />
+					<NewInterface design={design} edit={edit} />
+					<NewType design={design} kind="swc" edit={edit} />
+					<NewType design={design} kind="composition" edit={edit} />
+				</div>
+			</div>
+		</section>
+	);
+}

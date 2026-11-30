@@ -1,10 +1,10 @@
 /***************************************************************************************************
  * @file:           app.css
- * @brief:          Styles of the app's window: a toolbar on top, the tree and problems or the simulation and its panel below it
+ * @brief:          Styles of the app's window: a toolbar on top, the tree and problems, the design tab, or the simulation and its panel below it
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     10:06 PM, Sunday, November 29, 2026
+ * Last Update:     05:21 AM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -194,3 +194,67 @@ body
 .gauge-widget .end { font-size: 10px; fill: #7a6f5c; }
 
 .gauge-widget .value { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+
+/******************* Design *******************/
+
+/*the lists on the left scroll on their own, the details and forms take the rest*/
+.design { flex: 1; display: flex; min-height: 0; }
+
+.design-lists
+{
+	width: 260px;
+	overflow: auto;
+	padding: 8px 12px;
+	border-right: 1px solid #d8d4cc;
+	background: #fff;
+}
+
+.design-lists h3, .design .details h3 { font-size: 12px; margin: 10px 0 4px; color: #7a6f5c; }
+
+.design ul { list-style: none; margin: 0; padding-left: 0; }
+
+.design ul ul { padding-left: 16px; }
+
+.design li { padding: 1px 0; }
+
+.design .kind { color: #7a6f5c; font-size: 11px; }
+
+.design .pick { border: none; background: none; padding: 0; font: inherit; cursor: pointer; }
+
+.design .pick[aria-pressed="true"] { font-weight: 600; text-decoration: underline; }
+
+.design .remove { border: none; background: none; color: #b42318; cursor: pointer; padding: 0 4px; }
+
+.design-main { flex: 1; overflow: auto; padding: 8px 12px; }
+
+.design .details h2 { font-size: 14px; margin: 4px 0; }
+
+.design .forms { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+
+.edit-form
+{
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 8px;
+	border: 1px solid #d8d4cc;
+	background: #fff;
+	min-width: 220px;
+}
+
+.edit-form h3 { font-size: 12px; margin: 0 0 4px; }
+
+.edit-form .row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.edit-form button[type="submit"] { align-self: flex-start; margin-top: 4px; }
+
+.edit-result { padding: 4px 8px; border: 1px solid #d8d4cc; background: #fff; }
+
+.edit-result p { margin: 2px 0; }
+
+.edit-result.ok { color: #1a7f37; }
+
+.edit-result.error { color: #b42318; }
+
+.edit-result ul { padding-left: 16px; }
