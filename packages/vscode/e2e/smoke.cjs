@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     01:02 PM, Monday, November 30, 2026
+ * Last Update:     01:06 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -55,5 +55,13 @@ exports.run = async () =>
 		assert.ok(commands.includes(id), `${id} isn't registered`);
 	}
 
-	console.log('VS Code smoke test: completion, hover, signature help and the four commands OK');
+	/*a command that needs no pick: Test opens its terminal in the project folder*/
+	await vscode.commands.executeCommand('vangoghtools.test');
+	const terminal = vscode.window.terminals.find((item) => item.name === 'VanGoghTools: Test');
+
+	assert.ok(terminal !== undefined, 'VanGoghTools: Test opened no terminal');
+	assert.equal(terminal.creationOptions.cwd, folder);
+	terminal.dispose();
+
+	console.log('VS Code smoke test: completion, hover, signature help, the four commands and a Test terminal OK');
 };

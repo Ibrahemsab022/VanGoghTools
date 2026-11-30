@@ -129,6 +129,20 @@ jobs:
           # G4: the design test edits through the cached schema, a missing one must fail here, not skip
           VGT_REQUIRE_SCHEMA: '1'
 
+      # roadmap G6: the extension in a real VS Code (the version is pinned in packages/vscode/e2e/run.mjs, so is the cache key)
+      - name: Restore VS Code for the extension test
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/vscode-test
+          key: vscode-1.100.0-${{ matrix.os }}
+
+      - name: VS Code extension smoke test
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a npm run e2e:vscode; else npm run e2e:vscode; fi
+        env:
+          VGT_VSCODE_CACHE: ${{ runner.temp }}/vscode-test
+
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
