@@ -1,0 +1,62 @@
+{
+	"name": "vangoghtools-vscode",
+	"displayName": "VanGoghTools",
+	"version": "0.0.1",
+	"description": "VanGoghTools in VS Code: Rte_ completion for your SWC code, and generate, build, run and test commands",
+	"license": "Apache-2.0",
+	"private": true,
+	"type": "module",
+	"publisher": "vangoghtools",
+	"main": "./dist/extension.cjs",
+	"engines": {
+		"vscode": "^1.100.0"
+	},
+	"activationEvents": [
+		"onLanguage:c",
+		"workspaceContains:**/*.arxml"
+	],
+	"contributes": {
+		"commands": [
+			{
+				"command": "vangoghtools.generate",
+				"title": "Generate",
+				"category": "VanGoghTools"
+			},
+			{
+				"command": "vangoghtools.build",
+				"title": "Build",
+				"category": "VanGoghTools"
+			},
+			{
+				"command": "vangoghtools.run",
+				"title": "Run",
+				"category": "VanGoghTools"
+			},
+			{
+				"command": "vangoghtools.test",
+				"title": "Test",
+				"category": "VanGoghTools"
+			}
+		],
+		"configuration": {
+			"title": "VanGoghTools",
+			"properties": {
+				"vangoghtools.vgt": {
+					"type": "string",
+					"default": "vgt",
+					"description": "How to start vgt in a terminal. In the repo: node <repo>/packages/cli/dist/main.js"
+				}
+			}
+		}
+	},
+	"scripts": {
+		"e2e": "node e2e/run.mjs"
+	},
+	"dependencies": {
+		"@vangoghtools/core": "0.0.1"
+	},
+	"devDependencies": {
+		"@types/vscode": "~1.100.0",
+		"@vscode/test-electron": "^3.1.0"
+	}
+}

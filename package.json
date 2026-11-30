@@ -6,7 +6,8 @@
 	"workspaces": [
 		"packages/core",
 		"packages/cli",
-		"packages/desktop"
+		"packages/desktop",
+		"packages/vscode"
 	],
 	"scripts": {
 		"build": "tsc -b && npm run build -w @vangoghtools/desktop",
@@ -14,7 +15,8 @@
 		"test": "vitest run",
 		"check:headers": "node scripts/check-headers.mjs",
 		"verify": "npm run build && npm run lint && npm run check:headers && npm test",
-		"e2e": "playwright test -c packages/desktop/playwright.config.ts"
+		"e2e": "playwright test -c packages/desktop/playwright.config.ts",
+		"e2e:vscode": "npm run e2e -w vangoghtools-vscode"
 	},
 	"engines": {
 		"node": ">=24"

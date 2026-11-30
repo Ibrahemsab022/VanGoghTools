@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     06:19 PM, Friday, November 27, 2026
+ * Last Update:     01:04 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -18,7 +18,7 @@ import tseslint from 'typescript-eslint';
 /******************* Config *******************/
 
 export default defineConfig(
-	{ ignores: ['**/dist/**', '**/node_modules/**', 'coverage/**'] },
+	{ ignores: ['**/dist/**', '**/node_modules/**', 'coverage/**', '**/.vscode-test/**'] },
 
 	tseslint.configs.strict,
 

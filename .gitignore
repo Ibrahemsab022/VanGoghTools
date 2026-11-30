@@ -28,3 +28,6 @@ reports/
 # Playwright output (desktop UI tests)
 test-results/
 playwright-report/
+
+# VS Code downloaded for the extension smoke test (roadmap G6)
+.vscode-test/
