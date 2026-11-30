@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           29-11-2026
- * Last Update:     05:21 AM, Monday, November 30, 2026
+ * Last Update:     08:08 AM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -76,7 +76,7 @@ function split(value: string): [string, string]
  * 	Returns:                    - React.JSX.Element: the form
  * 	Synch/Asynch:               Synch.
  */
-function EditForm({ label, button, submit, reset, children }: { label: string; button: string; submit: () => Promise<boolean>; reset: () => void; children: React.ReactNode }): React.JSX.Element
+export function EditForm({ label, button, submit, reset, children }: { label: string; button: string; submit: () => Promise<boolean>; reset: () => void; children: React.ReactNode }): React.JSX.Element
 {
 	return (
 		<form
@@ -103,7 +103,7 @@ function EditForm({ label, button, submit, reset, children }: { label: string; b
  * 	Returns:                    - React.JSX.Element: the labelled select
  * 	Synch/Asynch:               Synch.
  */
-function Choice({ label, value, options, onChange }: { label: string; value: string; options: readonly string[]; onChange: (value: string) => void }): React.JSX.Element
+export function Choice({ label, value, options, onChange }: { label: string; value: string; options: readonly string[]; onChange: (value: string) => void }): React.JSX.Element
 {
 	/*the select gets its own name too: the wrapping label's would also take in the text of every option*/
 	return (
@@ -125,7 +125,7 @@ function Choice({ label, value, options, onChange }: { label: string; value: str
  * 	Returns:                    - React.JSX.Element: the labelled input
  * 	Synch/Asynch:               Synch.
  */
-function Text({ label, value, placeholder, onChange }: { label: string; value: string; placeholder?: string; onChange: (value: string) => void }): React.JSX.Element
+export function Text({ label, value, placeholder, onChange }: { label: string; value: string; placeholder?: string; onChange: (value: string) => void }): React.JSX.Element
 {
 	return <label>{label} <input type="text" aria-label={label} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} /></label>;
 }

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     05:21 AM, Monday, November 30, 2026
+ * Last Update:     08:09 AM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 
 import type { ModelIssue, ModelTreeNode } from '@vangoghtools/core';
 import type { Project } from '../project.js';
+import { Config } from './Config.js';
 import { Design } from './Design.js';
 import { Simulation } from './Simulation.js';
 
@@ -82,7 +83,7 @@ function Problems({ issues }: { issues: readonly ModelIssue[] }): React.JSX.Elem
 export function App(): React.JSX.Element
 {
 	const [project, setProject] = useState<Project | null>(null);
-	const [tab, setTab] = useState<'model' | 'design' | 'simulation'>('model');
+	const [tab, setTab] = useState<'model' | 'design' | 'config' | 'simulation'>('model');
 
 	/*a project given with --project shows up right away*/
 	useEffect(() =>
@@ -111,6 +112,7 @@ export function App(): React.JSX.Element
 					<nav className="tabs">
 						<button type="button" aria-pressed={tab === 'model'} onClick={() => setTab('model')}>Model</button>
 						<button type="button" aria-pressed={tab === 'design'} onClick={() => setTab('design')}>Design</button>
+						<button type="button" aria-pressed={tab === 'config'} onClick={() => setTab('config')}>Configuration</button>
 						<button type="button" aria-pressed={tab === 'simulation'} onClick={() => setTab('simulation')}>Simulation</button>
 					</nav>
 				) : null}
@@ -125,6 +127,7 @@ export function App(): React.JSX.Element
 
 			{((project?.kind === 'loaded') && (tab === 'model')) ? <Problems issues={project.issues} /> : null}
 			{((project?.kind === 'loaded') && (tab === 'design')) ? <div className="workspace"><Design project={project} onProject={setProject} /></div> : null}
+			{((project?.kind === 'loaded') && (tab === 'config')) ? <div className="workspace"><Config project={project} onProject={setProject} /></div> : null}
 			{(project?.kind === 'loaded') ? <div className="workspace" hidden={tab !== 'simulation'}><Simulation key={project.folder} folder={project.folder} /></div> : null}
 		</div>
 	);

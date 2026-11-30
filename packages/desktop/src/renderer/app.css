@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     05:25 AM, Monday, November 30, 2026
+ * Last Update:     08:09 AM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -278,3 +278,24 @@ body
 .diagram-box .port.left { left: 10px; }
 
 .diagram-box .port.right { right: 10px; }
+
+/*the Configuration tab: the Design tab's layout, with one block per parameter or reference*/
+.config .config-tree summary { cursor: default; }
+
+.config .config-fields > li { padding: 6px 0; border-bottom: 1px solid #ece8df; }
+
+.config-field .name { font-weight: 600; }
+
+.config-field .spec { color: #2f5d8a; font-size: 11px; }
+
+.config-field .missing { color: #9a6700; font-size: 11px; }
+
+.config-field .row { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
+
+.config-values { padding-left: 16px; font-size: 12px; }
+
+.config-check { font-size: 12px; margin-top: 2px; }
+
+.config-check.ok { color: #1a7f37; }
+
+.config-check.error { color: #b42318; }
