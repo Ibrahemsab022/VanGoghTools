@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     05:21 AM, Monday, November 30, 2026
+ * Last Update:     05:25 AM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -258,3 +258,23 @@ body
 .edit-result.error { color: #b42318; }
 
 .edit-result ul { padding-left: 16px; }
+
+/*the composition diagram: a fixed height, React Flow fits the boxes into it*/
+.design .diagram { height: 320px; border: 1px solid #d8d4cc; background: #fff; margin: 8px 0; }
+
+.diagram-box
+{
+	position: relative;
+	width: 200px;
+	padding: 6px 10px;
+	border: 1px solid #7a6f5c;
+	border-radius: 4px;
+	background: #f1eee6;
+	font-size: 12px;
+}
+
+.diagram-box .port { position: absolute; font-size: 11px; }
+
+.diagram-box .port.left { left: 10px; }
+
+.diagram-box .port.right { right: 10px; }

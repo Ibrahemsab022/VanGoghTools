@@ -4,13 +4,13 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     05:21 AM, Monday, November 30, 2026
+ * Last Update:     05:25 AM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -168,6 +168,59 @@ test('building interior-light\'s model in the Design tab writes exactly the file
 		await expect(window.getByTestId('edit-result')).toHaveText('Removed ASSEMBLY-SW-CONNECTOR /Compositions/InteriorLight/DoorStates from Composition.arxml');
 		await submit(window, 'Add connector', { Name: 'DoorStates', Provider: 'Doors/DoorsOut', Requester: 'Light/DoorsIn' }, 'Added ASSEMBLY-SW-CONNECTOR /Compositions/InteriorLight/DoorStates to Composition.arxml');
 		expect(readFileSync(join(folder, 'Composition.arxml'), 'utf8')).toBe(committedWithoutComments('Composition.arxml'));
+	}
+
+	finally
+	{
+		await app.close();
+		rmSync(folder, { recursive: true, force: true });
+	}
+});
+
+
+test('the composition diagram: Delete removes the selected connector, a drag from port to port adds it back', async () =>
+{
+	test.skip(!HAS_SCHEMA, `no R22-11 schema in ${SCHEMA_DIR}: run "vgt schema fetch" first`);
+
+	/*a copy of the example's model, so the committed files stay as they are*/
+	const folder = mkdtempSync(join(tmpdir(), 'vgt-diagram-e2e-'));
+
+	for (const name of readdirSync(INTERIOR).filter((file) => file.endsWith('.arxml')))
+	{
+		cpSync(join(INTERIOR, name), join(folder, name));
+	}
+
+	const app = await electron.launch({ args: [APP, '--project', folder], timeout: 30_000 });
+
+	try
+	{
+		const window = await app.firstWindow();
+		const result = window.getByTestId('edit-result');
+
+		await window.getByRole('button', { name: 'Design' }).click();
+		await window.getByRole('navigation').getByRole('button', { name: 'InteriorLight', exact: true }).last().click();
+
+		/*a box that a connector still uses can't go, the same refusal as vgt element remove*/
+		await window.getByTestId('node-Light').click();
+		await window.keyboard.press('Delete');
+		await expect(result).toContainText('Composition.arxml was not changed, this edit would break the model:');
+
+		await window.getByTestId('rf__edge-/Compositions/InteriorLight/DoorStates').click();
+		await window.keyboard.press('Delete');
+		await expect(result).toHaveText('Removed ASSEMBLY-SW-CONNECTOR /Compositions/InteriorLight/DoorStates from Composition.arxml');
+		await expect(window.getByTestId('rf__edge-/Compositions/InteriorLight/DoorStates')).toHaveCount(0);
+
+		/*the drag fills the connector form, the name is the student's to give*/
+		await window.getByTestId('port-Doors-DoorsOut').dragTo(window.getByTestId('port-Light-DoorsIn'));
+
+		const form = window.getByRole('form', { name: 'Add connector' });
+
+		await expect(form.getByLabel('Provider', { exact: true })).toHaveValue('Doors/DoorsOut');
+		await expect(form.getByLabel('Requester', { exact: true })).toHaveValue('Light/DoorsIn');
+		await submit(window, 'Add connector', { Name: 'DoorStates' }, 'Added ASSEMBLY-SW-CONNECTOR /Compositions/InteriorLight/DoorStates to Composition.arxml');
+		await expect(window.getByTestId('rf__edge-/Compositions/InteriorLight/DoorStates')).toHaveCount(1);
+
+		expect(readFileSync(join(folder, 'Composition.arxml'), 'utf8')).toBe(readFileSync(join(INTERIOR, 'Composition.arxml'), 'utf8'));
 	}
 
 	finally

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     05:21 AM, Monday, November 30, 2026
+ * Last Update:     05:25 AM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -16,6 +16,7 @@ import type { AuthorAction, ModelIssue } from '@vangoghtools/core';
 import type { Design as DesignModel, EditResult } from '../design.js';
 import type { Project } from '../project.js';
 
+import { CompositionDiagram } from './CompositionDiagram.js';
 import { AddComponent, AddConnector, AddEvent, AddPort, AddRunnable, NewDataType, NewInterface, NewType } from './DesignForms.js';
 import type { Edit } from './DesignForms.js';
 
@@ -122,7 +123,7 @@ function ComponentDetails({ swc, design, edit }: { swc: DesignModel['components'
 
 
 /**
- * 	Description:                This Function is used to show the details of one composition: its components and connectors, and the forms that add to it
+ * 	Description:                This Function is used to show the details of one composition: its diagram, components and connectors, and the forms that add to it
  * 	Parameters:                 - composition: the composition
  * 								- design: the model
  * 								- edit: runs the edit
@@ -131,11 +132,28 @@ function ComponentDetails({ swc, design, edit }: { swc: DesignModel['components'
  */
 function CompositionDetails({ composition, design, edit }: { composition: DesignModel['compositions'][number]; design: DesignModel; edit: Edit }): React.JSX.Element
 {
+	/*a connection drawn in the diagram, waiting for its name in the connector form*/
+	const [drawn, setDrawn] = useState<{ provider: string; requester: string } | null>(null);
+
+	/*one remove after the other, each sees the file the one before wrote; the first refusal stops the rest*/
+	const remove = async (paths: string[]): Promise<void> =>
+	{
+		for (const path of paths)
+		{
+			if (!await edit(composition.file, { kind: 'remove', path }))
+			{
+				break;
+			}
+		}
+	};
+
 	const end = (side: { component: string; port: string } | null): string => ((side === null) ? '?' : `${side.component}/${side.port}`);
 
 	return (
 		<section className="details" aria-label={`Composition ${composition.name}`}>
 			<h2>{composition.name} <span className="kind">{composition.path} in {composition.file}</span></h2>
+
+			<CompositionDiagram composition={composition} design={design} onConnect={(provider, requester) => setDrawn({ provider, requester })} onRemove={(paths) => void remove(paths)} />
 
 			<h3>Components</h3>
 			<ul>
@@ -159,7 +177,8 @@ function CompositionDetails({ composition, design, edit }: { composition: Design
 
 			<div className="forms" key={composition.path}>
 				<AddComponent composition={composition} design={design} edit={edit} />
-				<AddConnector composition={composition} design={design} edit={edit} />
+				{/*keyed by the drawn connection, so a new drag fills the form again*/}
+				<AddConnector key={(drawn === null) ? '' : `${drawn.provider}>${drawn.requester}`} composition={composition} design={design} edit={edit} {...((drawn === null) ? {} : { initial: drawn })} />
 			</div>
 		</section>
 	);
