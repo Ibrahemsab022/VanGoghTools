@@ -66,6 +66,8 @@ vgt frame new Network.arxml /Frames/ReminderFrame --can /Network/CarCan --id 0x2
 
 The **Network** list on the left now shows the frames, each with its PDU and its signals at their start bits.
 
+![The Network list: the system, two ECUs, the CAN cluster and both frames](img/02-network.png)
+
 ## 3. The mapping
 
 Two mappings connect the software to the network:
@@ -97,6 +99,8 @@ Composition.arxml:23:13: error: Connector "/Compositions/Seatbelt/SeatState" lin
 With `Warning` on another ECU, the `SeatState` connector would cross the bus. But nothing says which signal carries
 `Occupied` and `Buckled`, so the RTE couldn't send them anywhere. The error points at the connector, says why, and
 gives the command that fixes it. `TPS_SYST_01030` is the System Template's rule for this mapping.
+
+![The app refusing to map Warning, with the TPS_SYST_01030 messages](img/02-mistake-mapping.png)
 
 So map the data first: **Map data**, system `/System/SeatbeltSystem`, and for each data element the system signal
 that carries it. The form offers only what a component *sends*. Mapping the sending side is enough, because the
@@ -157,6 +161,8 @@ defaults to `SeatEcu_Bsw.arxml`. Then do the same for `/Ecus/ClusterEcu`.
 The result lists the values the model doesn't say and that VanGoghTools chose for the virtual ECU, each with its
 reason, like *main functions run every 10 ms on the virtual ECU*. You can change any of them.
 
+![The Configuration tab after deriving both ECUs](img/02-derive.png)
+
 ```sh
 vgt config derive SeatEcu_Bsw.arxml --ecu /Ecus/SeatEcu
 vgt config derive ClusterEcu_Bsw.arxml --ecu /Ecus/ClusterEcu
@@ -182,6 +188,8 @@ ClusterEcu_Bsw.arxml:144:23: error: ComIPduHandleId = "70000": outside the allow
 A handle id is how the other modules name this PDU when they call Com. Its definition allows 0 to 65535, and
 `TPS_ECUC_02027` is the rule that a value must stay inside its definition's range. Put the derived value, `1`, back.
 
+![ComIPduHandleId at 70000, refused while typing](img/02-mistake-range.png)
+
 ## 6. Generate the configuration and the RTE
 
 In **Generate**, pick package `/SeatEcu_Bsw` and press **Generate**, then the same for `/ClusterEcu_Bsw`. For each
@@ -193,6 +201,8 @@ ECU the app writes:
 - `rte/<Ecu>/`: `Rte.c`, the RTE itself. Here reading `Occupied` becomes a call to `Com_ReceiveSignal()`, and
   the task that runs every 10 ms calls `SeatbeltReminder_Run()`.
 - `build/<Ecu>/`: the build folder, the subject of tutorial 03.
+
+![The Generate result for ClusterEcu](img/02-generate.png)
 
 ```sh
 vgt generate config . --package /SeatEcu_Bsw --out bsw/SeatEcu

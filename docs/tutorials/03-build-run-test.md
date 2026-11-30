@@ -21,6 +21,8 @@ Open the **Configuration** tab. In **Generate**, pick `/SeatEcu_Bsw`, tick **Bui
 
 The build uses `-Werror`, so a warning in your code stops it. The message shows exactly where.
 
+![Generate with Build with make: make's output and the built ClusterEcu](img/03-build.png)
+
 ```sh
 vgt generate build . --package /SeatEcu_Bsw --src src --out build/SeatEcu
 vgt generate build . --package /ClusterEcu_Bsw --src src --out build/ClusterEcu
@@ -84,6 +86,8 @@ running* and the trace fills: `SeatFrame` from the simulator every 10 ms, and `R
 Now flip **Seat occupied**. Within a few milliseconds `Reminder` turns 1 and the **Fasten seatbelt** telltale lights.
 Flip **Belt buckled** and it goes off again. That is your C code running in a real AUTOSAR stack, and the round trip
 is: simulator → bus → Can → CanIf → PduR → Com → RTE → `SeatbeltReminder_Run()` → RTE → Com → … → bus → app.
+
+![The simulation running: Seat occupied on, the Fasten seatbelt telltale lit, Reminder=1 in the trace](img/03-simulation.png)
 
 The trace has two modes. *Fixed* keeps one row per frame id with its latest data, its count, and its **cycle** (the
 time since the last frame with that id, about 10 ms here). *Scrolling* lists every frame in order. **Record…** saves

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     09:13 PM, Monday, November 30, 2026
+ * Last Update:     09:21 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -16,9 +16,10 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { _electron as electron, expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
 
 import { findSchema, schemaCacheDir } from '@vangoghtools/core';
+
+import { addRows, committedWithoutComments as committedIn, submit } from './helpers.js';
 
 
 /******************* Constants *******************/
@@ -43,64 +44,10 @@ if (!HAS_SCHEMA && (process.env.VGT_REQUIRE_SCHEMA === '1'))
 
 /******************* Helpers *******************/
 
-/*the committed file without the hand-added comment lines before <AUTOSAR> (SPDX + description), like example.real.test*/
+/*a committed interior-light file as the vgt commands write it*/
 function committedWithoutComments(name: string): string
 {
-	const text = readFileSync(join(INTERIOR, name), 'utf8');
-	const root = text.indexOf('<AUTOSAR');
-
-	return text.slice(0, root).replace(/<!--[\s\S]*?-->\n/g, '') + text.slice(root);
-}
-
-
-/*opens a form folded to its name (a closed form's fields are hidden, so it's found by its label in the markup)*/
-async function unfold(window: Page, form: string): Promise<void>
-{
-	const card = window.locator('details.form-card').filter({ has: window.locator(`form[aria-label="${form}"]`) });
-
-	if (await card.getAttribute('open') === null)
-	{
-		await card.locator('summary').click();
-	}
-}
-
-
-/*fills and runs one form, then waits for the edit's line: the main process wrote the file by then*/
-async function submit(window: Page, form: string, fields: Record<string, string>, expected: string): Promise<void>
-{
-	const locator = window.getByRole('form', { name: form });
-
-	await unfold(window, form);
-
-	for (const [label, value] of Object.entries(fields))
-	{
-		const field = locator.getByLabel(label, { exact: true });
-
-		if (await field.evaluate((element) => element.tagName === 'SELECT'))
-		{
-			await field.selectOption(value);
-		}
-
-		else
-		{
-			await field.fill(value);
-		}
-	}
-
-	await locator.getByRole('button', { name: 'Add', exact: true }).click();
-	await expect(window.getByTestId('edit-result')).toHaveText(expected);
-}
-
-
-/*adds the data-access rows a runnable form needs before its fields can be filled*/
-async function addRows(window: Page, form: string, button: string, count: number): Promise<void>
-{
-	await unfold(window, form);
-
-	for (let i = 0; i < count; i++)
-	{
-		await window.getByRole('form', { name: form }).getByRole('button', { name: button }).click();
-	}
+	return committedIn(INTERIOR, name);
 }
 
 

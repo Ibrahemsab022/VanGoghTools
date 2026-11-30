@@ -48,6 +48,8 @@ this.
 
 The file field stays empty: new types go into `DataTypes.arxml`, the default the form shows.
 
+![The Design tab with the three data types on the left](img/01-data-types.png)
+
 **Same from the CLI**
 
 ```sh
@@ -89,6 +91,8 @@ functions) and **events** (what makes the RTE call a runnable).
 5. **Add event**: name `Ev_10ms`, trigger *timing*, period `0.01` (seconds), starts `SeatSensor_Run`. The RTE will
    call `SeatSensor_Run()` every 10 ms.
 
+![SeatSensor's details: its port, runnable and event](img/01-seat-sensor.png)
+
 **Same from the CLI**
 
 ```sh
@@ -129,6 +133,8 @@ SeatbeltReminder.arxml:46:27: error: "Send_Occupied" is a send point but "SeatIn
 Every error names the rule it comes from. `constr_2004` is a constraint of the AUTOSAR *Software Component
 Template*: a runnable can only send through a port that provides. Look the ID up in that document when a message
 isn't clear enough. `Send_Occupied` is the name VanGoghTools gives the send point it would have written.
+
+![The app refusing the runnable, with the constr_2004 message](img/01-mistake-send-point.png)
 
 Fix the first access to *receives* `SeatIn/Occupied`, add the runnable, then its event:
 
@@ -173,12 +179,16 @@ Composition.arxml:23:13: error: "SeatState" connects "/Interfaces/Reminder_If" t
 Two ports may have different interfaces, but then the sender must have every data element the receiver needs
 (`constr_1069`). `SeatIn` needs `Occupied` and `Buckled`, and the reminder has neither.
 
+![The app refusing the connector, with the constr_1069 messages](img/01-mistake-connector.png)
+
 Pick the right provider, `Seat/SeatOut`. You can also draw the connector in the diagram: drag from the `SeatOut`
 port of `Seat` to the `SeatIn` port of `Warning`, and the form fills itself in.
 
 ```sh
 vgt connector add Composition.arxml /Compositions/Seatbelt SeatState --provider Seat/SeatOut --requester Warning/SeatIn
 ```
+
+![The Seatbelt composition with the SeatState connector](img/01-composition.png)
 
 ## 7. Generate the contract headers
 
@@ -195,6 +205,8 @@ Under **Contract phase**, press **Generate**. The app writes `gen/`:
 
 Open `gen/Rte_SeatbeltReminder.h`: each function has a comment with the requirement IDs of the RTE specification it
 implements (`SWS_Rte_...`).
+
+![The contract headers generated into gen/](img/01-contract.png)
 
 ```sh
 vgt generate contract . --out gen
