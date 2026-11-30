@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     12:52 PM, Monday, November 30, 2026
+ * Last Update:     09:02 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { dirname, join, relative, sep } from 'node:path';
 
-import { checkModel, generateBuild, generateBusDescription, generateConfig, generateContract, generateRte, generateEcuExtract, generateEcuView, loadModel, readModelTree, readRteApis, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
+import { checkModel, generateBuild, generateBusDescription, generateConfig, generateContract, generateRte, generateEcuExtract, generateEcuView, loadModel, makeBuild, readModelTree, readRteApis, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
 import type { fetchSchema, ModelIssue, ModelTreeNode, SchemaIndex, validateAgainstSchema } from '@vangoghtools/core';
 
 import { AUTHOR_USAGE, runAuthor } from './author.js';
@@ -402,9 +402,9 @@ function generateForPackage(what: 'config' | 'rte', folder: string, packagePath:
  * 	Preconditions:              - None
  * 	Side effects:               Writes the files through io.writeFile, only when there's no issue at all; runs make
  * 	Post Conditions:            None
- * 	Synch/Asynch:               Synch.
+ * 	Synch/Asynch:               Asynch (returns a Promise).
  *************************************************************************************************************/
-function buildFolder(folder: string, packagePath: string, src: string, out: string, make: boolean, io: CliIo): CliResult
+async function buildFolder(folder: string, packagePath: string, src: string, out: string, make: boolean, io: CliIo): Promise<CliResult>
 {
 	try
 	{
@@ -445,33 +445,15 @@ function buildFolder(folder: string, packagePath: string, src: string, out: stri
 			return { exitCode: 0, output: `${generated}. Build it with "make -C ${out}", or with "vgt build" and the same arguments.` };
 		}
 
-		return runMake(out, result.ecu, generated, io);
+		const made = await makeBuild(out, result.ecu, (command, args) => Promise.resolve(io.runProgram(command, args)));
+
+		return { exitCode: made.ok ? 0 : 1, output: [generated, ...made.lines].join('\n') };
 	}
 
 	catch (error)
 	{
 		return { exitCode: 1, output: `error: ${messageOf(error)}` };
 	}
-}
-
-
-/*runs GNU make in the build folder: "make", or "mingw32-make" as a plain MinGW install calls it*/
-function runMake(out: string, ecu: string, generated: string, io: CliIo): CliResult
-{
-	const first = io.runProgram('make', ['-C', out]);
-	const made = first.missing ? io.runProgram('mingw32-make', ['-C', out]) : first;
-
-	if (made.missing)
-	{
-		return { exitCode: 1, output: `${generated}\nerror: there's no "make" (or "mingw32-make") on the PATH to build it with. Install GNU make next to gcc (on Windows it comes with MSYS2 or WinLibs MinGW, elsewhere e.g. "apt install make"), then run vgt build again.` };
-	}
-
-	if (made.status !== 0)
-	{
-		return { exitCode: 1, output: [generated, made.output.trimEnd(), `error: make failed in ${out}, see its output above.`].filter((line) => line !== '').join('\n') };
-	}
-
-	return { exitCode: 0, output: [generated, made.output.trimEnd(), `Built ${join(out, ecu)}.`].filter((line) => line !== '').join('\n') };
 }
 
 

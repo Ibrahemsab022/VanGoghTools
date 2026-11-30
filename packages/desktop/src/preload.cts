@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     08:06 AM, Monday, November 30, 2026
+ * Last Update:     09:02 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -23,7 +23,8 @@ electron.contextBridge.exposeInMainWorld('vgt', {
 	openFolder: () => electron.ipcRenderer.invoke('project:open'),
 	editProject: (file: string, action: unknown) => electron.ipcRenderer.invoke('project:edit', file, action),
 	checkEdit: (file: string, action: unknown) => electron.ipcRenderer.invoke('project:check', file, action),
-	generate: (packagePath: string) => electron.ipcRenderer.invoke('project:generate', packagePath),
+	generate: (packagePath: string, make: boolean) => electron.ipcRenderer.invoke('project:generate', packagePath, make),
+	exportBus: () => electron.ipcRenderer.invoke('project:exportBus'),
 	simSetup: () => electron.ipcRenderer.invoke('sim:setup'),
 	simPanel: () => electron.ipcRenderer.invoke('sim:panel'),
 	startSimulation: (roles: unknown) => electron.ipcRenderer.invoke('sim:start', roles),

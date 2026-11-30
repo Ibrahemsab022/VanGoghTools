@@ -1,16 +1,17 @@
 /***************************************************************************************************
  * @file:           build.ts
- * @brief:          Build generator: one ECU's self-contained build folder (generated files, the runtime, a Makefile)
+ * @brief:          Build generator: one ECU's self-contained build folder (generated files, the runtime, a Makefile), and running make in it
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           26-11-2026
- * Last Update:     06:01 AM, Thursday, November 26, 2026
+ * Last Update:     09:02 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { loadModel } from '../model/load.js';
 import { lastName } from '../model/views.js';
@@ -29,6 +30,17 @@ export interface BuildResult extends ContractResult
 	/*one <Swc>.c each is expected in the application folder*/
 	applications: string[];
 }
+
+/** What running a program gave: its exit status and output, or missing when it isn't on the PATH */
+export interface ProgramResult
+{
+	status: number | null;
+	output: string;
+	missing: boolean;
+}
+
+/** Runs a program, given by the CLI or the app (the core starts no processes itself) */
+export type RunProgram = (command: string, args: readonly string[]) => Promise<ProgramResult>;
 
 
 /******************* Constants *******************/
@@ -117,6 +129,39 @@ export function generateBuild(inputs: readonly { name: string; text: string }[],
 	}, version);
 
 	return { files: [...generated, ...runtime, { name: 'Makefile', text: makefile }], issues: [], ecu: lastName(view.ecuPath), applications: swcs };
+}
+
+
+/**
+ * 	Description:                This Function is used to build a generated build folder with GNU make: "make", or
+ * 								"mingw32-make" as a plain MinGW install calls it
+ * 	Parameters:                 - out: the build folder (from generateBuild)
+ * 								- ecu: the ECU, the executable's name
+ * 								- run: runs a program
+ * 	Returns:                    - ok and the lines to show: make's output as it is (the student sees the gcc call and its
+ * 								  warnings), then what was built, or an error line that says why not
+ * 	Preconditions:              - The build folder was written
+ * 	Side effects:               Runs make, which writes the executable into out
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Asynch (returns a Promise).
+ */
+export async function makeBuild(out: string, ecu: string, run: RunProgram): Promise<{ ok: boolean; lines: string[] }>
+{
+	const first = await run('make', ['-C', out]);
+	const made = first.missing ? await run('mingw32-make', ['-C', out]) : first;
+	const output = made.output.trimEnd();
+
+	if (made.missing)
+	{
+		return { ok: false, lines: ['error: there\'s no "make" (or "mingw32-make") on the PATH to build it with. Install GNU make next to gcc (on Windows it comes with MSYS2 or WinLibs MinGW, elsewhere e.g. "apt install make"), then build again.'] };
+	}
+
+	if (made.status !== 0)
+	{
+		return { ok: false, lines: [output, `error: make failed in ${out}, see its output above.`].filter((line) => line !== '') };
+	}
+
+	return { ok: true, lines: [output, `Built ${join(out, ecu)}.`].filter((line) => line !== '') };
 }
 
 

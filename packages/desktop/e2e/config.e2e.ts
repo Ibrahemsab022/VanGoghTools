@@ -4,13 +4,14 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     03:25 PM, Monday, November 30, 2026
+ * Last Update:     09:02 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +35,14 @@ const MODEL_FILES = ['Composition.arxml', 'DataTypes.arxml', 'DoorSensor.arxml',
 /*editing needs the cached schema, like design.e2e: skipped without it, a failure in CI (VGT_REQUIRE_SCHEMA=1)*/
 const SCHEMA_DIR = schemaCacheDir(process.env, process.platform, homedir());
 const XSD = findSchema(SCHEMA_DIR);
+
+/*building needs GNU make and gcc: skipped without them, a failure in CI (VGT_REQUIRE_GCC=1)*/
+const HAS_MAKE = ['make', 'mingw32-make'].some((make) => spawnSync(make, ['--version']).status === 0);
+
+if (!HAS_MAKE && (process.env.VGT_REQUIRE_GCC === '1'))
+{
+	throw new Error('VGT_REQUIRE_GCC=1 but there\'s no "make" (or "mingw32-make") on the PATH.');
+}
 
 if ((XSD === undefined) && (process.env.VGT_REQUIRE_SCHEMA === '1'))
 {
@@ -87,7 +96,7 @@ async function select(window: Page, path: string): Promise<void>
 
 /******************* Tests *******************/
 
-test('deriving and generating interior-light in the Configuration tab writes exactly the files its vgt commands write', async () =>
+test('deriving, generating and building interior-light in the app writes exactly the files its vgt commands write, and exports its bus', async () =>
 {
 	test.skip(XSD === undefined, `no R22-11 schema in ${SCHEMA_DIR}: run "vgt schema fetch" first`);
 	test.setTimeout(120_000);
@@ -138,6 +147,24 @@ test('deriving and generating interior-light in the Configuration tab writes exa
 
 			expect(readFileSync(join(folder, 'build', ecu, 'Makefile'), 'utf8')).toBe(readFileSync(join(INTERIOR, 'build', ecu, 'Makefile'), 'utf8'));
 		}
+
+		/*vgt build: the same, then make, whose output and the executable's name show*/
+		if (HAS_MAKE)
+		{
+			await generate.getByLabel('Package', { exact: true }).selectOption('/BodyEcu_Bsw');
+			await generate.getByLabel('Build with make', { exact: true }).check();
+			await generate.getByRole('button', { name: 'Generate' }).click();
+			await expect(window.getByTestId('generate-result')).toContainText(`Built ${join(folder, 'build', 'BodyEcu', 'BodyEcu')}.`, { timeout: 60_000 });
+			expect(existsSync(join(folder, 'build', 'BodyEcu', (process.platform === 'win32') ? 'BodyEcu.exe' : 'BodyEcu'))).toBe(true);
+		}
+
+		/*14. vgt export bus, from the Simulation tab, which then lists the bus's ECUs*/
+		await window.getByRole('button', { name: 'Simulation' }).click();
+		await expect(window.locator('.simulation .hint')).toContainText('There\'s no');
+		await window.getByRole('button', { name: 'Export bus' }).click();
+		await expect(window.getByTestId('role-BodyEcu')).toBeVisible();
+		await expect(window.getByTestId('sim-status')).toContainText('Wrote the bus description to');
+		expect(readFileSync(join(folder, 'sim', 'bus.json'), 'utf8')).toBe(readFileSync(join(INTERIOR, 'sim', 'bus.json'), 'utf8'));
 	}
 
 	finally

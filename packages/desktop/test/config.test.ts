@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     08:14 AM, Monday, November 30, 2026
+ * Last Update:     09:02 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -17,9 +17,9 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { author, findSchema, generateBuild, loadSchemaIndex, loadSubtypes, schemaCacheDir, VERSION } from '@vangoghtools/core';
-import type { AuthorAction } from '@vangoghtools/core';
+import type { AuthorAction, ProgramResult } from '@vangoghtools/core';
 
-import { generateProject } from '../src/config.js';
+import { exportBus, generateProject } from '../src/config.js';
 import { editProject } from '../src/design.js';
 import { loadProject } from '../src/project.js';
 
@@ -142,10 +142,10 @@ describe('editProject for configuration values', () =>
 
 describe('generateProject', () =>
 {
-	it('writes what vgt generate contract/config/rte/build write, in the example layout', () =>
+	it('writes what vgt generate contract/config/rte/build write, in the example layout', async () =>
 	{
 		const folder = exampleCopy(true);
-		const result = generateProject(folder, '/DoorEcu_Bsw');
+		const result = await generateProject(folder, '/DoorEcu_Bsw');
 
 		expect(result.ok).toBe(true);
 		expect(result.lines).toHaveLength(4);
@@ -168,10 +168,10 @@ describe('generateProject', () =>
 	});
 
 
-	it('skips the build folder when a SWC has no source file yet, and says which one', () =>
+	it('skips the build folder when a SWC has no source file yet, and says which one', async () =>
 	{
 		const folder = exampleCopy(false);
-		const result = generateProject(folder, '/DoorEcu_Bsw');
+		const result = await generateProject(folder, '/DoorEcu_Bsw');
 
 		expect(result.ok).toBe(false);
 		expect(result.lines[3]).toContain('src/DoorSensor.c');
@@ -180,12 +180,61 @@ describe('generateProject', () =>
 	});
 
 
-	it('writes nothing for a package that isn\'t an ECU\'s configuration', () =>
+	it('writes nothing for a package that isn\'t an ECU\'s configuration', async () =>
 	{
 		const folder = exampleCopy(true);
-		const result = generateProject(folder, '/NoSuch_Bsw');
+		const result = await generateProject(folder, '/NoSuch_Bsw');
 
 		expect(result.ok).toBe(false);
 		expect(existsSync(join(folder, 'gen'))).toBe(false);
+	});
+
+
+	it('runs make in the build folder afterwards when asked, like vgt build, and shows its output', async () =>
+	{
+		const folder = exampleCopy(true);
+		const calls: string[][] = [];
+		const run = (command: string, args: readonly string[]): Promise<ProgramResult> =>
+		{
+			calls.push([command, ...args]);
+			return Promise.resolve({ status: 0, output: 'gcc ...\n', missing: false });
+		};
+		const result = await generateProject(folder, '/DoorEcu_Bsw', run);
+
+		expect(calls).toEqual([['make', '-C', join(folder, 'build/DoorEcu')]]);
+		expect(result).toMatchObject({ ok: true, issues: [] });
+		expect(result.lines.slice(4)).toEqual(['gcc ...', `Built ${join(folder, 'build/DoorEcu', 'DoorEcu')}.`]);
+	});
+
+
+	it('doesn\'t run make when the build folder was skipped', async () =>
+	{
+		const folder = exampleCopy(false);
+		const result = await generateProject(folder, '/DoorEcu_Bsw', () => { throw new Error('make must not run'); });
+
+		expect(result.ok).toBe(false);
+	});
+});
+
+
+describe('exportBus', () =>
+{
+	it('writes sim/bus.json exactly like vgt export bus', () =>
+	{
+		const folder = exampleCopy(false);
+
+		expect(exportBus(folder)).toMatchObject({ ok: true, issues: [] });
+		expect(readFileSync(join(folder, 'sim', 'bus.json'), 'utf8')).toBe(readFileSync(join(EXAMPLE, 'sim', 'bus.json'), 'utf8'));
+	});
+
+
+	it('writes nothing when the model has an issue, and lists it', () =>
+	{
+		const folder = exampleCopy(false);
+
+		rmSync(join(folder, 'Network.arxml'));
+
+		expect(exportBus(folder).ok).toBe(false);
+		expect(existsSync(join(folder, 'sim'))).toBe(false);
 	});
 });

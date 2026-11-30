@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     04:06 PM, Monday, November 30, 2026
+ * Last Update:     09:02 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -393,7 +393,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 	background: var(--surface);
 }
 
-.edit-result p { margin: 2px 0; }
+.edit-result p { margin: 2px 0; white-space: pre-wrap; }
 
 .edit-result.ok { border-left-color: var(--success); background: var(--success-soft); color: var(--success); }
 
@@ -435,7 +435,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 
 .simulation .buttons { display: flex; gap: 6px; }
 
-.simulation .status { flex-basis: 100%; margin: 0; color: var(--muted); }
+.simulation .status { flex-basis: 100%; margin: 0; color: var(--muted); white-space: pre-wrap; }
 
 .simulation .status.error { color: var(--danger); }
 
@@ -884,6 +884,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 }
 
 .edit-form input, .edit-form select { color: var(--text); font-size: 13px; }
+
+/*a checkbox sits before its text, on one line*/
+.edit-form > label.check { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
 
 .edit-form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 

@@ -4,16 +4,18 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           26-11-2026
- * Last Update:     06:01 AM, Thursday, November 26, 2026
+ * Last Update:     09:02 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { generateBuild } from '../../src/generate/build.js';
+import { generateBuild, makeBuild } from '../../src/generate/build.js';
+import type { ProgramResult } from '../../src/generate/build.js';
 import { generateConfig } from '../../src/generate/config.js';
 import { generateContract } from '../../src/generate/contract.js';
 import { generateRte } from '../../src/generate/rte.js';
@@ -116,5 +118,54 @@ describe('generateBuild: what it refuses', () =>
 		expect(broken).not.toEqual(EXAMPLE);
 		expect(result.files).toEqual([]);
 		expect(result.issues.map((issue) => issue.message).join('\n')).toContain('[SWS_Rte_06023, SWS_Rte_03007]');
+	});
+});
+
+
+describe('makeBuild', () =>
+{
+	/*a runner that answers per program (missing when it isn't listed) and remembers the calls*/
+	const runner = (answers: Record<string, ProgramResult>): { calls: string[][]; run: (command: string, args: readonly string[]) => Promise<ProgramResult> } =>
+	{
+		const calls: string[][] = [];
+
+		return {
+			calls,
+			run: (command, args) =>
+			{
+				calls.push([command, ...args]);
+				return Promise.resolve(answers[command] ?? { status: null, output: '', missing: true });
+			},
+		};
+	};
+
+	it('runs make in the build folder and names the executable after its output', async () =>
+	{
+		const { calls, run } = runner({ make: { status: 0, output: 'gcc -std=c99 ...\n', missing: false } });
+
+		expect(await makeBuild('build/SensorEcu', 'SensorEcu', run)).toEqual({ ok: true, lines: ['gcc -std=c99 ...', `Built ${join('build/SensorEcu', 'SensorEcu')}.`] });
+		expect(calls).toEqual([['make', '-C', 'build/SensorEcu']]);
+	});
+
+
+	it('falls back to mingw32-make, and explains how to get make when neither is there', async () =>
+	{
+		const mingw = runner({ 'mingw32-make': { status: 0, output: '', missing: false } });
+
+		expect((await makeBuild('out', 'Ecu', mingw.run)).ok).toBe(true);
+		expect(mingw.calls.map((call) => call[0])).toEqual(['make', 'mingw32-make']);
+
+		const none = await makeBuild('out', 'Ecu', runner({}).run);
+
+		expect(none.ok).toBe(false);
+		expect(none.lines[0]).toContain('there\'s no "make" (or "mingw32-make") on the PATH');
+	});
+
+
+	it('passes make\'s output on when the build fails', async () =>
+	{
+		const { run } = runner({ make: { status: 2, output: 'Com.c:1: error: boom\n', missing: false } });
+
+		expect(await makeBuild('out', 'Ecu', run)).toEqual({ ok: false, lines: ['Com.c:1: error: boom', 'error: make failed in out, see its output above.'] });
 	});
 });

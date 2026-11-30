@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     03:25 PM, Monday, November 30, 2026
+ * Last Update:     09:02 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -171,10 +171,11 @@ function Derive({ config, edit }: { config: ConfigModel; edit: Edit }): React.JS
 function Generate({ packages, onResult }: { packages: readonly string[]; onResult: (result: GenerateResult, project: Project | null) => void }): React.JSX.Element
 {
 	const [pkg, setPkg] = useState('');
+	const [make, setMake] = useState(false);
 
 	const submit = async (): Promise<boolean> =>
 	{
-		const answer = await window.vgt.generate(pkg);
+		const answer = await window.vgt.generate(pkg, make);
 
 		onResult(answer.result, answer.project);
 		return answer.result.ok;
@@ -184,6 +185,8 @@ function Generate({ packages, onResult }: { packages: readonly string[]; onResul
 		<EditForm open label="Generate" button="Generate" submit={submit} reset={() => setPkg('')}>
 			<Choice label="Package" value={pkg} options={packages} onChange={setPkg} />
 			<span className="kind">gen/, bsw/&lt;Ecu&gt;, rte/&lt;Ecu&gt;, build/&lt;Ecu&gt;</span>
+			{/*vgt build: make compiles the build folder into the ECU's executable, which the Simulation tab runs*/}
+			<label className="check"><input type="checkbox" aria-label="Build with make" checked={make} onChange={(event) => setMake(event.target.checked)} /> Build with make</label>
 		</EditForm>
 	);
 }

@@ -4,21 +4,22 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     03:57 PM, Monday, November 30, 2026
+ * Last Update:     09:02 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
+import { spawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
 
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron';
 import type { WebContents } from 'electron';
 
 import { listBusEcus } from '@vangoghtools/core';
-import type { AuthorAction } from '@vangoghtools/core';
+import type { AuthorAction, ProgramResult } from '@vangoghtools/core';
 
-import { generateProject } from './config.js';
+import { exportBus, generateProject } from './config.js';
 import type { GenerateResult } from './config.js';
 import { editProject } from './design.js';
 import type { EditResult } from './design.js';
@@ -48,6 +49,31 @@ let replaySources: string[] = [];
 
 
 /******************* Functions *******************/
+
+/**
+ * 	Description:                This Function is used to run a program (make) without blocking the window, like the CLI's runProgram
+ * 	Parameters:                 - command: the program, found on the PATH
+ * 								- args: its arguments
+ * 	Returns:                    - ProgramResult: exit status and stdout + stderr, or missing when it isn't on the PATH
+ * 	Preconditions:              - None
+ * 	Side effects:               Starts the program
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Asynch (returns a Promise).
+ */
+function runProgram(command: string, args: readonly string[]): Promise<ProgramResult>
+{
+	return new Promise((done) =>
+	{
+		const child = spawn(command, args);
+		let output = '';
+
+		child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString('utf8'); });
+		child.stderr.on('data', (chunk: Buffer) => { output += chunk.toString('utf8'); });
+		child.on('error', (error: NodeJS.ErrnoException) => done({ status: null, output: error.message, missing: error.code === 'ENOENT' }));
+		child.on('close', (status) => done({ status, output, missing: false }));
+	});
+}
+
 
 /**
  * 	Description:                This Function is used to open the folder given as "--project <folder>", if there is one
@@ -203,19 +229,25 @@ ipcMain.handle('project:edit', (_event, file: string, action: AuthorAction): { r
 ipcMain.handle('project:check', (_event, file: string, action: AuthorAction): EditResult =>
 	(((current === null) || (current.kind !== 'loaded')) ? { ok: false, message: 'Open a project folder first.', issues: [] } : editProject(current.folder, file, action, false)));
 
-/*vgt generate contract/config/rte/build for one ECU package in the example layout; the project comes back reloaded*/
-ipcMain.handle('project:generate', (_event, packagePath: string): { result: GenerateResult; project: Project | null } =>
+/*vgt generate contract/config/rte/build for one ECU package in the example layout, with make afterwards when asked
+  (vgt build); the project comes back reloaded*/
+ipcMain.handle('project:generate', async (_event, packagePath: string, make: boolean): Promise<{ result: GenerateResult; project: Project | null }> =>
 {
 	if ((current === null) || (current.kind !== 'loaded'))
 	{
 		return { result: { ok: false, lines: ['Open a project folder first.'], issues: [] }, project: current };
 	}
 
-	const result = generateProject(current.folder, packagePath);
+	const { folder } = current;
+	const result = await generateProject(folder, packagePath, make ? runProgram : undefined);
 
-	current = loadProject(current.folder);
+	current = loadProject(folder);
 	return { result, project: current };
 });
+
+/*vgt export bus . --out sim/bus.json, what the Simulation tab runs on*/
+ipcMain.handle('project:exportBus', (): GenerateResult =>
+	(((current === null) || (current.kind !== 'loaded')) ? { ok: false, lines: ['Open a project folder first.'], issues: [] } : exportBus(current.folder)));
 
 ipcMain.handle('sim:setup', () => ((current === null) ? null : listBusEcus(current.folder)));
 

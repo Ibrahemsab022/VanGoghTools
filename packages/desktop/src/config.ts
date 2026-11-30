@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     08:12 AM, Monday, November 30, 2026
+ * Last Update:     09:02 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -13,8 +13,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { generateBuild, generateConfig, generateContract, generateRte, loadBundledDefinitions, readEcucConfig, readEcuInstances, VERSION } from '@vangoghtools/core';
-import type { ArModel, EcucModuleView, GeneratedFile, ModelIssue } from '@vangoghtools/core';
+import { busFile, generateBuild, generateBusDescription, generateConfig, generateContract, generateRte, loadBundledDefinitions, makeBuild, readEcucConfig, readEcuInstances, VERSION } from '@vangoghtools/core';
+import type { ArModel, EcucModuleView, GeneratedFile, ModelIssue, RunProgram } from '@vangoghtools/core';
 
 
 /******************* Types *******************/
@@ -44,6 +44,14 @@ const SRC_FROM_BUILD = '../../src';
 
 
 /******************* Helpers *******************/
+
+/*every .arxml of the project folder, sorted so the model loads in the same order on every OS (like the CLI)*/
+function arxmlOf(folder: string): { name: string; text: string }[]
+{
+	return readdirSync(folder).filter((name) => name.toLowerCase().endsWith('.arxml')).sort()
+		.map((name) => ({ name, text: readFileSync(join(folder, name), 'utf8') }));
+}
+
 
 /*writes generated files under one folder of the project, creating it*/
 function writeAll(folder: string, files: readonly GeneratedFile[]): void
@@ -95,19 +103,20 @@ export function readConfig(model: ArModel): Config
  * 								(build/<Ecu> with --src src)
  * 	Parameters:                 - folder: the project folder
  * 								- packagePath: the package with the ECU's module configurations, e.g. /DoorEcu_Bsw
- * 	Returns:                    - GenerateResult: one line per generator, or the issues; nothing is written on any issue
+ * 								- run: runs a program; given, make builds the build folder afterwards, like vgt build
+ * 	Returns:                    - GenerateResult: one line per generator (and make's output), or the issues; nothing is
+ * 								  written on any issue
  * 	Preconditions:              - None
  * 	Side effects:               Writes the generated files into the project folder. The build folder is skipped (with the
- * 								CLI's message) when src/ lacks a <Swc>.c, like vgt generate build failing last
+ * 								CLI's message) when src/ lacks a <Swc>.c, like vgt generate build failing last. Runs make
  * 	Post Conditions:            The same files as the four vgt commands (rule 11, byte-identical)
- * 	Synch/Asynch:               Synch.
+ * 	Synch/Asynch:               Asynch (returns a Promise).
  */
-export function generateProject(folder: string, packagePath: string): GenerateResult
+export async function generateProject(folder: string, packagePath: string, run?: RunProgram): Promise<GenerateResult>
 {
 	try
 	{
-		const inputs = readdirSync(folder).filter((name) => name.toLowerCase().endsWith('.arxml')).sort()
-			.map((name) => ({ name, text: readFileSync(join(folder, name), 'utf8') }));
+		const inputs = arxmlOf(folder);
 
 		/*build runs the other three generators first, so its issues cover them all, and it knows the ECU's name*/
 		const build = generateBuild(inputs, packagePath, SRC_FROM_BUILD, VERSION);
@@ -144,7 +153,51 @@ export function generateProject(folder: string, packagePath: string): GenerateRe
 
 		writeAll(join(folder, buildFolder), build.files);
 
-		return { ok: true, lines: [...lines, `Generated the build folder of ${build.ecu} in ${buildFolder}: ${build.files.length} files (gen/, bsw/, rte/, runtime/, Makefile). Build it with "make -C ${buildFolder}" or "vgt build".`], issues: [] };
+		const generated = `Generated the build folder of ${build.ecu} in ${buildFolder}: ${build.files.length} files (gen/, bsw/, rte/, runtime/, Makefile).`;
+
+		if (run === undefined)
+		{
+			return { ok: true, lines: [...lines, `${generated} Build it with "make -C ${buildFolder}" or "vgt build".`], issues: [] };
+		}
+
+		/*like vgt build: make runs in the build folder, its output shown as it is*/
+		const made = await makeBuild(join(folder, buildFolder), build.ecu, run);
+
+		return { ok: made.ok, lines: [...lines, generated, ...made.lines], issues: [] };
+	}
+
+	catch (error)
+	{
+		return { ok: false, lines: [(error instanceof Error) ? error.message : String(error)], issues: [] };
+	}
+}
+
+
+/**
+ * 	Description:                This Function is used to write the project's bus for the simulator, like vgt export bus . --out sim/bus.json
+ * 	Parameters:                 - folder: the project folder
+ * 	Returns:                    - GenerateResult: the line saying where it went, or the issues; nothing is written on any issue
+ * 	Preconditions:              - None
+ * 	Side effects:               Writes sim/bus.json, creating sim/
+ * 	Post Conditions:            The same file as the vgt command (rule 11, byte-identical)
+ * 	Synch/Asynch:               Synch.
+ */
+export function exportBus(folder: string): GenerateResult
+{
+	try
+	{
+		const result = generateBusDescription(arxmlOf(folder), VERSION);
+
+		if (result.issues.length > 0)
+		{
+			return { ok: false, lines: ['Nothing was written, fix these first:'], issues: result.issues };
+		}
+
+		const file = busFile(folder);
+
+		mkdirSync(dirname(file), { recursive: true });
+		writeFileSync(file, result.text, 'utf8');
+		return { ok: true, lines: [`Wrote the bus description to ${join('sim', 'bus.json')}, the simulator's view of the CAN network.`], issues: [] };
 	}
 
 	catch (error)

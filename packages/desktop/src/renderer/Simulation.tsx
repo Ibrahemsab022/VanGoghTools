@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     04:06 PM, Monday, November 30, 2026
+ * Last Update:     09:02 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { Circle, Play, RotateCcw, Square } from 'lucide-react';
+import { Circle, FileOutput, Play, RotateCcw, Square } from 'lucide-react';
 
 import type { BusEcus } from '@vangoghtools/core';
 
@@ -130,6 +130,9 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 	const [trace, setTrace] = useState<Trace>({ rows: new Map(), lines: [], seen: 0 });
 	const [mode, setMode] = useState<TraceMode>('fixed');
 
+	/*counts the bus exports, each one reads sim/bus.json again*/
+	const [exports, setExports] = useState(0);
+
 	/*the scrolling trace follows the newest frame while it's scrolled to the bottom, scrolling up to read stops that*/
 	const traceBox = useRef<HTMLDivElement>(null);
 	const follow = useRef(true);
@@ -144,7 +147,7 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 		});
 
 		void window.vgt.simPanel().then(setPanel);
-	}, [folder]);
+	}, [folder, exports]);
 
 	/*serve's messages: frames fold into one row per id and go on the scrolling list, the others go to the status line*/
 	useEffect(() => window.vgt.onSimMessages((messages: SimMessage[]) =>
@@ -294,6 +297,27 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 		follow.current = (box.scrollHeight - box.scrollTop - box.clientHeight) < 4;
 	};
 
+	/*vgt export bus: the simulator's view of the network, written again from the model*/
+	const exportBus = async (): Promise<void> =>
+	{
+		const result = await window.vgt.exportBus();
+		const issues = result.issues.map((issue) => `${issue.file}:${issue.line}:${issue.column}: ${issue.message}`);
+
+		setStatus({ kind: result.ok ? 'info' : 'error', text: [...result.lines, ...issues].join('\n') });
+
+		if (result.ok)
+		{
+			setExports(exports + 1);
+		}
+	};
+
+	const exportButton = (
+		<button type="button" onClick={() => void exportBus()} disabled={running || busy} title="Writes sim/bus.json from the model, like vgt export bus">
+			<FileOutput size={13} aria-hidden="true" />Export bus
+		</button>
+	);
+	const statusLine = (status === null) ? null : <p data-testid="sim-status" className={`status ${status.kind}`}>{status.text}</p>;
+
 	if (setup === null)
 	{
 		return <section className="simulation"><p className="hint">Loading…</p></section>;
@@ -301,7 +325,7 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 
 	if (setup.kind === 'missing')
 	{
-		return <section className="simulation"><p className="hint">{setup.message}</p></section>;
+		return <section className="simulation"><p className="hint">{setup.message}</p><div className="buttons">{exportButton}</div>{statusLine}</section>;
 	}
 
 	/*a replay plays the frames of the ECUs that are off, so it needs one*/
@@ -340,9 +364,10 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 						? <button type="button" onClick={stopRecording}>Stop recording</button>
 						: <button type="button" onClick={record} disabled={!running}><Circle size={13} aria-hidden="true" />Record…</button>}
 					<button type="button" onClick={replay} disabled={!running || !anyOff} title={anyOff ? 'Plays the frames of the ECUs that are off' : 'Set an ECU to off first: a replay plays the frames of the ECUs that are off'}><RotateCcw size={13} aria-hidden="true" />Replay…</button>
+					{exportButton}
 				</div>
 
-				{(status === null) ? null : <p data-testid="sim-status" className={`status ${status.kind}`}>{status.text}</p>}
+				{statusLine}
 			</div>
 
 			{/*the panel on the left, the simulated signals' fields beside it*/}
