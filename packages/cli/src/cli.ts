@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     04:24 PM, Friday, November 27, 2026
+ * Last Update:     12:52 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { dirname, join, relative, sep } from 'node:path';
 
-import { checkModel, generateBuild, generateBusDescription, generateConfig, generateContract, generateRte, generateEcuExtract, generateEcuView, loadModel, readModelTree, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
+import { checkModel, generateBuild, generateBusDescription, generateConfig, generateContract, generateRte, generateEcuExtract, generateEcuView, loadModel, readModelTree, readRteApis, TARGET_AUTOSAR_RELEASE, VERSION } from '@vangoghtools/core';
 import type { fetchSchema, ModelIssue, ModelTreeNode, SchemaIndex, validateAgainstSchema } from '@vangoghtools/core';
 
 import { AUTHOR_USAGE, runAuthor } from './author.js';
@@ -60,7 +60,7 @@ export interface CliIo
 
 /******************* Constants *******************/
 
-const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE, 'vgt generate contract <folder> --out <dir>', 'vgt generate config <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate rte <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>', 'vgt export bus <folder> --out <bus.json>', 'vgt tree <folder>']
+const USAGE = ['vgt --version', 'vgt check [--schema] <file.arxml>...', 'vgt schema fetch [--from <downloaded.zip>]', ...AUTHOR_USAGE, 'vgt generate contract <folder> --out <dir>', 'vgt generate config <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate rte <folder> --package </Ecu_Bsw> --out <dir>', 'vgt generate build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt build <folder> --package </Ecu_Bsw> --src <dir> --out <dir>', 'vgt extract <folder> --ecu </Path/To/Ecu> --out <file.txt|file.arxml>', 'vgt export bus <folder> --out <bus.json>', 'vgt tree <folder>', 'vgt rte apis <folder> --swc <Swc>']
 	.map((line, index) => ((index === 0) ? `Usage: ${line}` : `       ${line}`)).join('\n');
 
 
@@ -144,6 +144,12 @@ export async function run(args: readonly string[], io: CliIo): Promise<CliResult
 	if ((args[0] === 'tree') && (args.length === 2))
 	{
 		return tree(args[1] ?? '', io);
+	}
+
+	/*vgt rte apis <folder> --swc <Swc>*/
+	if ((args[0] === 'rte') && (args[1] === 'apis') && (args.length === 5) && (args[3] === '--swc'))
+	{
+		return rteApis(args[2] ?? '', args[4] ?? '', io);
 	}
 
 	/*vgt swc new, vgt port add, ... (undefined means it isn't one of them)*/
@@ -635,6 +641,53 @@ function tree(folder: string, io: CliIo): CliResult
 		}
 
 		return { exitCode: 0, output: lines.join('\n') };
+	}
+
+	catch (error)
+	{
+		return { exitCode: 1, output: `error: ${messageOf(error)}` };
+	}
+}
+
+
+/**************************************************************************************************************
+ * 	Description:                This Function is used to print the RTE APIs one SWC's code may call, the same list the
+ * 								VS Code extension completes
+ * 	Parameters:                 - folder: the project folder, every .arxml in it is loaded
+ * 								- swc: the SWC type's short name
+ * 								- io: file access
+ * 	Returns:                    - CliResult: one prototype per line, or why not (exit code 1)
+ * 	Preconditions:              - None
+ * 	Side effects:               Only what io does
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ *************************************************************************************************************/
+function rteApis(folder: string, swc: string, io: CliIo): CliResult
+{
+	try
+	{
+		const inputs = io.listArxml(folder).map((path) => ({ name: path, text: io.readFile(path) }));
+
+		if (inputs.length === 0)
+		{
+			return { exitCode: 1, output: `error: ${folder} has no .arxml files, there's no model to read the APIs from.` };
+		}
+
+		const result = readRteApis(inputs, swc);
+
+		if (result.issues.length > 0)
+		{
+			const lines = result.issues.map((issue) => `${issue.file}:${issue.line}:${issue.column}: ${issue.severity}: ${issue.message}`);
+
+			return { exitCode: 1, output: ['error: the APIs can\'t be read, fix these first:', ...lines].join('\n') };
+		}
+
+		if (result.apis.length === 0)
+		{
+			return { exitCode: 0, output: `${swc} has no RTE API: none of its runnables sends or receives data ("vgt runnable add ... --sends/--receives").` };
+		}
+
+		return { exitCode: 0, output: result.apis.map((api) => api.prototype).join('\n') };
 	}
 
 	catch (error)

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     04:25 PM, Friday, November 27, 2026
+ * Last Update:     12:52 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -631,5 +631,28 @@ describe('vgt tree', () =>
 	{
 		expect(await run(['tree', 'empty'], NO_FILES)).toEqual({ exitCode: 1, output: 'error: empty has no .arxml files, there\'s no model to show.' });
 		expect((await run(['tree'], NO_FILES)).output).toContain('vgt tree <folder>');
+	});
+});
+
+
+describe('vgt rte apis', () =>
+{
+	const EXAMPLE = ['DataTypes', 'Interfaces', 'SpeedSensor', 'Dashboard', 'Composition', 'Network'].map((name) => `examples/vehicle-speed/${name}.arxml`);
+
+	/*[SWS_Rte_01274] the names the component calls, with the parameter of [SWS_Rte_01017] and [SWS_Rte_01019]*/
+	it('prints the prototypes of the APIs one SWC may call', async () =>
+	{
+		expect(await run(['rte', 'apis', '.', '--swc', 'Dashboard'], filesFrom(EXAMPLE))).toEqual({
+			exitCode: 0,
+			output: 'Std_ReturnType Rte_Read_SpeedIn_Speed(VehicleSpeed_T *Copy_pData)\nStd_ReturnType Rte_Write_WarningOut_OverSpeed(OverSpeed_T Copy_Data)',
+		});
+	});
+
+
+	it('explains an unknown SWC and a composition, and shows the usage for missing arguments', async () =>
+	{
+		expect(await run(['rte', 'apis', '.', '--swc', 'Wiper'], filesFrom(EXAMPLE))).toMatchObject({ exitCode: 1, output: expect.stringContaining('error: There\'s no SWC type called "Wiper"') });
+		expect(await run(['rte', 'apis', '.', '--swc', 'VehicleSpeed'], filesFrom(EXAMPLE))).toMatchObject({ exitCode: 1, output: expect.stringContaining('[TPS_SWCT_01097, SWS_Rte_01000]') });
+		expect((await run(['rte', 'apis', '.'], NO_FILES)).output).toContain('vgt rte apis <folder> --swc <Swc>');
 	});
 });

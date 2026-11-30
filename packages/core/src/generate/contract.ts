@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     10:14 PM, Wednesday, November 18, 2026
+ * Last Update:     12:52 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -47,6 +47,23 @@ export interface Api
 	port: string;
 	data: string;
 	type: string;
+}
+
+
+/** One RTE API a component's C code may call, for an editor: the name, the prototype and the doc block fields */
+export interface RteApiInfo
+{
+	name: string;
+	prototype: string;
+	doc: string[];
+}
+
+
+/** A component's RTE APIs sorted by name, or the issues that prevent them */
+export interface RteApisResult
+{
+	apis: RteApiInfo[];
+	issues: ModelIssue[];
 }
 
 
@@ -133,6 +150,64 @@ export function generateContract(inputs: readonly { name: string; text: string }
 
 	/*sorted by plain code units, so the order never depends on the locale*/
 	return { files: files.sort((a, b) => ((a.name < b.name) ? -1 : 1)), issues: [] };
+}
+
+
+/**
+ * 	Description:                This Function is used to list the RTE APIs one component may call, the same ones its
+ * 								contract header Rte_<Swc>.h defines, for editor completion and "vgt rte apis"
+ * 	Parameters:                 - inputs: every .arxml of the project
+ * 								- swcName: the short name of an atomic SWC type, e.g. InteriorLight
+ * 	Returns:                    - RteApisResult: the APIs sorted by name, or the issues generateContract would stop on
+ * 	Preconditions:              - None
+ * 	Side effects:               No side effects
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ * 	Throws:                     When there's no such SWC type, or it's one without code (a composition)
+ */
+export function readRteApis(inputs: readonly { name: string; text: string }[], swcName: string): RteApisResult
+{
+	const { model, issues: loadIssues } = loadModel(inputs);
+
+	/*the same checks as generateContract, a broken model has no reliable APIs*/
+	const errors = [...loadIssues, ...checkReferences(model), ...checkBehaviors(model), ...checkCompositions(model), ...checkSystem(model), ...checkMappings(model)].filter((issue) => issue.severity === 'error');
+
+	if (errors.length > 0)
+	{
+		return { apis: [], issues: errors };
+	}
+
+	const swcs = readSwComponentTypes(model);
+	const named = swcs.filter((item) => item.shortName === swcName);
+
+	/*a composition may share its name with the SWC it holds (interior-light does), the one with code wins*/
+	const swc = named.find((item) => !NO_HEADER_KINDS.has(item.kind));
+
+	if (named.length === 0)
+	{
+		throw new Error(`There's no SWC type called "${swcName}" in this model, the component types are: ${[...new Set(swcs.map((item) => item.shortName))].join(', ') || '(none)'}. The file name of a SWC's code is <Swc>.c, with the SWC type's short name [SWS_Rte_01003].`);
+	}
+
+	if (swc === undefined)
+	{
+		throw new Error(`"${swcName}" is a ${named[0]?.kind ?? ''}, which has no code of its own and so no RTE API [TPS_SWCT_01097, SWS_Rte_01000]. Only the atomic SWCs inside it call the RTE.`);
+	}
+
+	const issues: ModelIssue[] = [];
+	const report: Report = (file, element, message) =>
+	{
+		if (file !== undefined)
+		{
+			issues.push(issueAt(file, element, 'error', message));
+		}
+	};
+
+	const { apis } = componentApis(model, swc, report);
+
+	return {
+		apis: apis.map((api) => ({ name: apiName(api), prototype: `Std_ReturnType ${apiName(api)}(${apiParameter(api)})`, doc: apiDoc(api) })),
+		issues,
+	};
 }
 
 
@@ -491,36 +566,51 @@ function apiDeclaration(cts: string, api: Api): string[]
 {
 	const name = apiName(api);
 	const generated = `Rte_${api.kind}_${cts}_${api.port}_${api.data}`;
-	const write = api.kind === 'Write';
 
 	return [
 		DOC_OPEN,
-		write
-			? ` * \tDescription:                This Function is used to send ${api.data} through port ${api.port} (explicit sender/receiver)`
-			: ` * \tDescription:                This Function is used to read the last received ${api.data} from port ${api.port} (explicit)`,
-		write
-			? ` * \tParameters:                 - ${api.type} Copy_Data: the value to send, passed by value [SWS_Rte_01017]`
-			: ` * \tParameters:                 - ${api.type} *Copy_pData: where the value is written, passed by reference [SWS_Rte_01019]`,
-		' * \tReturns:                    - Std_ReturnType: RTE_E_OK, or one of the RTE errors in Rte.h',
-		' * \tPreconditions:              - None',
-		write
-			? ' * \tSide effects:               The receivers get the new value'
-			: ' * \tSide effects:               Writes *Copy_pData',
-		' * \tPost Conditions:            None',
-		write
-			? ' * \tSynch/Asynch:               Synch., non-blocking [SWS_Rte_06016]'
-			: ' * \tSynch/Asynch:               Synch.',
-		' * \tReentrant/NonReentrant:     Not specified by SWS_Rte for this API',
+		...apiDoc(api).map((line) => ` * \t${line}`),
 		DOC_CLOSE,
-		write
+		(api.kind === 'Write')
 			? '/*[SWS_Rte_01071, SWS_Rte_03837] the function the RTE generation phase provides*/'
 			: '/*[SWS_Rte_01091, SWS_Rte_03837] the function the RTE generation phase provides*/',
-		write
-			? `extern Std_ReturnType ${generated}(${api.type} Copy_Data);`
-			: `extern Std_ReturnType ${generated}(${api.type} *Copy_pData);`,
+		`extern Std_ReturnType ${generated}(${apiParameter(api)});`,
 		'',
 		'/*[SWS_Rte_01274, SWS_Rte_03707] the name your code calls, mapped straight to it (single instance)*/',
 		`#define ${name} ${generated}`,
+	];
+}
+
+
+/*the one parameter of an API: by value for Rte_Write [SWS_Rte_01017], by reference for Rte_Read [SWS_Rte_01019]*/
+function apiParameter(api: Api): string
+{
+	return (api.kind === 'Write') ? `${api.type} Copy_Data` : `${api.type} *Copy_pData`;
+}
+
+
+/*the doc block fields of one API, shared by the header and the editor hover so they never drift apart*/
+function apiDoc(api: Api): string[]
+{
+	const write = api.kind === 'Write';
+
+	return [
+		write
+			? `Description:                This Function is used to send ${api.data} through port ${api.port} (explicit sender/receiver)`
+			: `Description:                This Function is used to read the last received ${api.data} from port ${api.port} (explicit)`,
+		write
+			? `Parameters:                 - ${api.type} Copy_Data: the value to send, passed by value [SWS_Rte_01017]`
+			: `Parameters:                 - ${api.type} *Copy_pData: where the value is written, passed by reference [SWS_Rte_01019]`,
+		'Returns:                    - Std_ReturnType: RTE_E_OK, or one of the RTE errors in Rte.h',
+		'Preconditions:              - None',
+		write
+			? 'Side effects:               The receivers get the new value'
+			: 'Side effects:               Writes *Copy_pData',
+		'Post Conditions:            None',
+		write
+			? 'Synch/Asynch:               Synch., non-blocking [SWS_Rte_06016]'
+			: 'Synch/Asynch:               Synch.',
+		'Reentrant/NonReentrant:     Not specified by SWS_Rte for this API',
 	];
 }
 
