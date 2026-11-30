@@ -1,19 +1,22 @@
 /***************************************************************************************************
  * @file:           bus.test.ts
- * @brief:          Tests for the bus description generator: the bus.json the Python simulator reads
+ * @brief:          Tests for the bus description generator (the bus.json the Python simulator reads) and its ECU list
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           26-11-2026
- * Last Update:     06:28 AM, Thursday, November 26, 2026
+ * Last Update:     12:56 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { generateBusDescription } from '../../src/generate/bus.js';
+import { generateBusDescription, listBusEcus } from '../../src/generate/bus.js';
 
 
 /******************* Helpers *******************/
@@ -98,5 +101,68 @@ describe('generateBusDescription', () =>
 
 		expect(result.text).toBe('');
 		expect(result.issues.length).toBeGreaterThan(0);
+	});
+});
+
+
+/******************* listBusEcus *******************/
+
+const INTERIOR_LIGHT = fileURLToPath(new URL('../../../../examples/interior-light/', import.meta.url));
+
+/*every temporary folder a test made, removed after it*/
+const made: string[] = [];
+
+function tempFolder(): string
+{
+	const folder = mkdtempSync(join(tmpdir(), 'vgt-bus-'));
+	made.push(folder);
+	return folder;
+}
+
+/*a project with the interior-light bus and nothing built*/
+function projectWithBus(): string
+{
+	const folder = tempFolder();
+	mkdirSync(join(folder, 'sim'));
+	copyFileSync(join(INTERIOR_LIGHT, 'sim', 'bus.json'), join(folder, 'sim', 'bus.json'));
+	return folder;
+}
+
+afterEach(() =>
+{
+	for (const folder of made.splice(0))
+	{
+		rmSync(folder, { recursive: true, force: true });
+	}
+});
+
+
+describe('listBusEcus', () =>
+{
+	it('lists every sender and receiver of the bus, sorted, none built yet', () =>
+	{
+		expect(listBusEcus(projectWithBus())).toEqual({ kind: 'ready', ecus: [{ name: 'BodyEcu', executable: null }, { name: 'DoorEcu', executable: null }] });
+	});
+
+
+	it('finds an ECU that vgt build made (.exe on Windows)', () =>
+	{
+		const folder = projectWithBus();
+		const executable = join(folder, 'build', 'BodyEcu', (process.platform === 'win32') ? 'BodyEcu.exe' : 'BodyEcu');
+		mkdirSync(join(folder, 'build', 'BodyEcu'), { recursive: true });
+		writeFileSync(executable, '');
+
+		expect(listBusEcus(folder)).toEqual({ kind: 'ready', ecus: [{ name: 'BodyEcu', executable }, { name: 'DoorEcu', executable: null }] });
+	});
+
+
+	it('explains a project without sim/bus.json, and one that isn\'t JSON', () =>
+	{
+		const folder = tempFolder();
+		expect(listBusEcus(folder)).toEqual({ kind: 'missing', message: expect.stringContaining('vgt export bus') });
+
+		mkdirSync(join(folder, 'sim'));
+		writeFileSync(join(folder, 'sim', 'bus.json'), '{ not json');
+		expect(listBusEcus(folder)).toEqual({ kind: 'missing', message: expect.stringContaining('couldn\'t be read as a bus description') });
 	});
 });

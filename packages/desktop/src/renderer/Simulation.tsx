@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     10:30 PM, Sunday, November 29, 2026
+ * Last Update:     12:56 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,8 +12,10 @@
 
 import { useEffect, useState } from 'react';
 
+import type { BusEcus } from '@vangoghtools/core';
+
 import type { PanelSetup } from '../panel.js';
-import type { EcuRole, SimMessage, SimSetup } from '../simulation.js';
+import type { EcuRole, SimMessage } from '../simulation.js';
 
 import { Panel } from './Panel.js';
 
@@ -81,7 +83,7 @@ function FrameRow({ row }: { row: TraceRow }): React.JSX.Element
  */
 export function Simulation({ folder }: { folder: string }): React.JSX.Element
 {
-	const [setup, setSetup] = useState<SimSetup | null>(null);
+	const [setup, setSetup] = useState<BusEcus | null>(null);
 	const [panel, setPanel] = useState<PanelSetup | null>(null);
 	const [roles, setRoles] = useState<Record<string, EcuRole>>({});
 	const [running, setRunning] = useState(false);

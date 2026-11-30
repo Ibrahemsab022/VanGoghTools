@@ -1,22 +1,22 @@
 /***************************************************************************************************
  * @file:           simulation.test.ts
- * @brief:          Tests for the app's simulation side without Python: the ECU list, serve's lines, start failures
+ * @brief:          Tests for the app's simulation side without Python: serve's lines, start failures
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     07:00 PM, Friday, November 27, 2026
+ * Last Update:     12:56 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { lineSplitter, listEcus, parseReadyLine, Simulation } from '../src/simulation.js';
+import { lineSplitter, parseReadyLine, Simulation } from '../src/simulation.js';
 
 
 /******************* Helpers *******************/
@@ -48,39 +48,6 @@ afterEach(() =>
 	{
 		rmSync(folder, { recursive: true, force: true });
 	}
-});
-
-
-/******************* listEcus *******************/
-
-describe('listEcus', () =>
-{
-	it('lists every sender and receiver of the bus, sorted, none built yet', () =>
-	{
-		expect(listEcus(projectWithBus())).toEqual({ kind: 'ready', ecus: [{ name: 'BodyEcu', executable: null }, { name: 'DoorEcu', executable: null }] });
-	});
-
-
-	it('finds an ECU that vgt build made (.exe on Windows)', () =>
-	{
-		const folder = projectWithBus();
-		const executable = join(folder, 'build', 'BodyEcu', (process.platform === 'win32') ? 'BodyEcu.exe' : 'BodyEcu');
-		mkdirSync(join(folder, 'build', 'BodyEcu'), { recursive: true });
-		writeFileSync(executable, '');
-
-		expect(listEcus(folder)).toEqual({ kind: 'ready', ecus: [{ name: 'BodyEcu', executable }, { name: 'DoorEcu', executable: null }] });
-	});
-
-
-	it('explains a project without sim/bus.json, and one that isn\'t JSON', () =>
-	{
-		const folder = tempFolder();
-		expect(listEcus(folder)).toEqual({ kind: 'missing', message: expect.stringContaining('vgt export bus') });
-
-		mkdirSync(join(folder, 'sim'));
-		writeFileSync(join(folder, 'sim', 'bus.json'), '{ not json');
-		expect(listEcus(folder)).toEqual({ kind: 'missing', message: expect.stringContaining('couldn\'t be read as a bus description') });
-	});
 });
 
 

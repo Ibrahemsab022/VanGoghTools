@@ -4,11 +4,14 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           26-11-2026
- * Last Update:     06:28 AM, Thursday, November 26, 2026
+ * Last Update:     12:56 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
+
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { checkBehaviors } from '../model/behavior.js';
 import { checkCompositions } from '../model/composition.js';
@@ -29,6 +32,19 @@ export interface BusDescriptionResult
 	text: string;
 	issues: ModelIssue[];
 }
+
+
+/** An ECU of the bus description, with the executable "vgt build" made for it, if there is one */
+export interface BusEcu
+{
+	name: string;
+	executable: string | null;
+}
+
+/** The ECUs of a project's bus, or why there's no bus to simulate */
+export type BusEcus =
+	| { kind: 'ready'; ecus: BusEcu[] }
+	| { kind: 'missing'; message: string };
 
 
 /*one frame on the bus as the simulator sees it, the key order is the JSON's order*/
@@ -191,4 +207,62 @@ function busFrame(frame: EcuViewFrame): BusFrame
 	});
 
 	return { name, path: frame.framePath, id: frame.identifier, extended: frame.addressingMode === 'EXTENDED', length: frame.length, senders: [], receivers: [], pdus };
+}
+
+
+/******************* Reading bus.json *******************/
+
+/**
+ * 	Description:                This Function is used to find the bus file of a project: <folder>/sim/bus.json
+ * 	Parameters:                 - folder: the project folder
+ * 	Returns:                    - string: the path, whether it exists or not
+ * 	Preconditions:              - None
+ * 	Side effects:               No side effects
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ */
+export function busFile(folder: string): string
+{
+	return join(folder, 'sim', 'bus.json');
+}
+
+
+/**
+ * 	Description:                This Function is used to list the ECUs of a project's bus, and which of them are built
+ * 	Parameters:                 - folder: the project folder
+ * 	Returns:                    - BusEcus: the ECUs sorted by name (every sender and receiver of a frame),
+ * 								  or a message saying why there's no bus to simulate
+ * 	Preconditions:              - None
+ * 	Side effects:               Reads sim/bus.json and looks for build/<Ecu>/<Ecu> (.exe on Windows)
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ */
+export function listBusEcus(folder: string): BusEcus
+{
+	const file = busFile(folder);
+
+	if (!existsSync(file))
+	{
+		return { kind: 'missing', message: `There's no ${join('sim', 'bus.json')} in this project, so there's no bus to simulate. Write it from the model with "vgt export bus" (see the example's commands.txt).` };
+	}
+
+	try
+	{
+		const bus = JSON.parse(readFileSync(file, 'utf8')) as { channels: { frames: { senders: string[]; receivers: string[] }[] }[] };
+		const names = new Set(bus.channels.flatMap((channel) => channel.frames.flatMap((frame) => [...frame.senders, ...frame.receivers])));
+		const suffix = (process.platform === 'win32') ? '.exe' : '';
+
+		const ecus = [...names].sort().map((name) =>
+		{
+			const executable = join(folder, 'build', name, name + suffix);
+			return { name, executable: existsSync(executable) ? executable : null };
+		});
+
+		return { kind: 'ready', ecus };
+	}
+
+	catch (error)
+	{
+		return { kind: 'missing', message: `${file} couldn't be read as a bus description (${(error as Error).message}). Write it again with "vgt export bus".` };
+	}
 }

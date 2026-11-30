@@ -4,19 +4,19 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     08:06 AM, Monday, November 30, 2026
+ * Last Update:     12:56 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Types *******************/
 
-import type { AuthorAction } from '@vangoghtools/core';
+import type { AuthorAction, BusEcus } from '@vangoghtools/core';
 
 import type { GenerateResult } from '../config.js';
 import type { EditResult } from '../design.js';
 import type { PanelSetup } from '../panel.js';
 import type { Project } from '../project.js';
-import type { EcuRole, SimMessage, SimSetup } from '../simulation.js';
+import type { EcuRole, SimMessage } from '../simulation.js';
 
 declare global
 {
@@ -40,7 +40,7 @@ declare global
 			generate: (packagePath: string) => Promise<{ result: GenerateResult; project: Project | null }>;
 
 			/*the ECUs of the project's sim/bus.json, null without a project*/
-			simSetup: () => Promise<SimSetup | null>;
+			simSetup: () => Promise<BusEcus | null>;
 
 			/*the widgets of the project's sim/panel.json, null without a project*/
 			simPanel: () => Promise<PanelSetup | null>;

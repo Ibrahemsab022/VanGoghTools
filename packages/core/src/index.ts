@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     12:52 PM, Monday, November 30, 2026
+ * Last Update:     12:56 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -60,8 +60,8 @@ export type { BuildResult } from './generate/build.js';
 export { generateContract, readRteApis } from './generate/contract.js';
 export type { ContractResult, GeneratedFile, RteApiInfo, RteApisResult } from './generate/contract.js';
 export { generateEcuExtract } from './generate/ecu-extract.js';
-export { generateBusDescription } from './generate/bus.js';
-export type { BusDescriptionResult } from './generate/bus.js';
+export { busFile, generateBusDescription, listBusEcus } from './generate/bus.js';
+export type { BusDescriptionResult, BusEcu, BusEcus } from './generate/bus.js';
 export { generateEcuView } from './generate/extract.js';
 export type { EcuViewResult } from './generate/extract.js';
 export { extractEcu } from './model/extract.js';

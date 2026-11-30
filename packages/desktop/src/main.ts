@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     08:06 AM, Monday, November 30, 2026
+ * Last Update:     12:56 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import type { WebContents } from 'electron';
 
+import { listBusEcus } from '@vangoghtools/core';
 import type { AuthorAction } from '@vangoghtools/core';
 
 import { generateProject } from './config.js';
@@ -24,7 +25,7 @@ import type { EditResult } from './design.js';
 import { loadPanel } from './panel.js';
 import { loadProject } from './project.js';
 import type { Project } from './project.js';
-import { listEcus, Simulation } from './simulation.js';
+import { Simulation } from './simulation.js';
 import type { EcuRole, SimMessage } from './simulation.js';
 
 
@@ -196,15 +197,15 @@ ipcMain.handle('project:generate', (_event, packagePath: string): { result: Gene
 	return { result, project: current };
 });
 
-ipcMain.handle('sim:setup', () => ((current === null) ? null : listEcus(current.folder)));
+ipcMain.handle('sim:setup', () => ((current === null) ? null : listBusEcus(current.folder)));
 
 ipcMain.handle('sim:panel', () => ((current === null) ? null : loadPanel(current.folder)));
 
-/*ECUs the page names but the bus doesn't have are left out, the executables come from listEcus*/
+/*ECUs the page names but the bus doesn't have are left out, the executables come from listBusEcus*/
 ipcMain.handle('sim:start', async (event, roles: Record<string, EcuRole>) =>
 {
 	await stopSimulation();
-	const setup = (current === null) ? null : listEcus(current.folder);
+	const setup = (current === null) ? null : listBusEcus(current.folder);
 
 	if ((current === null) || (setup?.kind !== 'ready'))
 	{
