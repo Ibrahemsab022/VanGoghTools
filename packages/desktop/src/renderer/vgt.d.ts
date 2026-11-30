@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     10:39 PM, Sunday, November 29, 2026
+ * Last Update:     08:06 AM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,6 +12,7 @@
 
 import type { AuthorAction } from '@vangoghtools/core';
 
+import type { GenerateResult } from '../config.js';
 import type { EditResult } from '../design.js';
 import type { PanelSetup } from '../panel.js';
 import type { Project } from '../project.js';
@@ -31,6 +32,12 @@ declare global
 
 			/*one edit in a file of the open project, like the matching vgt command; the project comes back reloaded*/
 			editProject: (file: string, action: AuthorAction) => Promise<{ result: EditResult; project: Project | null }>;
+
+			/*the same edit checked without writing, for the live check while typing*/
+			checkEdit: (file: string, action: AuthorAction) => Promise<EditResult>;
+
+			/*vgt generate contract/config/rte/build for one ECU package (gen/, bsw/<Ecu>, rte/<Ecu>, build/<Ecu>)*/
+			generate: (packagePath: string) => Promise<{ result: GenerateResult; project: Project | null }>;
 
 			/*the ECUs of the project's sim/bus.json, null without a project*/
 			simSetup: () => Promise<SimSetup | null>;

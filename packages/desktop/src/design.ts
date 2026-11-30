@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           29-11-2026
- * Last Update:     10:39 PM, Sunday, November 29, 2026
+ * Last Update:     08:06 AM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -188,13 +188,15 @@ export function readDesign(model: ArModel): Design
  * 	Parameters:                 - folder: the project folder
  * 								- file: the bare name of the .arxml that gets the edit, created when it isn't there
  * 								- action: what to add or remove
- * 	Returns:                    - EditResult: the CLI's line for what was done, or why nothing was written
+ * 								- write: false for a dry run, the edit is checked the same way but nothing is written
+ * 								  (the Configuration tab's live check while typing)
+ * 	Returns:                    - EditResult: the CLI's line for what was done (or would be), or why nothing was written
  * 	Preconditions:              - The R22-11 schema is cached ("vgt schema fetch"), editing needs its child order
  * 	Side effects:               Writes the file, but only when the edit breaks nothing
  * 	Post Conditions:            On any error the files stay as they were
  * 	Synch/Asynch:               Synch.
  */
-export function editProject(folder: string, file: string, action: AuthorAction): EditResult
+export function editProject(folder: string, file: string, action: AuthorAction, write = true): EditResult
 {
 	if (!FILE_NAME.test(file))
 	{
@@ -225,7 +227,10 @@ export function editProject(folder: string, file: string, action: AuthorAction):
 			return { ok: false, message: `${file} was not changed, this edit would break the model:`, issues: result.issues };
 		}
 
-		writeFileSync(join(folder, file), result.text, 'utf8');
+		if (write)
+		{
+			writeFileSync(join(folder, file), result.text, 'utf8');
+		}
 
 		const where = { Added: 'to', Set: 'in', Removed: 'from', Derived: 'into' }[result.verb];
 		return { ok: true, message: `${result.verb} ${result.added.tag} ${result.added.path} ${where} ${file}`, issues: [] };

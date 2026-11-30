@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     10:39 PM, Sunday, November 29, 2026
+ * Last Update:     08:06 AM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -17,6 +17,8 @@ import type { WebContents } from 'electron';
 
 import type { AuthorAction } from '@vangoghtools/core';
 
+import { generateProject } from './config.js';
+import type { GenerateResult } from './config.js';
 import { editProject } from './design.js';
 import type { EditResult } from './design.js';
 import { loadPanel } from './panel.js';
@@ -173,6 +175,24 @@ ipcMain.handle('project:edit', (_event, file: string, action: AuthorAction): { r
 		current = loadProject(current.folder);
 	}
 
+	return { result, project: current };
+});
+
+/*the Configuration tab's live check: the same edit as project:edit, run without writing, so the core's message shows while typing*/
+ipcMain.handle('project:check', (_event, file: string, action: AuthorAction): EditResult =>
+	(((current === null) || (current.kind !== 'loaded')) ? { ok: false, message: 'Open a project folder first.', issues: [] } : editProject(current.folder, file, action, false)));
+
+/*vgt generate contract/config/rte/build for one ECU package in the example layout; the project comes back reloaded*/
+ipcMain.handle('project:generate', (_event, packagePath: string): { result: GenerateResult; project: Project | null } =>
+{
+	if ((current === null) || (current.kind !== 'loaded'))
+	{
+		return { result: { ok: false, lines: ['Open a project folder first.'], issues: [] }, project: current };
+	}
+
+	const result = generateProject(current.folder, packagePath);
+
+	current = loadProject(current.folder);
 	return { result, project: current };
 });
 

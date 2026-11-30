@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     10:39 PM, Sunday, November 29, 2026
+ * Last Update:     08:06 AM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -16,6 +16,8 @@ import { basename, join } from 'node:path';
 import { checkModel, readModelTree } from '@vangoghtools/core';
 import type { ModelIssue, ModelTreeNode } from '@vangoghtools/core';
 
+import { readConfig } from './config.js';
+import type { Config } from './config.js';
 import { readDesign } from './design.js';
 import type { Design } from './design.js';
 
@@ -24,7 +26,7 @@ import type { Design } from './design.js';
 
 /** What the window shows: the folder's tree and problems, or why the folder couldn't be opened */
 export type Project =
-	| { kind: 'loaded'; folder: string; name: string; tree: ModelTreeNode[]; issues: ModelIssue[]; design: Design }
+	| { kind: 'loaded'; folder: string; name: string; tree: ModelTreeNode[]; issues: ModelIssue[]; design: Design; config: Config }
 	| { kind: 'failed'; folder: string; name: string; message: string };
 
 
@@ -55,7 +57,7 @@ export function loadProject(folder: string): Project
 
 		issues.sort((a, b) => ((order.get(a.file) ?? -1) - (order.get(b.file) ?? -1)) || (a.line - b.line) || (a.column - b.column));
 
-		return { kind: 'loaded', folder, name, tree: readModelTree(model), issues, design: readDesign(model) };
+		return { kind: 'loaded', folder, name, tree: readModelTree(model), issues, design: readDesign(model), config: readConfig(model) };
 	}
 
 	catch (error)
