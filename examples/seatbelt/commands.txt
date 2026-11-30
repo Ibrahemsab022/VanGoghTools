@@ -38,7 +38,11 @@ vgt component add Composition.arxml /Compositions/Seatbelt Seat --type /Swcs/Sea
 vgt component add Composition.arxml /Compositions/Seatbelt Warning --type /Swcs/SeatbeltReminder
 vgt connector add Composition.arxml /Compositions/Seatbelt SeatState --provider Seat/SeatOut --requester Warning/SeatIn
 
-# 6. The system and its CAN network: two ECUs on a 500 kbit/s bus. Occupied and Buckled are 1-bit signals at bits 0
+# 6. The RTE contract-phase headers: what src/SeatSensor.c and src/SeatbeltReminder.c compile against. They need the
+#    SWCs only, so the application can be written and compiled before any ECU exists (tutorial 01 ends here).
+vgt generate contract . --out gen
+
+# 7. The system and its CAN network: two ECUs on a 500 kbit/s bus. Occupied and Buckled are 1-bit signals at bits 0
 #    and 1 of the 1-byte SeatPdu, in frame 0x100 from SeatEcu to ClusterEcu. The reminder is a 1-bit signal in frame
 #    0x200; a frame needs a receiver, so SeatEcu receives it (no SWC there reads it).
 vgt system new Network.arxml /System/SeatbeltSystem --root /Compositions/Seatbelt
@@ -53,26 +57,24 @@ vgt signal new Network.arxml /Signals/Reminder --length 1
 vgt pdu new Network.arxml /Pdus/ReminderPdu --length 1 --signal /Signals/Reminder@0
 vgt frame new Network.arxml /Frames/ReminderFrame --can /Network/CarCan --id 0x200 --pdu /Pdus/ReminderPdu --sender /Ecus/ClusterEcu --receivers /Ecus/SeatEcu
 
-# 7. The mapping: each sent data element travels as its own system signal (mapped on the sender's port), the seat
-#    sensor runs on SeatEcu and the reminder on ClusterEcu.
+# 8. The mapping: the seat sensor runs on SeatEcu. Before the reminder can run on ClusterEcu, the data that then
+#    crosses the bus needs its system signal (mapped on the sender's port) [TPS_SYST_01030]; tutorial 02 shows the
+#    error you get without it.
+vgt map swc Network.arxml /System/SeatbeltSystem Seat --ecu /Ecus/SeatEcu
 vgt map data Network.arxml /System/SeatbeltSystem Seat/SeatOut/Occupied --signal /Signals/Occupied_System
 vgt map data Network.arxml /System/SeatbeltSystem Seat/SeatOut/Buckled --signal /Signals/Buckled_System
 vgt map data Network.arxml /System/SeatbeltSystem Warning/ReminderOut/Reminder --signal /Signals/Reminder_System
-vgt map swc Network.arxml /System/SeatbeltSystem Seat --ecu /Ecus/SeatEcu
 vgt map swc Network.arxml /System/SeatbeltSystem Warning --ecu /Ecus/ClusterEcu
 
-# 8. What each ECU runs, sends and receives: the readable view and the ECU_EXTRACT.
+# 9. What each ECU runs, sends and receives: the readable view and the ECU_EXTRACT.
 vgt extract . --ecu /Ecus/SeatEcu --out extract/SeatEcu.txt
 vgt extract . --ecu /Ecus/ClusterEcu --out extract/ClusterEcu.txt
 vgt extract . --ecu /Ecus/SeatEcu --out extract/SeatEcu.arxml
 vgt extract . --ecu /Ecus/ClusterEcu --out extract/ClusterEcu.arxml
 
-# 9. The BSW configuration of each ECU, derived from the model (Com, PduR, CanIf, Can, EcuC, Os, Rte, EcuM, Det).
+# 10. The BSW configuration of each ECU, derived from the model (Com, PduR, CanIf, Can, EcuC, Os, Rte, EcuM, Det).
 vgt config derive SeatEcu_Bsw.arxml --ecu /Ecus/SeatEcu
 vgt config derive ClusterEcu_Bsw.arxml --ecu /Ecus/ClusterEcu
-
-# 10. The RTE contract-phase headers: what src/SeatSensor.c and src/SeatbeltReminder.c compile against.
-vgt generate contract . --out gen
 
 # 11. The BSW configuration of each ECU as C (the <Module>_Cfg.h headers and the runtime's tables).
 vgt generate config . --package /SeatEcu_Bsw --out bsw/SeatEcu
