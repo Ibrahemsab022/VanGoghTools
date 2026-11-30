@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     04:06 PM, Monday, November 30, 2026
+ * Last Update:     05:30 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -157,7 +157,7 @@ export class Simulation
 	/**
 	 * 	Description:                This Function is used to stop the ECUs and serve, and disconnect
 	 * 	Parameters:                 - None
-	 * 	Returns:                    - Promise<void>: once every process has ended
+	 * 	Returns:                    - Promise<void>: once every process has ended and the socket has closed
 	 * 	Preconditions:              - None
 	 * 	Side effects:               Kills the processes start() made
 	 * 	Post Conditions:            No more messages come
@@ -166,8 +166,11 @@ export class Simulation
 	async stop(): Promise<void>
 	{
 		this.stopping = true;
-		this.socket.destroy();
 
+		/*the socket closes by itself once serve has ended. Destroying it while frames still come in made Node throw:
+		  a read already on its way lands on the destroyed socket and its byte count is taken for an error code
+		  (ERR_OUT_OF_RANGE in onStreamRead), which in the app's main process opens Electron's error dialog*/
+		const closed = this.socket.closed ? Promise.resolve() : new Promise<void>((resolve) => this.socket.once('close', () => resolve()));
 		const all = [...this.processes, this.serve];
 		const ends = all.map(ended);
 
@@ -176,7 +179,7 @@ export class Simulation
 			child.kill();
 		}
 
-		await Promise.all(ends);
+		await Promise.all([...ends, closed]);
 	}
 
 	/*the lines from serve go to onMessage; serve or an ECU ending while nobody stopped it is an error the user should see*/
@@ -186,6 +189,12 @@ export class Simulation
 		this.socket.setEncoding('utf8');
 		this.socket.on('data', (chunk: string) =>
 		{
+			/*what still comes in while stopping is dropped, stop() promises no more messages*/
+			if (this.stopping)
+			{
+				return;
+			}
+
 			for (const line of split(chunk))
 			{
 				onMessage(JSON.parse(line) as SimMessage);
