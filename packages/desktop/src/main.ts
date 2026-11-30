@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     12:56 PM, Monday, November 30, 2026
+ * Last Update:     03:25 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { join, resolve } from 'node:path';
 
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron';
 import type { WebContents } from 'electron';
 
 import { listBusEcus } from '@vangoghtools/core';
@@ -126,12 +126,31 @@ async function stopSimulation(): Promise<void>
  */
 async function createWindow(): Promise<void>
 {
+	/*no OS title bar: the page's own bar (logo, tabs) takes its place, the OS keeps drawing minimize/maximize/close over its right end;
+	  the colours match the bar's in app.css, light or dark like the OS*/
+	const overlay = (): Electron.TitleBarOverlay => (nativeTheme.shouldUseDarkColors ? { color: '#0f1115', symbolColor: '#e5e7eb', height: 44 } : { color: '#e9ecf1', symbolColor: '#1a1d23', height: 44 });
+
 	const window = new BrowserWindow({
 		width: 1200,
 		height: 800,
 		title: 'VanGoghTools',
+		icon: join(import.meta.dirname, '..', 'assets', 'logo.png'),
+		titleBarStyle: 'hidden',
+		...((process.platform === 'darwin') ? {} : { titleBarOverlay: overlay() }),
 		webPreferences: { preload: join(import.meta.dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
 	});
+
+	/*the OS switched between light and dark while the app runs*/
+	const follow = (): void =>
+	{
+		if (process.platform !== 'darwin')
+		{
+			window.setTitleBarOverlay(overlay());
+		}
+	};
+
+	nativeTheme.on('updated', follow);
+	window.on('closed', () => nativeTheme.off('updated', follow));
 
 	await window.loadFile(join(import.meta.dirname, 'renderer', 'index.html'));
 }

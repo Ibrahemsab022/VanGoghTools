@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     08:08 AM, Monday, November 30, 2026
+ * Last Update:     03:25 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -211,6 +211,9 @@ test('the parameter form checks while typing, saves like vgt config set, and add
 		const container = window.getByRole('region', { name: 'Container ComConfig' }).getByRole('form', { name: 'Add container' });
 
 		await select(window, '/BodyEcu_Bsw/Com/ComConfig');
+
+		/*the form starts folded to its name*/
+		await window.getByRole('region', { name: 'Container ComConfig' }).locator('summary', { hasText: 'Add container' }).click();
 		await container.getByLabel('Definition', { exact: true }).selectOption('ComIPdu');
 		await container.getByLabel('Name', { exact: true }).fill('SparePdu');
 		await container.getByRole('button', { name: 'Add', exact: true }).click();

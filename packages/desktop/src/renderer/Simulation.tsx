@@ -4,13 +4,15 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     12:56 PM, Monday, November 30, 2026
+ * Last Update:     03:25 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { useEffect, useState } from 'react';
+
+import { Circle, Play, RotateCcw, Square } from 'lucide-react';
 
 import type { BusEcus } from '@vangoghtools/core';
 
@@ -252,49 +254,59 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 					))}
 				</ul>
 
+				{/*a pulsing dot while the bus runs*/}
+				<span className={running ? 'live on' : 'live'} data-testid="bus-state"><span className="dot" />{running ? 'Bus running' : 'Bus stopped'}</span>
+
 				<div className="buttons">
 					{running
-						? <button type="button" onClick={stop} disabled={busy}>Stop</button>
-						: <button type="button" onClick={start} disabled={busy}>Start</button>}
+						? <button type="button" className="danger" onClick={stop} disabled={busy}><Square size={13} aria-hidden="true" />Stop</button>
+						: <button type="button" className="primary" onClick={start} disabled={busy}><Play size={13} aria-hidden="true" />Start</button>}
 					{recording
 						? <button type="button" onClick={stopRecording}>Stop recording</button>
-						: <button type="button" onClick={record} disabled={!running}>Record…</button>}
-					<button type="button" onClick={replay} disabled={!running || !anyOff} title={anyOff ? 'Plays the frames of the ECUs that are off' : 'Set an ECU to off first: a replay plays the frames of the ECUs that are off'}>Replay…</button>
+						: <button type="button" onClick={record} disabled={!running}><Circle size={13} aria-hidden="true" />Record…</button>}
+					<button type="button" onClick={replay} disabled={!running || !anyOff} title={anyOff ? 'Plays the frames of the ECUs that are off' : 'Set an ECU to off first: a replay plays the frames of the ECUs that are off'}><RotateCcw size={13} aria-hidden="true" />Replay…</button>
 				</div>
 
 				{(status === null) ? null : <p data-testid="sim-status" className={`status ${status.kind}`}>{status.text}</p>}
 			</div>
 
-			{(panel === null) ? null : <Panel setup={panel} latest={latest} settable={new Set(running ? Object.keys(values) : [])} />}
+			{/*the panel on the left, the simulated signals' fields beside it*/}
+			<div className="sim-body">
+				{(panel === null) ? null : <Panel setup={panel} latest={latest} settable={new Set(running ? Object.keys(values) : [])} />}
 
-			{(Object.keys(values).length === 0) ? null : (
-				<div className="signals-to-set">
-					<h2>Simulated signals</h2>
-					{Object.entries(values).map(([signal, value]) => (
-						<label key={signal}>
-							{signal}{' '}
-							<input
-								data-testid={`set-${signal}`}
-								type="number"
-								min={0}
-								step={1}
-								value={drafts[signal] ?? String(latest[signal] ?? value)}
-								onChange={(event) =>
-								{
-									setDrafts({ ...drafts, [signal]: event.target.value });
-									setSignal(signal, event.target.value);
-								}}
-								onBlur={() => setDrafts(Object.fromEntries(Object.entries(drafts).filter(([name]) => name !== signal)))}
-							/>
-						</label>
-					))}
-				</div>
-			)}
+				{(Object.keys(values).length === 0) ? null : (
+					<div className="signals-to-set">
+						<h2>Simulated signals</h2>
+						{Object.entries(values).map(([signal, value]) => (
+							<label key={signal}>
+								{signal}{' '}
+								<input
+									data-testid={`set-${signal}`}
+									type="number"
+									min={0}
+									step={1}
+									value={drafts[signal] ?? String(latest[signal] ?? value)}
+									onChange={(event) =>
+									{
+										setDrafts({ ...drafts, [signal]: event.target.value });
+										setSignal(signal, event.target.value);
+									}}
+									onBlur={() => setDrafts(Object.fromEntries(Object.entries(drafts).filter(([name]) => name !== signal)))}
+								/>
+							</label>
+						))}
+					</div>
+				)}
+			</div>
 
 			<div className="trace">
 				<table>
 					<thead><tr><th>Time (s)</th><th>ID</th><th>Frame</th><th>Data</th><th>Signals (raw)</th><th>Count</th></tr></thead>
-					<tbody>{rowList.map((row) => <FrameRow key={`${row.extended ? 'x' : 's'}${row.id}`} row={row} />)}</tbody>
+					<tbody>
+						{rowList.map((row) => <FrameRow key={`${row.extended ? 'x' : 's'}${row.id}`} row={row} />)}
+						{/*an empty table says how to fill it*/}
+						{(rowList.length === 0) ? <tr className="empty"><td colSpan={6}>{running ? 'Waiting for the first frame…' : 'No frames yet. Pick what each ECU does, then press Start.'}</td></tr> : null}
+					</tbody>
 				</table>
 			</div>
 		</section>

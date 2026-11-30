@@ -4,13 +4,15 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           29-11-2026
- * Last Update:     08:08 AM, Monday, November 30, 2026
+ * Last Update:     03:25 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { useState } from 'react';
+
+import { Plus } from 'lucide-react';
 
 import type { AccessRole, AuthorAction } from '@vangoghtools/core';
 import type { Design } from '../design.js';
@@ -67,8 +69,9 @@ function split(value: string): [string, string]
 /******************* Components *******************/
 
 /**
- * 	Description:                This Function is used to show one form with its fields and a button that runs it
+ * 	Description:                This Function is used to show one form with its fields and a button that runs it, folded to its name until it's opened
  * 	Parameters:                 - label: the form's name, also how tests find it
+ * 								- open: starts unfolded (forms you use every time, or one already filled in)
  * 								- button: the button's text
  * 								- submit: builds and runs the edit, resolves to true when it was written (the form then clears)
  * 								- reset: clears the fields
@@ -76,22 +79,25 @@ function split(value: string): [string, string]
  * 	Returns:                    - React.JSX.Element: the form
  * 	Synch/Asynch:               Synch.
  */
-export function EditForm({ label, button, submit, reset, children }: { label: string; button: string; submit: () => Promise<boolean>; reset: () => void; children: React.ReactNode }): React.JSX.Element
+export function EditForm({ label, button, submit, reset, open = false, children }: { label: string; button: string; submit: () => Promise<boolean>; reset: () => void; open?: boolean; children: React.ReactNode }): React.JSX.Element
 {
 	return (
-		<form
-			aria-label={label}
-			className="edit-form"
-			onSubmit={(event) =>
-			{
-				event.preventDefault();
-				void submit().then((ok) => { if (ok) { reset(); } });
-			}}
-		>
-			<h3>{label}</h3>
-			{children}
-			<button type="submit">{button}</button>
-		</form>
+		<details className="form-card" open={open}>
+			{/*a plus on the ones that add something and start folded*/}
+			<summary>{open ? null : <Plus size={14} aria-hidden="true" />}{label}</summary>
+			<form
+				aria-label={label}
+				className="edit-form"
+				onSubmit={(event) =>
+				{
+					event.preventDefault();
+					void submit().then((ok) => { if (ok) { reset(); } });
+				}}
+			>
+				{children}
+				<button type="submit">{button}</button>
+			</form>
+		</details>
 	);
 }
 
@@ -399,7 +405,7 @@ export function AddConnector({ composition, design, edit, initial }: { compositi
 	};
 
 	return (
-		<EditForm label="Add connector" button="Add" submit={submit} reset={() => { setName(''); setProvider(''); setRequester(''); }}>
+		<EditForm label="Add connector" button="Add" submit={submit} reset={() => { setName(''); setProvider(''); setRequester(''); }} open={initial !== undefined}>
 			<Text label="Name" value={name} placeholder="SpeedLink" onChange={setName} />
 			<Choice label="Provider" value={provider} options={endsOf(composition, design, 'provided')} onChange={setProvider} />
 			<Choice label="Requester" value={requester} options={endsOf(composition, design, 'required')} onChange={setRequester} />

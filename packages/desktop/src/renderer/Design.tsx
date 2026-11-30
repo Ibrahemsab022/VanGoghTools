@@ -4,13 +4,15 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     05:25 AM, Monday, November 30, 2026
+ * Last Update:     02:39 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { useState } from 'react';
+
+import { Trash2 } from 'lucide-react';
 
 import type { AuthorAction, ModelIssue } from '@vangoghtools/core';
 import type { Design as DesignModel, EditResult } from '../design.js';
@@ -39,7 +41,7 @@ type Selection = { kind: 'component' | 'composition'; path: string } | null;
  */
 function Remove({ file, path, edit }: { file: string; path: string; edit: Edit }): React.JSX.Element
 {
-	return <button type="button" className="remove" aria-label={`Remove ${path}`} title={`Remove ${path} from ${file}`} onClick={() => void edit(file, { kind: 'remove', path })}>×</button>;
+	return <button type="button" className="remove" aria-label={`Remove ${path}`} title={`Remove ${path} from ${file}`} onClick={() => void edit(file, { kind: 'remove', path })}><Trash2 size={13} aria-hidden="true" /></button>;
 }
 
 
@@ -259,6 +261,7 @@ export function Design({ project, onProject }: { project: Extract<Project, { kin
 				<Result result={result} />
 				{(swc === undefined) ? null : <ComponentDetails swc={swc} design={design} edit={edit} />}
 				{(composition === undefined) ? null : <CompositionDetails composition={composition} design={design} edit={edit} />}
+				{((swc === undefined) && (composition === undefined)) ? <p className="hint empty-state">Pick a component or composition on the left to see its ports, runnables and connectors, or add something new below.</p> : null}
 
 				<div className="forms">
 					<NewDataType design={design} edit={edit} />

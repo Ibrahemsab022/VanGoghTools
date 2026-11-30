@@ -4,13 +4,15 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     08:09 AM, Monday, November 30, 2026
+ * Last Update:     03:25 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
 import { useState } from 'react';
+
+import { Trash2 } from 'lucide-react';
 
 import type { AuthorAction, EcucContainerView, EcucModuleView } from '@vangoghtools/core';
 import type { Config as ConfigModel, GenerateResult } from '../config.js';
@@ -72,7 +74,7 @@ function TreeItem({ item, selected, onSelect, edit }: { item: EcucModuleView | E
 			{/*inside a summary a click would also fold or unfold, selecting only unfolds (below)*/}
 			<button type="button" className="pick" aria-pressed={selected === item.path} onClick={(event) => { event.preventDefault(); onSelect(item.path); }}>{item.name}</button>{' '}
 			<span className="kind">{item.definition?.name ?? '(no definition)'}</span>
-			<button type="button" className="remove" aria-label={`Remove ${item.path}`} title={`Remove ${item.path} from ${item.file} (vgt config remove)`} onClick={() => void edit(item.file, { kind: 'configRemove', path: item.path })}>×</button>
+			<button type="button" className="remove" aria-label={`Remove ${item.path}`} title={`Remove ${item.path} from ${item.file} (vgt config remove)`} onClick={() => void edit(item.file, { kind: 'configRemove', path: item.path })}><Trash2 size={13} aria-hidden="true" /></button>
 		</>
 	);
 
@@ -150,7 +152,7 @@ function Derive({ config, edit }: { config: ConfigModel; edit: Edit }): React.JS
 
 	/*[TPS_SYST_01140] what an ECU sends and receives comes from its extract, derive writes a new <Ecu>_Bsw file from it*/
 	return (
-		<EditForm label="Derive configuration" button="Derive" submit={() => edit(file || `${name}_Bsw.arxml`, { kind: 'configDerive', ecuPath: ecu })} reset={() => { setEcu(''); setFile(''); }}>
+		<EditForm open label="Derive configuration" button="Derive" submit={() => edit(file || `${name}_Bsw.arxml`, { kind: 'configDerive', ecuPath: ecu })} reset={() => { setEcu(''); setFile(''); }}>
 			<Choice label="ECU" value={ecu} options={config.ecus.map((item) => item.path)} onChange={setEcu} />
 			<Text label="File" value={file} placeholder={(name === '') ? 'MyEcu_Bsw.arxml' : `${name}_Bsw.arxml`} onChange={setFile} />
 		</EditForm>
@@ -179,7 +181,7 @@ function Generate({ packages, onResult }: { packages: readonly string[]; onResul
 	};
 
 	return (
-		<EditForm label="Generate" button="Generate" submit={submit} reset={() => setPkg('')}>
+		<EditForm open label="Generate" button="Generate" submit={submit} reset={() => setPkg('')}>
 			<Choice label="Package" value={pkg} options={packages} onChange={setPkg} />
 			<span className="kind">gen/, bsw/&lt;Ecu&gt;, rte/&lt;Ecu&gt;, build/&lt;Ecu&gt;</span>
 		</EditForm>
@@ -254,6 +256,7 @@ export function Config({ project, onProject }: { project: Extract<Project, { kin
 				)}
 
 				{(item === undefined) ? null : <Details item={item} edit={edit} check={check} />}
+				{((item === undefined) && (packages.length > 0)) ? <p className="hint empty-state">Pick a module or container on the left to see and set its parameters.</p> : null}
 
 				<div className="forms">
 					<Derive config={config} edit={edit} />

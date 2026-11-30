@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     05:25 AM, Monday, November 30, 2026
+ * Last Update:     03:25 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -53,10 +53,24 @@ function committedWithoutComments(name: string): string
 }
 
 
+/*opens a form folded to its name (a closed form's fields are hidden, so it's found by its label in the markup)*/
+async function unfold(window: Page, form: string): Promise<void>
+{
+	const card = window.locator('details.form-card').filter({ has: window.locator(`form[aria-label="${form}"]`) });
+
+	if (await card.getAttribute('open') === null)
+	{
+		await card.locator('summary').click();
+	}
+}
+
+
 /*fills and runs one form, then waits for the edit's line: the main process wrote the file by then*/
 async function submit(window: Page, form: string, fields: Record<string, string>, expected: string): Promise<void>
 {
 	const locator = window.getByRole('form', { name: form });
+
+	await unfold(window, form);
 
 	for (const [label, value] of Object.entries(fields))
 	{
@@ -81,6 +95,8 @@ async function submit(window: Page, form: string, fields: Record<string, string>
 /*adds the data-access rows a runnable form needs before its fields can be filled*/
 async function addRows(window: Page, form: string, button: string, count: number): Promise<void>
 {
+	await unfold(window, form);
+
 	for (let i = 0; i < count; i++)
 	{
 		await window.getByRole('form', { name: form }).getByRole('button', { name: button }).click();
