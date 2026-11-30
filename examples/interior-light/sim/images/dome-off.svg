@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="96" viewBox="0 0 120 96">
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- The cabin's dome light, off: the picture the panel's image widget shows while LampState is 0 -->
+<defs>
+<linearGradient id="housing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9ecf0"/><stop offset="1" stop-color="#8d96a3"/></linearGradient>
+<radialGradient id="lens" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#d7dbe1"/><stop offset="1" stop-color="#9aa2ad"/></radialGradient>
+</defs>
+<ellipse cx="60" cy="48" rx="54" ry="34" fill="url(#housing)" stroke="#5d6672" stroke-width="1.5"/>
+<ellipse cx="60" cy="48" rx="42" ry="24" fill="url(#lens)" stroke="#6f7884" stroke-width="1"/>
+<path d="M 30 44 H 90 M 32 52 H 88" stroke="#ffffff" stroke-opacity=".35" stroke-width="1.2"/>
+<ellipse cx="46" cy="38" rx="12" ry="5" fill="#ffffff" opacity=".45"/>
+<rect x="54" y="74" width="12" height="6" rx="2" fill="#5d6672"/>
+</svg>

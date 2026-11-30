@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           29-11-2026
- * Last Update:     10:30 PM, Sunday, November 29, 2026
+ * Last Update:     03:25 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -61,7 +61,7 @@ async function startSimulation(folder: string, roles: Record<string, string>): P
 
 /******************* Tests *******************/
 
-test('interior-light: clicking a door with the real BodyEcu running turns the cabin lamp on, closing it turns it off', async () =>
+test('interior-light: clicking a door, the switch or the push button with the real BodyEcu running turns the cabin lamp, the telltale and the dome light on, closing turns them off', async () =>
 {
 	test.skip(!existsSync(BODY), `${BODY} isn't built yet: build it with vgt build (examples/interior-light/commands.txt)`);
 
@@ -88,6 +88,31 @@ test('interior-light: clicking a door with the real BodyEcu running turns the ca
 		await expect(door).toHaveAttribute('data-open', 'false');
 		await expect(lamp).toHaveAttribute('data-on', 'false');
 		await expect(window.getByTestId('set-FrontLeft')).toHaveValue('0');
+
+		/*the switch sets the same signal: the car's door opens with it, BodyEcu's answer lights the telltale and swaps the dome light picture*/
+		const flip = window.getByTestId('switch-FrontLeft');
+		const telltale = window.getByTestId('telltale-LampState');
+		const picture = window.getByTestId('image-LampState');
+
+		await expect(picture).toHaveAttribute('data-value', '0');
+		await flip.click();
+		await expect(flip).toHaveAttribute('aria-checked', 'true');
+		await expect(door).toHaveAttribute('data-open', 'true');
+		await expect(telltale).toHaveAttribute('data-on', 'true');
+		await expect(picture).toHaveAttribute('data-value', '1');
+
+		await flip.click();
+		await expect(telltale).toHaveAttribute('data-on', 'false');
+		await expect(picture).toHaveAttribute('data-value', '0');
+
+		/*the push button holds RearRight open only while it's held down*/
+		await window.getByTestId('button-RearRight').hover();
+		await window.mouse.down();
+		await expect(window.getByTestId('door-RearRight')).toHaveAttribute('data-open', 'true');
+		await expect(lamp).toHaveAttribute('data-on', 'true');
+		await window.mouse.up();
+		await expect(window.getByTestId('door-RearRight')).toHaveAttribute('data-open', 'false');
+		await expect(lamp).toHaveAttribute('data-on', 'false');
 	}
 
 	finally
@@ -114,11 +139,15 @@ test('vehicle-speed: the slider sets a simulated speed, the gauge shows it and t
 		/*above the dashboard's 120 limit (examples/vehicle-speed/src/Dashboard.c)*/
 		await slider.fill('130');
 		await expect(gauge).toHaveText('130');
+		await expect(window.getByTestId('display-VehicleSpeed')).toHaveAttribute('data-value', '130');
 		await expect(lamp).toHaveAttribute('data-on', 'true');
+		await expect(window.getByTestId('telltale-OverSpeed')).toHaveAttribute('data-on', 'true');
 
 		await slider.fill('50');
 		await expect(gauge).toHaveText('50');
+		await expect(window.getByTestId('display-VehicleSpeed')).toHaveAttribute('data-value', '50');
 		await expect(lamp).toHaveAttribute('data-on', 'false');
+		await expect(window.getByTestId('telltale-OverSpeed')).toHaveAttribute('data-on', 'false');
 	}
 
 	finally

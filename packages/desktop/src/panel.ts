@@ -11,7 +11,7 @@
 /******************* Includes *******************/
 
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 
 import { busFile } from '@vangoghtools/core';
 
@@ -21,12 +21,20 @@ import { busFile } from '@vangoghtools/core';
 /** The four doors of the top-view vehicle */
 export type DoorName = 'frontLeft' | 'frontRight' | 'rearLeft' | 'rearRight';
 
+/** The dashboard symbols a telltale can show, each lit in its usual colour */
+export type TelltaleIcon = 'door' | 'speed' | 'warning' | 'headlight';
+
 /** One widget of the panel, each bound to bus signals by name (raw values, like vgt-sim serve's) */
 export type PanelWidget =
 	| { type: 'vehicle'; doors: Record<DoorName, string>; lamp: string }
 	| { type: 'lamp'; signal: string; label: string }
 	| { type: 'gauge'; signal: string; label: string; min: number; max: number; unit?: string }
-	| { type: 'slider'; signal: string; label: string; min: number; max: number };
+	| { type: 'slider'; signal: string; label: string; min: number; max: number }
+	| { type: 'switch'; signal: string; label: string; on: number }
+	| { type: 'button'; signal: string; label: string; on: number }
+	| { type: 'telltale'; signal: string; label: string; icon: TelltaleIcon }
+	| { type: 'display'; signal: string; label: string; digits: number; unit?: string }
+	| { type: 'image'; signal: string; label: string; images: { value: number; src: string }[] };
 
 /** A project's panel: none without sim/panel.json, or why it couldn't be used */
 export type PanelSetup =
@@ -37,8 +45,12 @@ export type PanelSetup =
 
 /******************* Constants *******************/
 
-const TYPES = ['vehicle', 'lamp', 'gauge', 'slider'];
+const TYPES = ['vehicle', 'lamp', 'gauge', 'slider', 'switch', 'button', 'telltale', 'display', 'image'];
 const DOORS: DoorName[] = ['frontLeft', 'frontRight', 'rearLeft', 'rearRight'];
+const ICONS: TelltaleIcon[] = ['door', 'speed', 'warning', 'headlight'];
+
+/*the picture files an image widget takes, and what the page is told they are*/
+const IMAGE_TYPES: Record<string, string> = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' };
 
 
 /******************* Helpers *******************/
@@ -101,8 +113,53 @@ function range(widget: Record<string, unknown>, name: string, where: string, sig
 	return { min: min as number, max: max as number };
 }
 
+/*a raw value the signal can carry: whole, from 0 up to what its bits hold*/
+function rawValue(value: unknown, name: string, where: string, signals: Map<string, number>): number
+{
+	const bits = signals.get(name) ?? 0;
+	const top = (2 ** bits) - 1;
+
+	if (!Number.isInteger(value) || ((value as number) < 0) || ((value as number) > top))
+	{
+		throw new Error(`${where}: ${JSON.stringify(value)} isn't a raw value of ${name}. It has ${bits} bit${(bits === 1) ? '' : 's'}, so a whole number from 0 to ${top}.`);
+	}
+
+	return value as number;
+}
+
+/*the pictures of an image widget, one per raw value, read from sim/ and handed to the page as data URLs (the page itself may only load its own files)*/
+function images(widget: Record<string, unknown>, name: string, where: string, signals: Map<string, number>, folder: string): { value: number; src: string }[]
+{
+	const list = ((typeof widget.images === 'object') && (widget.images !== null)) ? Object.entries(widget.images as Record<string, unknown>) : [];
+
+	if (list.length === 0)
+	{
+		throw new Error(`${where} needs "images": a picture for each raw value, like { "0": "images/off.svg", "1": "images/on.svg" } (paths from the sim folder).`);
+	}
+
+	return list.map(([key, file]) =>
+	{
+		const value = rawValue(/^\d+$/.test(key) ? Number(key) : key, name, `${where}, images`, signals);
+		const type = (typeof file === 'string') ? IMAGE_TYPES[extname(file).toLowerCase()] : undefined;
+
+		if ((typeof file !== 'string') || (type === undefined))
+		{
+			throw new Error(`${where}, images: ${JSON.stringify(file)} has to be the path of a ${Object.keys(IMAGE_TYPES).join(', ')} file.`);
+		}
+
+		const path = join(folder, 'sim', file);
+
+		if (!existsSync(path))
+		{
+			throw new Error(`${where}, images: ${path} doesn't exist. Paths start from the sim folder, next to panel.json.`);
+		}
+
+		return { value, src: `data:${type};base64,${readFileSync(path).toString('base64')}` };
+	}).sort((a, b) => a.value - b.value);
+}
+
 /*one widget of the file, checked and with only the fields the panel uses*/
-function readWidget(raw: unknown, index: number, signals: Map<string, number>): PanelWidget
+function readWidget(raw: unknown, index: number, signals: Map<string, number>, folder: string): PanelWidget
 {
 	const widget = ((typeof raw === 'object') && (raw !== null)) ? raw as Record<string, unknown> : {};
 	const type = widget.type;
@@ -136,10 +193,44 @@ function readWidget(raw: unknown, index: number, signals: Map<string, number>): 
 			return (typeof widget.unit === 'string') ? { ...gauge, unit: widget.unit } : gauge;
 		}
 
+		case 'slider':
+		{
+			const name = signal(widget, 'signal', where, signals);
+			return { type, signal: name, label: text(widget, 'label', where), ...range(widget, name, where, signals) };
+		}
+
+		case 'switch':
+		case 'button':
+		{
+			/*off is 0, on is 1 unless the file says which value*/
+			const name = signal(widget, 'signal', where, signals);
+			return { type, signal: name, label: text(widget, 'label', where), on: (widget.on === undefined) ? 1 : rawValue(widget.on, name, `${where}, on`, signals) };
+		}
+
+		case 'telltale':
+		{
+			const icon = widget.icon;
+
+			if ((typeof icon !== 'string') || !ICONS.includes(icon as TelltaleIcon))
+			{
+				throw new Error(`${where} has the icon ${JSON.stringify(icon)}, but the telltales are ${ICONS.join(', ')}.`);
+			}
+
+			return { type, signal: signal(widget, 'signal', where, signals), label: text(widget, 'label', where), icon: icon as TelltaleIcon };
+		}
+
+		case 'display':
+		{
+			/*as many digits as the signal's biggest raw value has*/
+			const name = signal(widget, 'signal', where, signals);
+			const display: PanelWidget = { type, signal: name, label: text(widget, 'label', where), digits: String((2 ** (signals.get(name) ?? 0)) - 1).length };
+			return (typeof widget.unit === 'string') ? { ...display, unit: widget.unit } : display;
+		}
+
 		default:
 		{
 			const name = signal(widget, 'signal', where, signals);
-			return { type: 'slider', signal: name, label: text(widget, 'label', where), ...range(widget, name, where, signals) };
+			return { type: 'image', signal: name, label: text(widget, 'label', where), images: images(widget, name, where, signals, folder) };
 		}
 	}
 }
@@ -187,7 +278,7 @@ export function loadPanel(folder: string): PanelSetup
 		}
 
 		const signals = busSignals(folder);
-		return { kind: 'ready', widgets: widgets.map((widget, index) => readWidget(widget, index, signals)) };
+		return { kind: 'ready', widgets: widgets.map((widget, index) => readWidget(widget, index, signals, folder)) };
 	}
 
 	catch (error)

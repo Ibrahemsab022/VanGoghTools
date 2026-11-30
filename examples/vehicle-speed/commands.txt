@@ -129,4 +129,5 @@ vgt export bus . --out sim/bus.json
 #     SensorEcu's speeds back to a real DashboardEcu. tests/test_dashboard.py replays it too.
 
 # 17. The panel of the desktop app's Simulation tab (sim/panel.json, written by hand, no vgt command): a speedometer
-#     for VehicleSpeed, a slider that sets it while SensorEcu is simulated, and a lamp for the dashboard's OverSpeed.
+#     and a seven-segment display for VehicleSpeed, a slider that sets it while SensorEcu is simulated, and a lamp and
+#     an over-speed telltale for the dashboard's OverSpeed.

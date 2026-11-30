@@ -1,6 +1,10 @@
 {
 	"format": 1,
 	"widgets": [
-		{ "type": "vehicle", "doors": { "frontLeft": "FrontLeft", "frontRight": "FrontRight", "rearLeft": "RearLeft", "rearRight": "RearRight" }, "lamp": "LampState" }
+		{ "type": "vehicle", "doors": { "frontLeft": "FrontLeft", "frontRight": "FrontRight", "rearLeft": "RearLeft", "rearRight": "RearRight" }, "lamp": "LampState" },
+		{ "type": "switch", "signal": "FrontLeft", "label": "Front left door" },
+		{ "type": "button", "signal": "RearRight", "label": "Rear right door (hold)" },
+		{ "type": "telltale", "signal": "LampState", "label": "Door open", "icon": "door" },
+		{ "type": "image", "signal": "LampState", "label": "Dome light", "images": { "0": "images/dome-off.svg", "1": "images/dome-on.svg" } }
 	]
 }

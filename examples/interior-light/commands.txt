@@ -102,4 +102,5 @@ vgt export bus . --out sim/bus.json
 
 # 16. The panel of the desktop app's Simulation tab (sim/panel.json, written by hand, no vgt command): a top view of
 #     the car whose doors open and close FrontLeft…RearRight on the bus when DoorEcu is simulated, and whose cabin
-#     lamp shows LampState.
+#     lamp shows LampState; a switch for FrontLeft, a push button that holds RearRight open, a door-open telltale and
+#     a dome light drawn from our own pictures (sim/images/) for LampState.

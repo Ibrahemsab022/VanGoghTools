@@ -4,13 +4,13 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           29-11-2026
- * Last Update:     10:02 PM, Sunday, November 29, 2026
+ * Last Update:     03:25 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,17 +66,36 @@ afterEach(() =>
 
 describe('loadPanel', () =>
 {
-	it('loads the interior-light panel: the vehicle with its four doors and the lamp', () =>
+	it('loads the interior-light panel: the vehicle, a switch, a push button, a telltale and the dome light pictures', () =>
 	{
-		expect(loadPanel(INTERIOR)).toEqual({ kind: 'ready', widgets: [{ type: 'vehicle', doors: DOORS, lamp: 'LampState' }] });
+		const svg = expect.stringMatching(/^data:image\/svg\+xml;base64,/) as unknown as string;
+
+		expect(loadPanel(INTERIOR)).toEqual({ kind: 'ready', widgets: [
+			{ type: 'vehicle', doors: DOORS, lamp: 'LampState' },
+			{ type: 'switch', signal: 'FrontLeft', label: 'Front left door', on: 1 },
+			{ type: 'button', signal: 'RearRight', label: 'Rear right door (hold)', on: 1 },
+			{ type: 'telltale', signal: 'LampState', label: 'Door open', icon: 'door' },
+			{ type: 'image', signal: 'LampState', label: 'Dome light', images: [{ value: 0, src: svg }, { value: 1, src: svg }] },
+		] });
 	});
 
-	it('loads the vehicle-speed panel: gauge, slider and lamp', () =>
+	it('hands the pictures over as the files themselves', () =>
+	{
+		const setup = loadPanel(INTERIOR);
+		const image = (setup.kind === 'ready') ? setup.widgets.find((widget) => widget.type === 'image') : undefined;
+		const on = (image?.type === 'image') ? image.images[1]?.src ?? '' : '';
+
+		expect(Buffer.from(on.split(',')[1] ?? '', 'base64').toString('utf8')).toBe(readFileSync(join(INTERIOR, 'sim', 'images', 'dome-on.svg'), 'utf8'));
+	});
+
+	it('loads the vehicle-speed panel: gauge, display, slider, lamp and telltale', () =>
 	{
 		expect(loadPanel(SPEED)).toEqual({ kind: 'ready', widgets: [
 			{ type: 'gauge', signal: 'VehicleSpeed', label: 'Speed', min: 0, max: 200, unit: 'km/h' },
+			{ type: 'display', signal: 'VehicleSpeed', label: 'Speed', digits: 5, unit: 'km/h' },
 			{ type: 'slider', signal: 'VehicleSpeed', label: 'Set speed', min: 0, max: 200 },
 			{ type: 'lamp', signal: 'OverSpeed', label: 'Over speed' },
+			{ type: 'telltale', signal: 'OverSpeed', label: 'Over speed', icon: 'speed' },
 		] });
 	});
 
@@ -97,7 +116,7 @@ describe('loadPanel', () =>
 
 	it('names the widget types it knows', () =>
 	{
-		expect(failure({ format: 1, widgets: [{ type: 'switch', signal: 'FrontLeft' }] })).toMatch(/"switch".*vehicle, lamp, gauge, slider/);
+		expect(failure({ format: 1, widgets: [{ type: 'knob', signal: 'FrontLeft' }] })).toMatch(/"knob".*vehicle, lamp, gauge, slider, switch, button, telltale, display, image/);
 	});
 
 	it('names the bus signals when a widget uses one the bus does not have', () =>
@@ -126,5 +145,23 @@ describe('loadPanel', () =>
 	it('wants a label on a lamp', () =>
 	{
 		expect(failure({ format: 1, widgets: [{ type: 'lamp', signal: 'LampState' }] })).toMatch(/label/);
+	});
+
+	it('wants a switch\'s on value to fit the signal', () =>
+	{
+		expect(failure({ format: 1, widgets: [{ type: 'switch', signal: 'FrontLeft', label: 'L', on: 2 }] })).toMatch(/2 isn't a raw value of FrontLeft.*1 bit.*0 to 1/);
+	});
+
+	it('names the telltale symbols there are', () =>
+	{
+		expect(failure({ format: 1, widgets: [{ type: 'telltale', signal: 'LampState', label: 'L', icon: 'fuel' }] })).toMatch(/"fuel".*door, speed, warning, headlight/);
+	});
+
+	it('wants pictures on an image, as files under sim/ of a known kind', () =>
+	{
+		expect(failure({ format: 1, widgets: [{ type: 'image', signal: 'LampState', label: 'L' }] })).toMatch(/needs "images"/);
+		expect(failure({ format: 1, widgets: [{ type: 'image', signal: 'LampState', label: 'L', images: { 0: 'off.gif' } }] })).toMatch(/\.svg, \.png, \.jpg, \.jpeg/);
+		expect(failure({ format: 1, widgets: [{ type: 'image', signal: 'LampState', label: 'L', images: { 0: 'off.svg' } }] })).toMatch(/off\.svg doesn't exist.*sim folder/);
+		expect(failure({ format: 1, widgets: [{ type: 'image', signal: 'LampState', label: 'L', images: { 5: 'off.svg' } }] })).toMatch(/5 isn't a raw value of LampState/);
 	});
 });
