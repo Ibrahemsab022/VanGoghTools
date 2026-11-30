@@ -4,13 +4,13 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     03:25 PM, Monday, November 30, 2026
+ * Last Update:     04:06 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { Circle, Play, RotateCcw, Square } from 'lucide-react';
 
@@ -22,19 +22,44 @@ import type { EcuRole, SimMessage } from '../simulation.js';
 import { Panel } from './Panel.js';
 
 
+/******************* Defines *******************/
+
+/*how many frames the scrolling trace keeps, the oldest go first; enough to read back a few seconds without slowing the page*/
+const LINES_KEPT = 1000;
+
+
 /******************* Types *******************/
 
-/** One row of the trace: the last frame with this id, and how many came */
-interface TraceRow
+/** One frame in the trace, with the time since the previous frame with its id */
+interface TraceLine
 {
+	seq: number;
 	t: number;
 	id: number;
 	extended: boolean;
 	name: string | null;
+	sender: string | null;
 	data: string;
 	signals: Record<string, number>;
+	cycleMs: number | null;
+}
+
+/** One row of the fixed trace: the last frame with this id, and how many came */
+interface TraceRow extends TraceLine
+{
 	count: number;
 }
+
+/** Both views of the trace, kept together so switching between them loses nothing */
+interface Trace
+{
+	rows: Map<string, TraceRow>;
+	lines: TraceLine[];
+	seen: number;
+}
+
+/** Fixed: one row per id. Scrolling: every frame in order */
+type TraceMode = 'fixed' | 'scrolling';
 
 /** The line under the buttons: what just happened, or what went wrong */
 interface Status
@@ -47,28 +72,34 @@ interface Status
 /******************* Components *******************/
 
 /**
- * 	Description:                This Function is used to show one frame id: its last data and signals, how many came
- * 	Parameters:                 - row: the trace row
+ * 	Description:                This Function is used to show one frame of the trace: in fixed mode the last one of its id with how many came,
+ * 								in scrolling mode one line per frame
+ * 	Parameters:                 - line: the frame
+ * 								- count: how many frames came with this id, only in fixed mode
  * 	Returns:                    - React.JSX.Element: the table row
  * 	Preconditions:              - None
  * 	Side effects:               No side effects
  * 	Post Conditions:            None
  * 	Synch/Asynch:               Synch.
  */
-function FrameRow({ row }: { row: TraceRow }): React.JSX.Element
+function FrameRow({ line, count }: { line: TraceLine; count?: number }): React.JSX.Element
 {
 	/*standard ids in 3 hex digits, extended ones in 8, like candump*/
-	const id = row.id.toString(16).toUpperCase().padStart(row.extended ? 8 : 3, '0');
-	const signals = Object.entries(row.signals).map(([name, value]) => `${name}=${value}`).join('  ');
+	const id = line.id.toString(16).toUpperCase().padStart(line.extended ? 8 : 3, '0');
+	const signals = Object.entries(line.signals).map(([name, value]) => `${name}=${value}`).join('  ');
 
 	return (
-		<tr data-testid={`frame-${row.name ?? id}`}>
-			<td className="time">{row.t.toFixed(3)}</td>
+		<tr data-testid={`${(count === undefined) ? 'line' : 'frame'}-${line.name ?? id}`}>
+			<td className="time">{line.t.toFixed(3)}</td>
 			<td>{id}</td>
-			<td>{row.name ?? '(not in bus.json)'}</td>
-			<td className="data">{row.data.match(/../g)?.join(' ') ?? ''}</td>
+			{/*the data length code: classic CAN carries 0 to 8 bytes, the data is two hex digits per byte*/}
+			<td className="dlc">{line.data.length / 2}</td>
+			<td>{line.name ?? '(not in bus.json)'}</td>
+			<td>{line.sender ?? ''}</td>
+			<td className="data">{line.data.match(/../g)?.join(' ') ?? ''}</td>
 			<td className="signals">{signals}</td>
-			<td className="count">{row.count}</td>
+			<td className="cycle">{(line.cycleMs === null) ? '' : line.cycleMs.toFixed(1)}</td>
+			{(count === undefined) ? null : <td className="count">{count}</td>}
 		</tr>
 	);
 }
@@ -96,7 +127,12 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 
 	/*what's typed in a signal field, kept until it loses focus; until then the field shows the bus*/
 	const [drafts, setDrafts] = useState<Record<string, string>>({});
-	const [rows, setRows] = useState<Map<string, TraceRow>>(new Map());
+	const [trace, setTrace] = useState<Trace>({ rows: new Map(), lines: [], seen: 0 });
+	const [mode, setMode] = useState<TraceMode>('fixed');
+
+	/*the scrolling trace follows the newest frame while it's scrolled to the bottom, scrolling up to read stops that*/
+	const traceBox = useRef<HTMLDivElement>(null);
+	const follow = useRef(true);
 
 	/*the project's ECUs; a built one runs by default, the rest are simulated*/
 	useEffect(() =>
@@ -110,24 +146,40 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 		void window.vgt.simPanel().then(setPanel);
 	}, [folder]);
 
-	/*serve's messages: frames fold into one row per id, the others go to the status line*/
+	/*serve's messages: frames fold into one row per id and go on the scrolling list, the others go to the status line*/
 	useEffect(() => window.vgt.onSimMessages((messages: SimMessage[]) =>
 	{
 		const frames = messages.filter((message) => message.type === 'frame');
 
 		if (frames.length > 0)
 		{
-			setRows((before) =>
+			setTrace((before) =>
 			{
-				const next = new Map(before);
+				const rows = new Map(before.rows);
+				const added: TraceLine[] = [];
 
 				for (const frame of frames)
 				{
+					/*the cycle is measured against the previous frame with the same id*/
 					const key = `${frame.extended ? 'x' : 's'}${frame.id}`;
-					next.set(key, { t: frame.t, id: frame.id, extended: frame.extended, name: frame.name, data: frame.data, signals: frame.signals, count: (next.get(key)?.count ?? 0) + 1 });
+					const last = rows.get(key);
+					const line: TraceLine = {
+						seq: before.seen + added.length,
+						t: frame.t,
+						id: frame.id,
+						extended: frame.extended,
+						name: frame.name,
+						sender: frame.sender,
+						data: frame.data,
+						signals: frame.signals,
+						cycleMs: (last === undefined) ? null : (frame.t - last.t) * 1000,
+					};
+
+					rows.set(key, { ...line, count: (last?.count ?? 0) + 1 });
+					added.push(line);
 				}
 
-				return next;
+				return { rows, lines: [...before.lines, ...added].slice(-LINES_KEPT), seen: before.seen + added.length };
 			});
 		}
 
@@ -155,7 +207,7 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 	const start = (): void =>
 	{
 		setBusy(true);
-		setRows(new Map());
+		setTrace({ rows: new Map(), lines: [], seen: 0 });
 		setValues({});
 		setRecording(false);
 		setStatus({ kind: 'info', text: 'Starting…' });
@@ -219,6 +271,29 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 		});
 	};
 
+	/*keep the newest frame in view, before the page is painted so it doesn't jump*/
+	useLayoutEffect(() =>
+	{
+		const box = traceBox.current;
+
+		if ((mode === 'scrolling') && follow.current && (box !== null))
+		{
+			box.scrollTop = box.scrollHeight;
+		}
+	}, [trace, mode]);
+
+	const showMode = (next: TraceMode): void =>
+	{
+		follow.current = true;
+		setMode(next);
+	};
+
+	const followIfAtBottom = (event: React.UIEvent<HTMLDivElement>): void =>
+	{
+		const box = event.currentTarget;
+		follow.current = (box.scrollHeight - box.scrollTop - box.clientHeight) < 4;
+	};
+
 	if (setup === null)
 	{
 		return <section className="simulation"><p className="hint">Loading…</p></section>;
@@ -231,7 +306,7 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 
 	/*a replay plays the frames of the ECUs that are off, so it needs one*/
 	const anyOff = Object.values(roles).includes('off');
-	const rowList = [...rows.values()].sort((a, b) => (a.id - b.id) || (Number(a.extended) - Number(b.extended)));
+	const rowList = [...trace.rows.values()].sort((a, b) => (a.id - b.id) || (Number(a.extended) - Number(b.extended)));
 
 	/*the panel shows what's on the bus: each signal's value from the last frame that carried it*/
 	const latest: Record<string, number> = Object.assign({}, ...rowList.map((row) => row.signals)) as Record<string, number>;
@@ -299,13 +374,21 @@ export function Simulation({ folder }: { folder: string }): React.JSX.Element
 				)}
 			</div>
 
-			<div className="trace">
+			<div className="trace-mode">
+				<button type="button" data-testid="trace-fixed" aria-pressed={mode === 'fixed'} onClick={() => showMode('fixed')}>Fixed</button>
+				<button type="button" data-testid="trace-scrolling" aria-pressed={mode === 'scrolling'} onClick={() => showMode('scrolling')}>Scrolling</button>
+				<span className="hint">{(mode === 'fixed') ? 'One row per frame ID with its last data.' : `Every frame in order, newest at the bottom (the last ${LINES_KEPT}).`} Cycle is the time since the previous frame with the same ID.</span>
+			</div>
+
+			<div className="trace" ref={traceBox} onScroll={followIfAtBottom}>
 				<table>
-					<thead><tr><th>Time (s)</th><th>ID</th><th>Frame</th><th>Data</th><th>Signals (raw)</th><th>Count</th></tr></thead>
+					<thead><tr><th>Time (s)</th><th>ID</th><th>DLC</th><th>Frame</th><th>Sender</th><th>Data</th><th>Signals (raw)</th><th>Cycle (ms)</th>{(mode === 'fixed') ? <th>Count</th> : null}</tr></thead>
 					<tbody>
-						{rowList.map((row) => <FrameRow key={`${row.extended ? 'x' : 's'}${row.id}`} row={row} />)}
+						{(mode === 'fixed')
+							? rowList.map((row) => <FrameRow key={`${row.extended ? 'x' : 's'}${row.id}`} line={row} count={row.count} />)
+							: trace.lines.map((line) => <FrameRow key={line.seq} line={line} />)}
 						{/*an empty table says how to fill it*/}
-						{(rowList.length === 0) ? <tr className="empty"><td colSpan={6}>{running ? 'Waiting for the first frame…' : 'No frames yet. Pick what each ECU does, then press Start.'}</td></tr> : null}
+						{(rowList.length === 0) ? <tr className="empty"><td colSpan={(mode === 'fixed') ? 9 : 8}>{running ? 'Waiting for the first frame…' : 'No frames yet. Pick what each ECU does, then press Start.'}</td></tr> : null}
 					</tbody>
 				</table>
 			</div>

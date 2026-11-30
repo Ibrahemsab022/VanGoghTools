@@ -4,14 +4,15 @@
 #  @author:         Ibrahim Saber
 #  @version:        1.0
 #  @date:           27-11-2026
-#  Last Update:     04:02 PM, Friday, November 27, 2026
+#  Last Update:     04:05 PM, Monday, November 30, 2026
 # ***************************************************************************************************
 # SPDX-License-Identifier: Apache-2.0
 
 # The protocol is VanGoghTools' own: TCP on 127.0.0.1, one JSON object per line (UTF-8, "\n"), one client at a time.
 # Values are raw and unsigned, the same as --set and the trace.
 #   serve -> client: {"type": "hello", "version", "simulating": [ECU], "values": {signal: raw}}  once, on connect
-#                    {"type": "frame", "t", "id", "extended", "data": "2A00", "name", "signals": {signal: raw}}  every frame
+#                    {"type": "frame", "t", "id", "extended", "data": "2A00", "name", "sender", "signals": {signal: raw}}  every frame
+#                    ("sender" is the frame's senders in bus.json, comma-separated; name and sender are null for an unknown id)
 #                    {"type": "ok", "cmd"}  after a good request
 #                    {"type": "replayed", "frames"}  when a replay has ended
 #                    {"type": "error", "message", "cmd"}  a request that can't be done, the message says why
@@ -316,12 +317,15 @@ class Server:
             decoded = decode_frame(frame, self.description)
             name, signals = (None, {}) if decoded is None else decoded
 
+            # who sends it according to bus.json, the virtual bus itself doesn't know
+            sender = None if name is None else ", ".join(self.description.senders[name])
+
             with self._lock:
                 if self._log is not None:
                     self._log.write(frame)
 
             self._send({"type": "frame", "t": round(frame.timestamp - self._start, 6), "id": frame.arbitration_id, "extended": frame.is_extended_id,
-                        "data": bytes(frame.data).hex().upper(), "name": name, "signals": signals})
+                        "data": bytes(frame.data).hex().upper(), "name": name, "sender": sender, "signals": signals})
 
     def _send(self, message: dict) -> None:
         # one line to the client, if there is one; a client that's gone is noticed by the request loop

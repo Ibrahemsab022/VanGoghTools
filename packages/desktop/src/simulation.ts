@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     12:56 PM, Monday, November 30, 2026
+ * Last Update:     04:06 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -26,7 +26,7 @@ export type EcuRole = 'run' | 'simulate' | 'off';
 /** The lines vgt-sim serve sends (simulator/src/vgtsim/serve.py says what each field is) */
 export type SimMessage =
 	| { type: 'hello'; version: string; simulating: string[]; values: Record<string, number> }
-	| { type: 'frame'; t: number; id: number; extended: boolean; data: string; name: string | null; signals: Record<string, number> }
+	| { type: 'frame'; t: number; id: number; extended: boolean; data: string; name: string | null; sender: string | null; signals: Record<string, number> }
 	| { type: 'ok'; cmd: string }
 	| { type: 'replayed'; frames: number }
 	| { type: 'error'; message: string; cmd: string | null };

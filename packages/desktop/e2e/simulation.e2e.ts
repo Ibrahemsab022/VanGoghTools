@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     07:08 PM, Friday, November 27, 2026
+ * Last Update:     04:07 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -34,7 +34,7 @@ if (!existsSync(BODY) && (process.env.VGT_REQUIRE_GCC === '1'))
 
 /******************* Tests *******************/
 
-test('runs BodyEcu next to a simulated DoorEcu: a set door turns the lamp on, a recording of it replays', async () =>
+test('runs BodyEcu next to a simulated DoorEcu: the trace in both modes, a set door turns the lamp on, a recording of it replays', async () =>
 {
 	test.skip(!existsSync(BODY), `${BODY} isn't built yet: build it with vgt build (examples/interior-light/commands.txt)`);
 
@@ -64,6 +64,23 @@ test('runs BodyEcu next to a simulated DoorEcu: a set door turns the lamp on, a 
 
 		/*booted, every door closed: the lamp is off*/
 		await expect(lamp).toContainText('LampState=0', { timeout: 10_000 });
+
+		/*the fixed row: DoorFrame is 1 byte from DoorEcu, which the simulator sends every 10 ms (the poll rides out a late one)*/
+		const door = window.getByTestId('frame-DoorFrame').locator('td');
+		await expect(door.nth(2)).toHaveText('1');
+		await expect(door.nth(4)).toHaveText('DoorEcu');
+		await expect.poll(async () => Number(await door.nth(7).textContent())).toBeGreaterThan(5);
+		await expect.poll(async () => Number(await door.nth(7).textContent())).toBeLessThan(50);
+
+		/*scrolling: a line per frame, the oldest dropped after the last 1000; back to fixed, one row per id again*/
+		await window.getByTestId('trace-scrolling').click();
+		await expect(window.getByTestId('frame-DoorFrame')).toHaveCount(0);
+		await expect.poll(() => window.getByTestId('line-DoorFrame').count()).toBeGreaterThan(1);
+		await expect.poll(() => window.locator('.trace tbody tr').count(), { timeout: 20_000 }).toBeGreaterThanOrEqual(1000);
+		await expect(window.locator('.trace tbody tr')).toHaveCount(1000);
+		await window.getByTestId('trace-fixed').click();
+		await expect(window.getByTestId('frame-DoorFrame')).toHaveCount(1);
+		await expect(window.getByTestId('line-DoorFrame')).toHaveCount(0);
 
 		/*a door opens while it's recorded: the lamp goes on, and stays on in the recording's last frames*/
 		await window.getByRole('button', { name: 'Record…' }).click();

@@ -4,7 +4,7 @@
 #  @author:         Ibrahim Saber
 #  @version:        1.0
 #  @date:           27-11-2026
-#  Last Update:     04:02 PM, Friday, November 27, 2026
+#  Last Update:     04:05 PM, Monday, November 30, 2026
 # ***************************************************************************************************
 # SPDX-License-Identifier: Apache-2.0
 
@@ -116,6 +116,7 @@ def test_says_hello_then_sends_every_frame_with_its_signals(serve):
 
     assert frame["id"] == 0x100 and frame["extended"] is False and frame["data"] == "0000"
     assert frame["name"] == "SpeedFrame" and frame["signals"] == {"VehicleSpeed": 0}
+    assert frame["sender"] == "SensorEcu"
     assert frame["t"] >= 0
 
 
@@ -146,8 +147,8 @@ def test_frames_from_others_and_unknown_ids_come_too(serve):
         other.shutdown()
         client.close()
 
-    assert (warning["name"], warning["signals"]) == ("WarningFrame", {"OverSpeed": 1})
-    assert unknown == {**unknown, "id": 0x1ABCDEF, "extended": True, "data": "DEAD", "name": None, "signals": {}}
+    assert (warning["name"], warning["signals"], warning["sender"]) == ("WarningFrame", {"OverSpeed": 1}, "DashboardEcu")
+    assert unknown == {**unknown, "id": 0x1ABCDEF, "extended": True, "data": "DEAD", "name": None, "sender": None, "signals": {}}
 
 
 def test_records_what_the_bus_carries_until_stop(serve, tmp_path):
