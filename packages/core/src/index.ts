@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     04:23 PM, Friday, November 27, 2026
+ * Last Update:     08:03 AM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -35,6 +35,8 @@ export { checkMappings, readSystemMappings } from './model/mapping.js';
 export { checkSystem, parseInteger, readCanClusters, readCanFrames, readEcuInstances, readISignalIPdus, readISignals, readSystems } from './model/system.js';
 export { checkReferences } from './model/references.js';
 export { checkEcucValues, loadBundledDefinitions } from './model/ecuc.js';
+export { readEcucConfig } from './model/ecuc-view.js';
+export type { EcucContainerView, EcucDefinitionInfo, EcucFieldView, EcucModuleView } from './model/ecuc-view.js';
 export { checkRteConfig } from './model/rte.js';
 export { checkModel } from './model/check.js';
 export { readModelTree } from './model/tree.js';

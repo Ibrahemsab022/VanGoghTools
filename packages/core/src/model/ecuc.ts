@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           14-11-2026
- * Last Update:     09:42 PM, Wednesday, November 25, 2026
+ * Last Update:     08:03 AM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -32,7 +32,7 @@ const STANDARD_PREFIX = '/AUTOSAR/EcucDefs/';
 export const TEXTUAL_DEFS: ReadonlySet<string> = new Set(['ECUC-ENUMERATION-PARAM-DEF', 'ECUC-STRING-PARAM-DEF', 'ECUC-MULTILINE-STRING-PARAM-DEF', 'ECUC-FUNCTION-NAME-DEF', 'ECUC-LINKER-SYMBOL-DEF']);
 
 /*[TPS_ECUC_02042] abstract destination types and the concrete elements that are one (RTE-EVENT--SUBTYPES-ENUM of the R22-11 schema)*/
-const SUBTYPES: Readonly<Record<string, readonly string[]>> = {
+export const SUBTYPES: Readonly<Record<string, readonly string[]>> = {
 	'RTE-EVENT': [
 		'ASYNCHRONOUS-SERVER-CALL-RETURNS-EVENT', 'BACKGROUND-EVENT', 'DATA-RECEIVE-ERROR-EVENT', 'DATA-RECEIVED-EVENT', 'DATA-SEND-COMPLETED-EVENT',
 		'DATA-WRITE-COMPLETED-EVENT', 'EXTERNAL-TRIGGER-OCCURRED-EVENT', 'INIT-EVENT', 'INTERNAL-TRIGGER-OCCURRED-EVENT', 'MODE-SWITCHED-ACK-EVENT',
