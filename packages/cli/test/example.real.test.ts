@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           07-11-2026
- * Last Update:     10:36 PM, Sunday, November 29, 2026
+ * Last Update:     09:04 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -165,6 +165,16 @@ describe.skipIf(xsdPath === undefined)('examples/interior-light/commands.txt - r
 	it('builds exactly the committed example, and it passes the schema and the model checks', async () =>
 	{
 		await replayExample(new URL('../../../examples/interior-light/', import.meta.url));
+	});
+}, 30_000);
+
+
+/*seatbelt: the tutorials' project (docs/tutorials/), two BOOLEAN signals in one I-PDU*/
+describe.skipIf(xsdPath === undefined)('examples/seatbelt/commands.txt - real R22-11 schema', () =>
+{
+	it('builds exactly the committed example, and it passes the schema and the model checks', async () =>
+	{
+		await replayExample(new URL('../../../examples/seatbelt/', import.meta.url));
 	});
 }, 30_000);
 

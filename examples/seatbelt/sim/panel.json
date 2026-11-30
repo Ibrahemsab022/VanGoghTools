@@ -1,0 +1,8 @@
+{
+	"format": 1,
+	"widgets": [
+		{ "type": "switch", "signal": "Occupied", "label": "Seat occupied" },
+		{ "type": "switch", "signal": "Buckled", "label": "Belt buckled" },
+		{ "type": "telltale", "signal": "Reminder", "label": "Fasten seatbelt", "icon": "warning" }
+	]
+}

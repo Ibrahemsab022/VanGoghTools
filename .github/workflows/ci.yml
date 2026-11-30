@@ -92,7 +92,7 @@ jobs:
 
       - run: pip install -e "simulator[test]"
 
-      - run: ruff check simulator examples/vehicle-speed/tests examples/interior-light/tests
+      - run: ruff check simulator examples/vehicle-speed/tests examples/interior-light/tests examples/seatbelt/tests
 
       - run: pytest simulator
         env:
@@ -112,6 +112,15 @@ jobs:
       - run: node packages/cli/dist/main.js build examples/interior-light --package /BodyEcu_Bsw --src examples/interior-light/src --out examples/interior-light/build/BodyEcu
 
       - run: pytest examples/interior-light/tests --html=reports/interior-light.html --self-contained-html --junitxml=reports/interior-light.xml -o junit_logging=system-out
+        env:
+          VGT_REQUIRE_GCC: '1'
+
+      # G7: the tutorials' seatbelt example, both ECUs build and the reminder test runs against the real ClusterEcu
+      - run: node packages/cli/dist/main.js build examples/seatbelt --package /SeatEcu_Bsw --src examples/seatbelt/src --out examples/seatbelt/build/SeatEcu
+
+      - run: node packages/cli/dist/main.js build examples/seatbelt --package /ClusterEcu_Bsw --src examples/seatbelt/src --out examples/seatbelt/build/ClusterEcu
+
+      - run: pytest examples/seatbelt/tests --html=reports/seatbelt.html --self-contained-html --junitxml=reports/seatbelt.xml -o junit_logging=system-out
         env:
           VGT_REQUIRE_GCC: '1'
 

@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "generator": "VanGoghTools 0.0.1",
+  "autosar": "R22-11",
+  "system": "/System/SeatbeltSystem",
+  "channels": [
+    {
+      "path": "/Network/CarCan/CarCan_Channel",
+      "baudrate": 500000,
+      "frames": [
+        {
+          "name": "SeatFrame",
+          "path": "/Frames/SeatFrame",
+          "id": 256,
+          "extended": false,
+          "length": 1,
+          "senders": [
+            "SeatEcu"
+          ],
+          "receivers": [
+            "ClusterEcu"
+          ],
+          "pdus": [
+            {
+              "name": "SeatPdu",
+              "path": "/Pdus/SeatPdu",
+              "startPosition": 0,
+              "length": 1,
+              "signals": [
+                {
+                  "name": "Occupied",
+                  "path": "/Signals/Occupied",
+                  "startPosition": 0,
+                  "length": 1,
+                  "byteOrder": "MOST-SIGNIFICANT-BYTE-LAST",
+                  "systemSignal": "/Signals/Occupied_System"
+                },
+                {
+                  "name": "Buckled",
+                  "path": "/Signals/Buckled",
+                  "startPosition": 1,
+                  "length": 1,
+                  "byteOrder": "MOST-SIGNIFICANT-BYTE-LAST",
+                  "systemSignal": "/Signals/Buckled_System"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ReminderFrame",
+          "path": "/Frames/ReminderFrame",
+          "id": 512,
+          "extended": false,
+          "length": 1,
+          "senders": [
+            "ClusterEcu"
+          ],
+          "receivers": [
+            "SeatEcu"
+          ],
+          "pdus": [
+            {
+              "name": "ReminderPdu",
+              "path": "/Pdus/ReminderPdu",
+              "startPosition": 0,
+              "length": 1,
+              "signals": [
+                {
+                  "name": "Reminder",
+                  "path": "/Signals/Reminder",
+                  "startPosition": 0,
+                  "length": 1,
+                  "byteOrder": "MOST-SIGNIFICANT-BYTE-LAST",
+                  "systemSignal": "/Signals/Reminder_System"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

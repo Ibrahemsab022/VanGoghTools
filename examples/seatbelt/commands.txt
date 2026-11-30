@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# VanGoghTools example "seatbelt", built only with vgt commands. It's the project of the tutorials in docs/tutorials/,
+# which build it step by step in the desktop app and show these commands next to each step.
+# Run them one by one inside an empty folder (after "vgt schema fetch" once). The result is exactly
+# the .arxml files next to this one (minus the comment lines at their top) and the files in gen/, bsw/ and rte/.
+# A CI test replays this file and compares, so it can't drift from the example.
+#
+# SeatEcu sends whether the seat is occupied and whether its belt is buckled, ClusterEcu turns the seatbelt reminder
+# on while the seat is occupied and the belt isn't buckled.
+
+# 1. The data types: boolean comes from Platform_Types.h, SeatState_T (1 = occupied / buckled) and Reminder_T (1 = on)
+#    are our own names for it.
+vgt datatype new DataTypes.arxml /DataTypes/boolean
+vgt datatype new DataTypes.arxml /DataTypes/SeatState_T --type-of /DataTypes/boolean
+vgt datatype new DataTypes.arxml /DataTypes/Reminder_T --type-of /DataTypes/boolean
+
+# 2. The sender/receiver interfaces: the seat's two states travel together, the reminder on its own.
+vgt interface new Interfaces.arxml /Interfaces/Seat_If --data Occupied:/DataTypes/SeatState_T --data Buckled:/DataTypes/SeatState_T
+vgt interface new Interfaces.arxml /Interfaces/Reminder_If --data Reminder:/DataTypes/Reminder_T
+
+# 3. The seat sensor: sends the seat every 10 ms.
+vgt swc new SeatSensor.arxml /Swcs/SeatSensor
+vgt port add SeatSensor.arxml /Swcs/SeatSensor SeatOut --provides /Interfaces/Seat_If
+vgt runnable add SeatSensor.arxml /Swcs/SeatSensor SeatSensor_Run --sends SeatOut/Occupied --sends SeatOut/Buckled
+vgt event add SeatSensor.arxml /Swcs/SeatSensor Ev_10ms --timing 0.01 --starts SeatSensor_Run
+
+# 4. The seatbelt reminder: reads the seat every 10 ms and sends the reminder.
+vgt swc new SeatbeltReminder.arxml /Swcs/SeatbeltReminder
+vgt port add SeatbeltReminder.arxml /Swcs/SeatbeltReminder SeatIn --requires /Interfaces/Seat_If
+vgt port add SeatbeltReminder.arxml /Swcs/SeatbeltReminder ReminderOut --provides /Interfaces/Reminder_If
+vgt runnable add SeatbeltReminder.arxml /Swcs/SeatbeltReminder SeatbeltReminder_Run --receives SeatIn/Occupied --receives SeatIn/Buckled --sends ReminderOut/Reminder
+vgt event add SeatbeltReminder.arxml /Swcs/SeatbeltReminder Ev_10ms --timing 0.01 --starts SeatbeltReminder_Run
+
+# 5. The composition: one component per SWC, and the connector that wires the seat to the reminder.
+vgt composition new Composition.arxml /Compositions/Seatbelt
+vgt component add Composition.arxml /Compositions/Seatbelt Seat --type /Swcs/SeatSensor
+vgt component add Composition.arxml /Compositions/Seatbelt Warning --type /Swcs/SeatbeltReminder
+vgt connector add Composition.arxml /Compositions/Seatbelt SeatState --provider Seat/SeatOut --requester Warning/SeatIn
+
+# 6. The system and its CAN network: two ECUs on a 500 kbit/s bus. Occupied and Buckled are 1-bit signals at bits 0
+#    and 1 of the 1-byte SeatPdu, in frame 0x100 from SeatEcu to ClusterEcu. The reminder is a 1-bit signal in frame
+#    0x200; a frame needs a receiver, so SeatEcu receives it (no SWC there reads it).
+vgt system new Network.arxml /System/SeatbeltSystem --root /Compositions/Seatbelt
+vgt ecu new Network.arxml /Ecus/SeatEcu
+vgt ecu new Network.arxml /Ecus/ClusterEcu
+vgt can new Network.arxml /Network/CarCan --baudrate 500000 --ecus /Ecus/SeatEcu,/Ecus/ClusterEcu
+vgt signal new Network.arxml /Signals/Occupied --length 1
+vgt signal new Network.arxml /Signals/Buckled --length 1
+vgt pdu new Network.arxml /Pdus/SeatPdu --length 1 --signal /Signals/Occupied@0 --signal /Signals/Buckled@1
+vgt frame new Network.arxml /Frames/SeatFrame --can /Network/CarCan --id 0x100 --pdu /Pdus/SeatPdu --sender /Ecus/SeatEcu --receivers /Ecus/ClusterEcu
+vgt signal new Network.arxml /Signals/Reminder --length 1
+vgt pdu new Network.arxml /Pdus/ReminderPdu --length 1 --signal /Signals/Reminder@0
+vgt frame new Network.arxml /Frames/ReminderFrame --can /Network/CarCan --id 0x200 --pdu /Pdus/ReminderPdu --sender /Ecus/ClusterEcu --receivers /Ecus/SeatEcu
+
+# 7. The mapping: each sent data element travels as its own system signal (mapped on the sender's port), the seat
+#    sensor runs on SeatEcu and the reminder on ClusterEcu.
+vgt map data Network.arxml /System/SeatbeltSystem Seat/SeatOut/Occupied --signal /Signals/Occupied_System
+vgt map data Network.arxml /System/SeatbeltSystem Seat/SeatOut/Buckled --signal /Signals/Buckled_System
+vgt map data Network.arxml /System/SeatbeltSystem Warning/ReminderOut/Reminder --signal /Signals/Reminder_System
+vgt map swc Network.arxml /System/SeatbeltSystem Seat --ecu /Ecus/SeatEcu
+vgt map swc Network.arxml /System/SeatbeltSystem Warning --ecu /Ecus/ClusterEcu
+
+# 8. What each ECU runs, sends and receives: the readable view and the ECU_EXTRACT.
+vgt extract . --ecu /Ecus/SeatEcu --out extract/SeatEcu.txt
+vgt extract . --ecu /Ecus/ClusterEcu --out extract/ClusterEcu.txt
+vgt extract . --ecu /Ecus/SeatEcu --out extract/SeatEcu.arxml
+vgt extract . --ecu /Ecus/ClusterEcu --out extract/ClusterEcu.arxml
+
+# 9. The BSW configuration of each ECU, derived from the model (Com, PduR, CanIf, Can, EcuC, Os, Rte, EcuM, Det).
+vgt config derive SeatEcu_Bsw.arxml --ecu /Ecus/SeatEcu
+vgt config derive ClusterEcu_Bsw.arxml --ecu /Ecus/ClusterEcu
+
+# 10. The RTE contract-phase headers: what src/SeatSensor.c and src/SeatbeltReminder.c compile against.
+vgt generate contract . --out gen
+
+# 11. The BSW configuration of each ECU as C (the <Module>_Cfg.h headers and the runtime's tables).
+vgt generate config . --package /SeatEcu_Bsw --out bsw/SeatEcu
+vgt generate config . --package /ClusterEcu_Bsw --out bsw/ClusterEcu
+
+# 12. The RTE of each ECU.
+vgt generate rte . --package /SeatEcu_Bsw --out rte/SeatEcu
+vgt generate rte . --package /ClusterEcu_Bsw --out rte/ClusterEcu
+
+# 13. The build folder of each ECU ("vgt build" with the same arguments also runs make).
+vgt generate build . --package /SeatEcu_Bsw --src src --out build/SeatEcu
+vgt generate build . --package /ClusterEcu_Bsw --src src --out build/ClusterEcu
+
+# 14. The bus for the simulator. "vgt-sim run sim/bus.json --simulate SeatEcu --set Occupied=1" then sits someone down
+#     next to the ClusterEcu executable, without a buckled belt.
+vgt export bus . --out sim/bus.json
+
+# 15. A test of the reminder from the bus (tests/test_seatbelt.py, pytest with the simulator installed:
+#     pip install -e "simulator[test]"): the simulator plays SeatEcu and goes through the four seat states, waiting for
+#     Reminder each time, within 100 ms. Build ClusterEcu with "vgt build" (step 13), then
+#       pytest tests --html=reports/seatbelt.html --self-contained-html --junitxml=reports/seatbelt.xml
+
+# 16. The panel of the desktop app's Simulation tab (sim/panel.json, written by hand, no vgt command): a switch for
+#     each seat state and the reminder's telltale.
