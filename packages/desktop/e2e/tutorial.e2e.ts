@@ -1,11 +1,11 @@
 /***************************************************************************************************
  * @file:           tutorial.e2e.ts
  * @brief:          The tutorials' app steps against the real app: 01-03 from an empty folder give examples/seatbelt,
- * 					and with VGT_SCREENSHOTS=1 the pictures of docs/tutorials/img are taken on the way
+ * 					and with VGT_SCREENSHOTS=1 the pictures of docs/tutorials/img are taken on the way (04's too)
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     09:22 PM, Monday, November 30, 2026
+ * Last Update:     09:32 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -30,6 +30,8 @@ import { addRows, committedWithoutComments, submit } from './helpers.js';
 /*resolve() drops the trailing separator, see smoke.e2e.ts (CI run 46031180800)*/
 const APP = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SEATBELT = fileURLToPath(new URL('../../../examples/seatbelt', import.meta.url));
+const INTERIOR = fileURLToPath(new URL('../../../examples/interior-light', import.meta.url));
+const BODY = join(INTERIOR, 'build', 'BodyEcu', (process.platform === 'win32') ? 'BodyEcu.exe' : 'BodyEcu');
 const IMAGES = fileURLToPath(new URL('../../../docs/tutorials/img', import.meta.url));
 const ECUS = ['SeatEcu', 'ClusterEcu'];
 
@@ -309,6 +311,45 @@ test('tutorials 01-03 in the app, mistakes included, build exactly examples/seat
 
 		expect(readFileSync(join(folder, 'sim', 'bus.json'), 'utf8')).toBe(readFileSync(join(SEATBELT, 'sim', 'bus.json'), 'utf8'));
 		expect(existsSync(join(folder, 'extract'))).toBe(false);
+	}
+
+	finally
+	{
+		await app.close();
+		rmSync(parent, { recursive: true, force: true });
+	}
+});
+
+
+test('tutorial 04\'s picture: interior-light\'s panel with a door open and the real BodyEcu answering', async () =>
+{
+	/*panel.e2e tests the panel, this only takes the picture*/
+	test.skip(!SCREENSHOTS || !HAS_SIM || !existsSync(BODY), 'only with VGT_SCREENSHOTS=1, vgt-sim and a built BodyEcu');
+
+	/*a copy, so the picture shows no path of the machine it was taken on*/
+	const parent = mkdtempSync(join(tmpdir(), 'vgt-tutorial-e2e-'));
+	const folder = join(parent, 'interior-light');
+	const bus = String(40000 + Math.floor(Math.random() * 20000));
+
+	cpSync(INTERIOR, folder, { recursive: true });
+
+	const app = await electron.launch({ args: [APP, '--project', folder], env: { ...process.env, VGT_VCAN_BUS: bus }, colorScheme: 'light', timeout: 30_000 });
+
+	try
+	{
+		const window = await app.firstWindow();
+
+		await window.setViewportSize({ width: 1280, height: 800 });
+		await window.getByRole('button', { name: 'Simulation' }).click();
+		await window.getByTestId('role-BodyEcu').selectOption('run');
+		await window.getByTestId('role-DoorEcu').selectOption('simulate');
+		await window.getByRole('button', { name: 'Start' }).click();
+		await expect(window.getByTestId('frame-LampFrame')).toContainText('LampState=0', { timeout: 10_000 });
+
+		await window.getByTestId('door-FrontLeft').click();
+		await expect(window.getByTestId('lamp-LampState')).toHaveAttribute('data-on', 'true');
+		await shot(window, '04-panel');
+		await window.getByRole('button', { name: 'Stop' }).click();
 	}
 
 	finally
