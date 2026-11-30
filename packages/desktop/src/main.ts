@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     03:25 PM, Monday, November 30, 2026
+ * Last Update:     03:57 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -126,8 +126,9 @@ async function stopSimulation(): Promise<void>
  */
 async function createWindow(): Promise<void>
 {
-	/*no OS title bar: the page's own bar (logo, tabs) takes its place, the OS keeps drawing minimize/maximize/close over its right end;
-	  the colours match the bar's in app.css, light or dark like the OS*/
+	/*no OS title bar on Windows and macOS: the page's own bar (logo, tabs) takes its place, the OS keeps drawing minimize/maximize/close
+	  over its end; the colours match the bar's in app.css, light or dark like the OS. Linux keeps its own title bar: with it hidden,
+	  maximize misbehaves under some window managers (WSLg snaps the window to the side and it stops responding)*/
 	const overlay = (): Electron.TitleBarOverlay => (nativeTheme.shouldUseDarkColors ? { color: '#0f1115', symbolColor: '#e5e7eb', height: 44 } : { color: '#e9ecf1', symbolColor: '#1a1d23', height: 44 });
 
 	const window = new BrowserWindow({
@@ -135,15 +136,15 @@ async function createWindow(): Promise<void>
 		height: 800,
 		title: 'VanGoghTools',
 		icon: join(import.meta.dirname, '..', 'assets', 'logo.png'),
-		titleBarStyle: 'hidden',
-		...((process.platform === 'darwin') ? {} : { titleBarOverlay: overlay() }),
+		...((process.platform === 'linux') ? {} : { titleBarStyle: 'hidden' }),
+		...((process.platform === 'win32') ? { titleBarOverlay: overlay() } : {}),
 		webPreferences: { preload: join(import.meta.dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
 	});
 
 	/*the OS switched between light and dark while the app runs*/
 	const follow = (): void =>
 	{
-		if (process.platform !== 'darwin')
+		if (process.platform === 'win32')
 		{
 			window.setTitleBarOverlay(overlay());
 		}
