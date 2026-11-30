@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     09:02 PM, Monday, November 30, 2026
+ * Last Update:     09:13 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -164,6 +164,38 @@ export async function generateProject(folder: string, packagePath: string, run?:
 		const made = await makeBuild(join(folder, buildFolder), build.ecu, run);
 
 		return { ok: made.ok, lines: [...lines, generated, ...made.lines], issues: [] };
+	}
+
+	catch (error)
+	{
+		return { ok: false, lines: [(error instanceof Error) ? error.message : String(error)], issues: [] };
+	}
+}
+
+
+/**
+ * 	Description:                This Function is used to write the contract-phase headers, like vgt generate contract . --out gen:
+ * 								what the application code compiles against before any ECU is configured
+ * 	Parameters:                 - folder: the project folder
+ * 	Returns:                    - GenerateResult: the line naming the headers, or the issues; nothing is written on any issue
+ * 	Preconditions:              - None
+ * 	Side effects:               Writes gen/
+ * 	Post Conditions:            The same files as the vgt command (rule 11, byte-identical)
+ * 	Synch/Asynch:               Synch.
+ */
+export function generateContractHeaders(folder: string): GenerateResult
+{
+	try
+	{
+		const result = generateContract(arxmlOf(folder), VERSION);
+
+		if (result.issues.length > 0)
+		{
+			return { ok: false, lines: ['Nothing was generated, fix these first:'], issues: result.issues };
+		}
+
+		writeAll(join(folder, 'gen'), result.files);
+		return { ok: true, lines: [`Generated ${result.files.length} contract-phase headers in gen: ${names(result.files)}`], issues: [] };
 	}
 
 	catch (error)

@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     09:02 PM, Monday, November 30, 2026
+ * Last Update:     09:13 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -19,7 +19,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { author, findSchema, generateBuild, loadSchemaIndex, loadSubtypes, schemaCacheDir, VERSION } from '@vangoghtools/core';
 import type { AuthorAction, ProgramResult } from '@vangoghtools/core';
 
-import { exportBus, generateProject } from '../src/config.js';
+import { exportBus, generateContractHeaders, generateProject } from '../src/config.js';
 import { editProject } from '../src/design.js';
 import { loadProject } from '../src/project.js';
 
@@ -213,6 +213,23 @@ describe('generateProject', () =>
 		const result = await generateProject(folder, '/DoorEcu_Bsw', () => { throw new Error('make must not run'); });
 
 		expect(result.ok).toBe(false);
+	});
+});
+
+
+describe('generateContractHeaders', () =>
+{
+	it('writes what vgt generate contract writes, with no ECU configured yet', () =>
+	{
+		const folder = exampleCopy(false);
+
+		for (const name of readdirSync(folder).filter((file) => file.endsWith('_Bsw.arxml') || (file === 'Network.arxml')))
+		{
+			rmSync(join(folder, name));
+		}
+
+		expect(generateContractHeaders(folder)).toMatchObject({ ok: true, issues: [] });
+		expect(filesOf(join(folder, 'gen'))).toEqual(filesOf(join(EXAMPLE, 'gen')));
 	});
 });
 

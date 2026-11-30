@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     08:48 PM, Monday, November 30, 2026
+ * Last Update:     09:13 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -19,7 +19,7 @@ import type { Design as DesignModel, EditResult } from '../design.js';
 import type { Project } from '../project.js';
 
 import { CompositionDiagram } from './CompositionDiagram.js';
-import { AddComponent, AddConnector, AddEvent, AddPort, AddRunnable, MapComponent, MapData, NewCan, NewDataType, NewEcu, NewFrame, NewInterface, NewPdu, NewSignal, NewSystem, NewType } from './DesignForms.js';
+import { AddComponent, AddConnector, AddEvent, AddPort, AddRunnable, EditForm, MapComponent, MapData, NewCan, NewDataType, NewEcu, NewFrame, NewInterface, NewPdu, NewSignal, NewSystem, NewType } from './DesignForms.js';
 import type { Edit } from './DesignForms.js';
 
 
@@ -218,6 +218,14 @@ export function Design({ project, onProject }: { project: Extract<Project, { kin
 		return answer.result.ok;
 	};
 
+	const generateContract = async (): Promise<boolean> =>
+	{
+		const answer = await window.vgt.generateContract();
+
+		setResult({ ok: answer.ok, message: answer.lines.join('\n'), issues: answer.issues });
+		return answer.ok;
+	};
+
 	/*a removed element's details go away with it*/
 	const swc = (selection?.kind === 'component') ? design.components.find((item) => item.path === selection.path) : undefined;
 	const composition = (selection?.kind === 'composition') ? design.compositions.find((item) => item.path === selection.path) : undefined;
@@ -320,6 +328,14 @@ export function Design({ project, onProject }: { project: Extract<Project, { kin
 					<NewFrame design={design} edit={edit} />
 					<MapComponent design={design} edit={edit} />
 					<MapData design={design} edit={edit} />
+				</div>
+
+				<h3>Contract phase</h3>
+				<div className="forms">
+					{/*vgt generate contract: the headers the application code is written against, no ECU needed yet*/}
+					<EditForm open label="Generate contract headers" button="Generate" submit={generateContract} reset={() => undefined}>
+						<span className="kind">gen/Rte_&lt;Swc&gt;.h, Rte_&lt;Swc&gt;_Type.h, Std_Types.h, …</span>
+					</EditForm>
 				</div>
 			</div>
 		</section>

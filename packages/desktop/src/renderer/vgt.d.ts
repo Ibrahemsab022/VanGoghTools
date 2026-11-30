@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     09:02 PM, Monday, November 30, 2026
+ * Last Update:     09:13 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -39,6 +39,9 @@ declare global
 			/*vgt generate contract/config/rte/build for one ECU package (gen/, bsw/<Ecu>, rte/<Ecu>, build/<Ecu>),
 			  make = true builds it afterwards like vgt build*/
 			generate: (packagePath: string, make: boolean) => Promise<{ result: GenerateResult; project: Project | null }>;
+
+			/*vgt generate contract . --out gen*/
+			generateContract: () => Promise<GenerateResult>;
 
 			/*vgt export bus . --out sim/bus.json*/
 			exportBus: () => Promise<GenerateResult>;

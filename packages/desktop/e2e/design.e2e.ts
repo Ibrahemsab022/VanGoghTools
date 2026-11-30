@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     08:48 PM, Monday, November 30, 2026
+ * Last Update:     09:13 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -165,6 +165,16 @@ test('building interior-light\'s model and network in the Design tab writes exac
 		await submit(window, 'Add component', { Name: 'Light', Type: '/Swcs/InteriorLight' }, 'Added SW-COMPONENT-PROTOTYPE /Compositions/InteriorLight/Light to Composition.arxml');
 		await submit(window, 'Add connector', { Name: 'DoorStates', Provider: 'Doors/DoorsOut', Requester: 'Light/DoorsIn' }, 'Added ASSEMBLY-SW-CONNECTOR /Compositions/InteriorLight/DoorStates to Composition.arxml');
 
+		/*10. vgt generate contract, already possible here: the headers need the SWCs only, no ECU*/
+		await window.getByRole('form', { name: 'Generate contract headers' }).getByRole('button', { name: 'Generate' }).click();
+		await expect(window.getByTestId('edit-result')).toContainText('contract-phase headers in gen: ');
+		expect(readdirSync(join(folder, 'gen')).sort()).toEqual(readdirSync(join(INTERIOR, 'gen')).sort());
+
+		for (const name of readdirSync(join(INTERIOR, 'gen')))
+		{
+			expect(readFileSync(join(folder, 'gen', name), 'utf8'), name).toBe(readFileSync(join(INTERIOR, 'gen', name), 'utf8'));
+		}
+
 		/*6. the system and its CAN network, Network.arxml is the default file*/
 		await submit(window, 'New system', { Path: '/System/InteriorLightSystem', 'Root composition': '/Compositions/InteriorLight' }, 'Added SYSTEM /System/InteriorLightSystem to Network.arxml');
 		await submit(window, 'New ECU', { Path: '/Ecus/DoorEcu' }, 'Added ECU-INSTANCE /Ecus/DoorEcu to Network.arxml');
@@ -209,7 +219,7 @@ test('building interior-light\'s model and network in the Design tab writes exac
 			'Added SWC-TO-ECU-MAPPING /System/InteriorLightSystem/InteriorLightSystem_Mapping/Light_To_BodyEcu to Network.arxml');
 
 		/*byte for byte what the vgt commands wrote, and nothing else*/
-		expect(readdirSync(folder).sort()).toEqual(MODEL_FILES);
+		expect(readdirSync(folder).sort()).toEqual([...MODEL_FILES, 'gen'].sort());
 
 		for (const name of MODEL_FILES)
 		{

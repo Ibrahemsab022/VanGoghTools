@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     09:02 PM, Monday, November 30, 2026
+ * Last Update:     09:13 PM, Monday, November 30, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -19,7 +19,7 @@ import type { WebContents } from 'electron';
 import { listBusEcus } from '@vangoghtools/core';
 import type { AuthorAction, ProgramResult } from '@vangoghtools/core';
 
-import { exportBus, generateProject } from './config.js';
+import { exportBus, generateContractHeaders, generateProject } from './config.js';
 import type { GenerateResult } from './config.js';
 import { editProject } from './design.js';
 import type { EditResult } from './design.js';
@@ -244,6 +244,10 @@ ipcMain.handle('project:generate', async (_event, packagePath: string, make: boo
 	current = loadProject(folder);
 	return { result, project: current };
 });
+
+/*vgt generate contract . --out gen, from the Design tab: the headers the application code compiles against*/
+ipcMain.handle('project:generateContract', (): GenerateResult =>
+	(((current === null) || (current.kind !== 'loaded')) ? { ok: false, lines: ['Open a project folder first.'], issues: [] } : generateContractHeaders(current.folder)));
 
 /*vgt export bus . --out sim/bus.json, what the Simulation tab runs on*/
 ipcMain.handle('project:exportBus', (): GenerateResult =>
