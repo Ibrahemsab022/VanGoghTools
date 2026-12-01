@@ -42,7 +42,7 @@ You need:
 Get VanGoghTools and build it:
 
 ```bash
-git clone <the VanGoghTools repository> VanGoghTools
+git clone https://github.com/Ibrahemsab022/VanGoghTools.git
 cd VanGoghTools
 npm install
 npm run build
@@ -78,7 +78,7 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e "simulator[test]"
 ```
 
-Start the desktop app with the environment active, so it finds the simulator:
+Start the desktop app. It finds the simulator in `.venv` by itself:
 
 ```bash
 npm start -w @vangoghtools/desktop
