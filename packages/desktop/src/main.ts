@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     09:13 PM, Monday, November 30, 2026
+ * Last Update:     06:51 PM, Tuesday, December 1, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -26,7 +26,7 @@ import type { EditResult } from './design.js';
 import { loadPanel } from './panel.js';
 import { loadProject } from './project.js';
 import type { Project } from './project.js';
-import { Simulation } from './simulation.js';
+import { Simulation, simulatorCommand } from './simulation.js';
 import type { EcuRole, SimMessage } from './simulation.js';
 
 
@@ -274,7 +274,8 @@ ipcMain.handle('sim:start', async (event, roles: Record<string, EcuRole>) =>
 
 	try
 	{
-		simulation = await Simulation.start(current.folder, ecus, queueMessage);
+		/*dist/ is in packages/desktop, the repo is two folders up from the package*/
+		simulation = await Simulation.start(current.folder, ecus, queueMessage, simulatorCommand(resolve(import.meta.dirname, '..', '..', '..'), process.platform));
 		replaySources = ecus.filter((ecu) => ecu.role === 'off').map((ecu) => ecu.name);
 		return { ok: true, message: '' };
 	}

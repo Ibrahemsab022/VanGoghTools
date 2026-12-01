@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     05:30 PM, Monday, November 30, 2026
+ * Last Update:     06:51 PM, Tuesday, December 1, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,8 +12,10 @@
 
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import type { Socket } from 'node:net';
+import { join } from 'node:path';
 
 import { busFile } from '@vangoghtools/core';
 
@@ -40,7 +42,7 @@ const READY = /^vgt-sim serve on 127\.0\.0\.1:(\d+),/;
 /*Python starts in well under a second, this only catches a serve that hangs*/
 const START_TIMEOUT_MS = 20_000;
 
-const INSTALL_HINT = 'The app runs the simulator as "vgt-sim", but it isn\'t on PATH. Install it with "pip install -e simulator" (in the repo, in the Python environment the app starts from), then start the simulation again.';
+const INSTALL_HINT = 'The app runs the simulator as "vgt-sim", but it isn\'t in the repo\'s .venv or on PATH. Install it with "pip install -e simulator" (in the repo, in its .venv), then start the simulation again.';
 
 
 /******************* Public API *******************/
@@ -81,6 +83,25 @@ export function parseReadyLine(line: string): number | null
 {
 	const match = READY.exec(line);
 	return (match === null) ? null : Number(match[1]);
+}
+
+
+/**
+ * 	Description:                This Function is used to find the simulator: the one in the repo's .venv (the README's
+ * 								setup) when it's there, so the app doesn't need the environment activated, else vgt-sim on PATH
+ * 	Parameters:                 - repo: the repository folder the app runs from
+ * 								- platform: process.platform, Windows keeps the venv's programs in Scripts\ as .exe
+ * 	Returns:                    - string: what Simulation.start runs
+ * 	Preconditions:              - None
+ * 	Side effects:               Looks for the file
+ * 	Post Conditions:            None
+ * 	Synch/Asynch:               Synch.
+ */
+export function simulatorCommand(repo: string, platform: NodeJS.Platform): string
+{
+	const venv = (platform === 'win32') ? join(repo, '.venv', 'Scripts', 'vgt-sim.exe') : join(repo, '.venv', 'bin', 'vgt-sim');
+
+	return existsSync(venv) ? venv : 'vgt-sim';
 }
 
 

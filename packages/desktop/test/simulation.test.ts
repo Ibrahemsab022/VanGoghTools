@@ -4,19 +4,19 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     12:56 PM, Monday, November 30, 2026
+ * Last Update:     06:51 PM, Tuesday, December 1, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
 /******************* Includes *******************/
 
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { lineSplitter, parseReadyLine, Simulation } from '../src/simulation.js';
+import { lineSplitter, parseReadyLine, Simulation, simulatorCommand } from '../src/simulation.js';
 
 
 /******************* Helpers *******************/
@@ -77,6 +77,25 @@ describe('parseReadyLine', () =>
 
 
 /******************* Simulation.start *******************/
+
+describe('simulatorCommand', () =>
+{
+	it('takes the repo\'s .venv simulator when it\'s there, else vgt-sim from PATH', () =>
+	{
+		const repo = tempFolder();
+		expect(simulatorCommand(repo, 'linux')).toBe('vgt-sim');
+
+		mkdirSync(join(repo, '.venv', 'bin'), { recursive: true });
+		writeFileSync(join(repo, '.venv', 'bin', 'vgt-sim'), '');
+		expect(simulatorCommand(repo, 'linux')).toBe(join(repo, '.venv', 'bin', 'vgt-sim'));
+		expect(simulatorCommand(repo, 'win32')).toBe('vgt-sim');
+
+		mkdirSync(join(repo, '.venv', 'Scripts'), { recursive: true });
+		writeFileSync(join(repo, '.venv', 'Scripts', 'vgt-sim.exe'), '');
+		expect(simulatorCommand(repo, 'win32')).toBe(join(repo, '.venv', 'Scripts', 'vgt-sim.exe'));
+	});
+});
+
 
 describe('Simulation.start', () =>
 {
