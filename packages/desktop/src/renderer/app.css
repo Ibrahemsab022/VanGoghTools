@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           27-11-2026
- * Last Update:     09:02 PM, Monday, November 30, 2026
+ * Last Update:     06:04 PM, Tuesday, December 1, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -888,7 +888,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 /*a checkbox sits before its text, on one line*/
 .edit-form > label.check { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
 
-.edit-form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/*minmax(0, 1fr), not 1fr: a plain 1fr column grows to its longest option (/DataTypes/SeatState_T) and the field sticks out of the card*/
+.edit-form .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 
 .edit-form button[type="submit"] { align-self: flex-start; margin-top: 2px; }
 
