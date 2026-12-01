@@ -51,8 +51,8 @@ Add, in this order:
 4. The reminder the same way: signal `/Signals/Reminder` (1 bit), PDU `/Pdus/ReminderPdu` (1 byte, `Reminder` at bit
    0), frame `/Frames/ReminderFrame` with id `0x200` from `ClusterEcu` to `SeatEcu`.
 
-A frame needs at least one receiver, and no SWC on SeatEcu reads the reminder, but a real seat module might, to
-light a small lamp in the seat. That's why SeatEcu receives it.
+A frame needs at least one receiver. ClusterEcu sends this one, so SeatEcu, the only other ECU, receives it, even
+though none of its SWCs reads the reminder.
 
 ```sh
 vgt signal new Network.arxml /Signals/Occupied --length 1
