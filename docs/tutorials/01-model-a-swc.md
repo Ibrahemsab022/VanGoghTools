@@ -214,7 +214,29 @@ vgt generate contract . --out gen
 
 ## 8. Write the code
 
-Make a folder `src` with one C file per SWC, named after it. The RTE will call the runnables by their names.
+The generator writes only the headers. You write the `.c` files yourself: make a folder `src` with one C file per
+SWC, named after it. Each file:
+
+- includes its SWC's header, `Rte_<Swc>.h`,
+- defines one function per runnable, with the runnable's name (the RTE calls it by that name),
+- talks to other SWCs only through the calls in that header:
+  - `Rte_Write_<Port>_<Data>(value)` sends a value,
+  - `Rte_Read_<Port>_<Data>(&value)` gets the last value received, and returns `RTE_E_OK` when it's valid.
+
+`src/SeatSensor.c`, the part that matters:
+
+```c
+#include "Rte_SeatSensor.h"
+
+void SeatSensor_Run(void)
+{
+	(void)Rte_Write_SeatOut_Occupied(0u);
+	(void)Rte_Write_SeatOut_Buckled(0u);
+}
+```
+
+It always sends "empty, unbuckled": a virtual ECU has no seat mat or belt switch. In tutorial 03 the simulator sends
+the seat's values instead.
 
 `src/SeatbeltReminder.c`, the part that matters:
 
@@ -243,9 +265,9 @@ void SeatbeltReminder_Run(void)
 }
 ```
 
-`src/SeatSensor.c` writes both seat states as 0. The virtual ECU has no seat mat and no belt switch, so in tutorial
-03 the simulator plays the seat instead. Copy both files, with their file headers and memory-mapping lines, from
-[`examples/seatbelt/src/`](../../examples/seatbelt/src/).
+The full files in [`examples/seatbelt/src/`](../../examples/seatbelt/src/) also have a file header and two
+memory-mapping blocks (`#define SeatSensor_START_SEC_CODE` + `#include "SeatSensor_MemMap.h"`) around the runnable,
+which put its code in the SWC's memory section. Copy both files from there.
 
 If you use VS Code, the VanGoghTools extension completes `Rte_` with exactly the calls in your SWC's header, and
 shows their documentation on hover (see [tutorial 04](04-interior-light.md#vs-code)).
@@ -257,7 +279,11 @@ gcc -std=c99 -pedantic -Wall -Wextra -Werror -I gen -c src/SeatSensor.c -o SeatS
 gcc -std=c99 -pedantic -Wall -Wextra -Werror -I gen -c src/SeatbeltReminder.c -o SeatbeltReminder.o
 ```
 
-No output means it compiled. Try calling something that isn't in your contract, like
+No output means it compiled. If gcc says `implicit declaration of function 'Rte_Read_SeatIn_Buckled'`, the
+runnable is missing that data access, so its header has no such call. Fix the runnable (step 5), generate again and
+recompile.
+
+Try calling something that isn't in your contract, like
 `Rte_Write_SeatOut_Occupied(1u)` from `SeatbeltReminder.c`, and gcc stops you: that SWC has no such port. The
 contract is the model, enforced by the compiler.
 
