@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           26-11-2026
- * Last Update:     12:56 PM, Monday, November 30, 2026
+ * Last Update:     06:51 PM, Tuesday, December 1, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -159,7 +159,7 @@ describe('listBusEcus', () =>
 	it('explains a project without sim/bus.json, and one that isn\'t JSON', () =>
 	{
 		const folder = tempFolder();
-		expect(listBusEcus(folder)).toEqual({ kind: 'missing', message: expect.stringContaining('vgt export bus') });
+		expect(listBusEcus(folder)).toEqual({ kind: 'missing', message: expect.stringContaining('Export bus in the app, or "vgt export bus" on the command line') });
 
 		mkdirSync(join(folder, 'sim'));
 		writeFileSync(join(folder, 'sim', 'bus.json'), '{ not json');

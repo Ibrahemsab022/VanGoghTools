@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           26-11-2026
- * Last Update:     12:56 PM, Monday, November 30, 2026
+ * Last Update:     06:50 PM, Tuesday, December 1, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -243,7 +243,7 @@ export function listBusEcus(folder: string): BusEcus
 
 	if (!existsSync(file))
 	{
-		return { kind: 'missing', message: `There's no ${join('sim', 'bus.json')} in this project, so there's no bus to simulate. Write it from the model with "vgt export bus" (see the example's commands.txt).` };
+		return { kind: 'missing', message: `There's no ${join('sim', 'bus.json')} in this project, so there's no bus to simulate. Write it from the model with Export bus in the app, or "vgt export bus" on the command line.` };
 	}
 
 	try
@@ -263,6 +263,6 @@ export function listBusEcus(folder: string): BusEcus
 
 	catch (error)
 	{
-		return { kind: 'missing', message: `${file} couldn't be read as a bus description (${(error as Error).message}). Write it again with "vgt export bus".` };
+		return { kind: 'missing', message: `${file} couldn't be read as a bus description (${(error as Error).message}). Write it again with Export bus in the app, or "vgt export bus" on the command line.` };
 	}
 }
