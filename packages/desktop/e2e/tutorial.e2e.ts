@@ -5,7 +5,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     09:32 PM, Monday, November 30, 2026
+ * Last Update:     06:47 PM, Tuesday, December 1, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -18,7 +18,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { _electron as electron, expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { findSchema, schemaCacheDir } from '@vangoghtools/core';
 
@@ -77,6 +77,15 @@ async function shot(window: Page, name: string): Promise<void>
 }
 
 
+/*whether a box is drawn fully inside another one: what a student sees has to fit (the form fields, the diagram)*/
+async function isInside(inner: Locator, outer: Locator): Promise<boolean>
+{
+	const [a, b] = [await inner.boundingBox(), await outer.boundingBox()];
+
+	return (a !== null) && (b !== null) && (a.x >= b.x) && (a.y >= b.y) && ((a.x + a.width) <= (b.x + b.width)) && ((a.y + a.height) <= (b.y + b.height));
+}
+
+
 /*every file of a folder by name*/
 function filesOf(folder: string): Map<string, string>
 {
@@ -127,6 +136,11 @@ test('tutorials 01-03 in the app, mistakes included, build exactly examples/seat
 
 		/*01 §3 the interfaces*/
 		await addRows(window, 'New interface', 'Add data element', 1);
+
+		/*a long type path used to push its field out of the card*/
+		const interfaceForm = window.getByRole('form', { name: 'New interface' });
+		await interfaceForm.getByLabel('Data 2 type').selectOption('/DataTypes/SeatState_T');
+		expect(await isInside(interfaceForm.getByLabel('Data 2 type'), interfaceForm)).toBe(true);
 		await submit(window, 'New interface', {
 			Path: '/Interfaces/Seat_If', 'Data 1 name': 'Occupied', 'Data 1 type': '/DataTypes/SeatState_T', 'Data 2 name': 'Buckled', 'Data 2 type': '/DataTypes/SeatState_T',
 		}, 'Added SENDER-RECEIVER-INTERFACE /Interfaces/Seat_If to Interfaces.arxml');
@@ -170,6 +184,10 @@ test('tutorials 01-03 in the app, mistakes included, build exactly examples/seat
 		await expect(window.getByTestId('edit-result')).toContainText('[constr_1069]');
 		await shot(window, '01-mistake-connector');
 		await submit(window, 'Add connector', { Provider: 'Seat/SeatOut' }, 'Added ASSEMBLY-SW-CONNECTOR /Compositions/Seatbelt/SeatState to Composition.arxml');
+
+		/*both boxes in view, not only the first one*/
+		const diagram = window.getByTestId('composition-diagram');
+		await expect.poll(async () => (await isInside(window.getByTestId('node-Seat'), diagram)) && (await isInside(window.getByTestId('node-Warning'), diagram))).toBe(true);
 		await shot(window, '01-composition');
 
 		/*01 §7 the contract headers, §8 the student's code*/

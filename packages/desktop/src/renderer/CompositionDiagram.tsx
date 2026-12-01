@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           30-11-2026
- * Last Update:     05:25 AM, Monday, November 30, 2026
+ * Last Update:     06:47 PM, Tuesday, December 1, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -12,7 +12,7 @@
 
 import { useEffect } from 'react';
 
-import { Background, Handle, Position, ReactFlow, useEdgesState, useNodesState } from '@xyflow/react';
+import { Background, Handle, Position, ReactFlow, useEdgesState, useNodesInitialized, useNodesState, useReactFlow } from '@xyflow/react';
 import type { Connection, Edge, Node, NodeProps } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
@@ -139,6 +139,30 @@ const NODE_TYPES = { component: ComponentBox };
 
 
 /**
+ * 	Description:                This Function is used to fit every box in view once they're drawn and measured, again after
+ * 								each reload. The fitView prop alone runs only on the first render, before the boxes exist
+ * 	Parameters:                 - None
+ * 	Returns:                    - null: it draws nothing
+ * 	Synch/Asynch:               Synch.
+ */
+function FitWhenDrawn(): null
+{
+	const drawn = useNodesInitialized();
+	const { fitView } = useReactFlow();
+
+	useEffect(() =>
+	{
+		if (drawn)
+		{
+			void fitView();
+		}
+	}, [drawn, fitView]);
+
+	return null;
+}
+
+
+/**
  * 	Description:                This Function is used to draw a composition; a drag from a provided port to a required one
  * 								asks for a connector, the Delete key removes what's selected
  * 	Parameters:                 - composition: what to draw
@@ -198,9 +222,9 @@ export function CompositionDiagram({ composition, design, onConnect, onRemove }:
 				onConnect={connect}
 				onBeforeDelete={beforeDelete}
 				deleteKeyCode={['Delete', 'Backspace']}
-				fitView
 			>
 				<Background />
+				<FitWhenDrawn />
 			</ReactFlow>
 		</div>
 	);
