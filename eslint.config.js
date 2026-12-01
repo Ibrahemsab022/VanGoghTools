@@ -4,7 +4,7 @@
  * @author:         Ibrahim Saber
  * @version:        1.0
  * @date:           06-11-2026
- * Last Update:     01:04 PM, Monday, November 30, 2026
+ * Last Update:     06:55 PM, Tuesday, December 1, 2026
  ****************************************************************************************************/
 /* SPDX-License-Identifier: Apache-2.0 */
 
@@ -18,7 +18,8 @@ import tseslint from 'typescript-eslint';
 /******************* Config *******************/
 
 export default defineConfig(
-	{ ignores: ['**/dist/**', '**/node_modules/**', 'coverage/**', '**/.vscode-test/**'] },
+	/*.venv: the Python environment of the simulator, its packages carry JavaScript that isn't ours*/
+	{ ignores: ['**/dist/**', '**/node_modules/**', 'coverage/**', '**/.vscode-test/**', '**/.venv/**'] },
 
 	tseslint.configs.strict,
 
