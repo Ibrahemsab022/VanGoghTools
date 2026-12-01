@@ -60,12 +60,15 @@ alias vgt="node $PWD/packages/cli/dist/main.js"
 function vgt { node C:\path\to\VanGoghTools\packages\cli\dist\main.js @args }
 ```
 
-Download the AUTOSAR R22-11 schema once (about 9 MB from autosar.org). Editing needs it, both in the app and with
-`vgt`, to put elements in the order AUTOSAR requires and to check the files:
+Get the AUTOSAR R22-11 schema once (about 9 MB). The app and `vgt` need it to edit and check ARXML:
 
 ```bash
 vgt schema fetch
 ```
+
+If that download fails, download
+[the zip](https://www.autosar.org/fileadmin/standards/R22-11/FO/AUTOSAR_MMOD_XMLSchema.zip) in a browser and run
+`vgt schema fetch --from <downloaded.zip>`.
 
 Install the simulator in a Python virtual environment (for tutorial 03):
 
