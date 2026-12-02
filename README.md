@@ -28,6 +28,32 @@ paid tool.
 When you make a mistake, the message tells you what's wrong, why, and which rule of the AUTOSAR specification it
 comes from (for example `[constr_1069]`), so you can look it up and learn from it.
 
+## Screenshots
+
+The desktop app, with the seatbelt tutorial project and the interior-light example.
+
+**Design**: a composition with two software components and the connector between them.
+
+![The Design tab showing the Seatbelt composition](docs/tutorials/img/01-composition.png)
+
+**Configuration**: the basic software configuration derived from the model, ready to edit field by field.
+
+![The Configuration tab with the derived ClusterEcu configuration](docs/tutorials/img/02-derive.png)
+
+**Simulation**: two ECUs on the virtual CAN bus, with switches and a telltale linked to the signals, and the live trace under them.
+
+![The Simulation tab running the seatbelt example](docs/tutorials/img/03-simulation.png)
+
+The panel can also draw a car: click a door, and the dome light follows.
+
+![The Simulation tab with the interior-light car panel](docs/tutorials/img/04-panel.png)
+
+The `vehicle-speed` example: a sensor ECU sends the speed, the dashboard ECU (the real compiled program) turns the over-speed warning on above 120 km/h.
+
+![The Design tab showing the VehicleSpeed composition](docs/img/vehicle-speed-design.png)
+
+![The Simulation tab with a gauge, display and slider at 130 km/h and the over-speed warning on](docs/img/vehicle-speed-simulation.png)
+
 ## What's inside
 
 | Part | What it is |
